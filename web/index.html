@@ -197,7 +197,9 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
           <button type="button" data-p="root">전체 위치</button><button type="button" data-p="upper">상체</button><button type="button" data-p="arms">양팔</button>
           <button type="button" data-p="head">머리</button><button type="button" data-p="body">몸</button><button type="button" data-p="legL">왼다리</button>
           <button type="button" data-p="armL">왼팔</button><button type="button" data-p="armR">오른팔</button><button type="button" data-p="legR">오른다리</button>
+          <button type="button" data-p="ears" data-ear>양귀</button><button type="button" data-p="earL" data-ear>왼귀</button><button type="button" data-p="earR" data-ear>오른귀</button>
         </div>
+        <label class="chk" id="fineL" style="margin-top:10px"><input type="checkbox" id="fine">1픽셀씩 옮기기 (64칸에서 작은 팔다리용)</label>
         <div class="pose">
           <div class="dpad" id="dpad">
             <span></span><button type="button" data-d="0,-1" aria-label="위로 한 칸">↑</button><span></span>
@@ -315,6 +317,11 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
         <div class="f"><div class="lab"><span>왼팔 경계</span><output id="gArmLV"></output></div><input type="range" id="gArmL" data-g="armL" min="0" max="32" step="1"></div>
         <div class="f"><div class="lab"><span>오른팔 경계</span><output id="gArmRV"></output></div><input type="range" id="gArmR" data-g="armR" min="0" max="32" step="1"></div>
         <div class="f"><div class="lab"><span>두 다리 사이</span><output id="gSplitV"></output></div><input type="range" id="gSplit" data-g="split" min="0" max="32" step="1"></div>
+        <p class="hint">몸에 붙은 짧은 팔은 팔 위·아래로 높이를 좁혀요. 그 밖의 줄은 몸으로 남고, 팔을 움직이면 팔 밑은 몸 색으로 채워져요.</p>
+        <div class="f"><div class="lab"><span>팔 위쪽</span><output id="gArmTV"></output></div><input type="range" id="gArmT" data-g="armT" min="0" max="32" step="1"></div>
+        <div class="f"><div class="lab"><span>팔 아래쪽</span><output id="gArmBV"></output></div><input type="range" id="gArmB" data-g="armB" min="0" max="32" step="1"></div>
+        <div class="f"><div class="lab"><span>귀 경계 (0이면 귀 없음)</span><output id="gEarV"></output></div><input type="range" id="gEar" data-g="ear" min="0" max="32" step="1"></div>
+        <div class="f" id="gEarXF"><div class="lab"><span>두 귀 사이</span><output id="gEarXV"></output></div><input type="range" id="gEarX" data-g="earX" min="0" max="32" step="1"></div>
         <div class="row" style="margin-top:14px"><button class="btn" id="autoRig" type="button">자동으로 다시 나누기</button></div>
       </div>
 
@@ -470,24 +477,27 @@ const PAL={
 const INK=[41,51,31],PAPER=[194,206,163];
 const BGS=[{n:'LCD',a:'#c2cea3',b:'#c2cea3',g:'rgba(41,51,31,.14)',g8:'rgba(41,51,31,.3)'},{n:'체크',a:'#ffffff',b:'#e8e2ea',g:'rgba(0,0,0,.08)',g8:'rgba(0,0,0,.22)'},{n:'흰색',a:'#ffffff',b:'#ffffff',g:'rgba(0,0,0,.09)',g8:'rgba(0,0,0,.22)'},{n:'밤',a:'#1d1a22',b:'#1d1a22',g:'rgba(255,255,255,.08)',g8:'rgba(255,255,255,.2)'}];
 const HINTS={mode:'칸 안에서 가장 많이 쓰인 색을 골라요. 면이 깔끔해요.',edge:'칸에 어두운 선이 걸쳐 있으면 그 선을 남겨요. 그림 외곽선을 살릴 때 좋아요.',avg:'칸 색을 섞어요. 사진에 부드럽지만 흐릿해질 수 있어요.',center:'칸 한가운데 점의 색을 그대로 써요. 원본이 이미 도트일 때 좋아요.'};
-const PARTS=['head','body','armL','armR','legL','legR'];
-const PNAME={head:'머리',body:'몸',armL:'왼팔',armR:'오른팔',legL:'왼다리',legR:'오른다리',root:'전체 위치',upper:'상체',arms:'양팔'};
-const PCOL={head:'#ff3d7f',body:'#2f7bff',armL:'#ffb000',armR:'#ff6a00',legL:'#16b77a',legR:'#7a4dff'};
-const ORDER=['legL','legR','body','head','armL','armR'];
-const UPPER=new Set(['head','body','armL','armR']);
-const GROUP={root:PARTS,upper:['head','body','armL','armR'],arms:['armL','armR']};
-const OFFKEYS=['root','upper','arms','head','body','armL','armR','legL','legR'];
+const PARTS=['head','body','armL','armR','legL','legR','earL','earR'];
+const PNAME={head:'머리',body:'몸',armL:'왼팔',armR:'오른팔',legL:'왼다리',legR:'오른다리',earL:'왼귀',earR:'오른귀',root:'전체 위치',upper:'상체',arms:'양팔',ears:'양귀'};
+const PCOL={head:'#ff3d7f',body:'#2f7bff',armL:'#ffb000',armR:'#ff6a00',legL:'#16b77a',legR:'#7a4dff',earL:'#e040fb',earR:'#00b8d4'};
+/* 귀는 머리 뒤에 그려서 귀를 내리면 머리 뒤로 숨어요. 귀는 머리를 따라 움직여요(KIDS). */
+const ORDER=['legL','legR','body','earL','earR','head','armL','armR'];
+const UPPER=new Set(['head','body','armL','armR','earL','earR']);
+const GROUP={root:PARTS,upper:['head','body','armL','armR','earL','earR'],arms:['armL','armR'],ears:['earL','earR']};
+const KIDS={head:['earL','earR']};
+const FXID=PARTS.length+1;
+const OFFKEYS=['root','upper','arms','ears','head','body','armL','armR','legL','legR','earL','earR'];
 /* Effects: pixel glyphs in 32-scale cells, placed from the head's top-right corner. */
 const FX={z1:{c:'#29331f',p:['XXXX','..X.','.X..','XXXX'],at:[1,1],k:1},z2:{c:'#29331f',p:['XXXX','..X.','.X..','XXXX'],at:[3,-2],k:2},
  heart:{c:'#ff4f7a',p:['.X.X.','XXXXX','XXXXX','.XXX.','..X..'],at:[1,-4],k:1},sweat:{c:'#4aa8ff',p:['.X.','XXX','XXX','.X.'],at:[0,2],k:1},
  note:{c:'#3b2a4a',p:['..XX','..X.','..X.','XXX.','XX..'],at:[2,-4],k:1},bang:{c:'#ff3b30',p:['X','X','X','.','X'],at:[1,-5],k:1}};
 /* Motion table. Offsets are in 32-scale cells (multiply by size/32). root = whole-sprite position, kept outside the frame unless baked. */
 const DEF_ANIMS=[
- {id:'idle',name:'대기',loop:true,frames:[{d:450},{d:450,head:[0,1],arms:[0,1]},{d:450},{d:450,head:[0,1],arms:[0,1]},{d:350},{d:130,eyes:'closed'},{d:350}]},
- {id:'walk',name:'걷기',loop:true,frames:[{d:170,legL:[0,-1],armR:[0,-1]},{d:170,upper:[0,1]},{d:170,legR:[0,-1],armL:[0,-1]},{d:170,upper:[0,1]}]},
- {id:'joy',name:'기쁨',loop:false,frames:[{d:150,upper:[0,1],eyes:'happy'},{d:110,root:[0,-2],arms:[0,-2],eyes:'happy',mouth:'open'},{d:170,root:[0,-4],arms:[0,-2],eyes:'happy',mouth:'open'},{d:110,root:[0,-2],arms:[0,-1],eyes:'happy',fx:'heart'},{d:150,upper:[0,1],eyes:'happy',fx:'heart'},{d:320,eyes:'happy'}]},
+ {id:'idle',name:'대기',loop:true,frames:[{d:450},{d:450,head:[0,1],arms:[0,1]},{d:450},{d:450,head:[0,1],arms:[0,1]},{d:350,earR:[0,1]},{d:130,eyes:'closed'},{d:350}]},
+ {id:'walk',name:'걷기',loop:true,frames:[{d:170,legL:[0,-1],armR:[0,-1]},{d:170,upper:[0,1],earL:[0,1]},{d:170,legR:[0,-1],armL:[0,-1]},{d:170,upper:[0,1],earR:[0,1]}]},
+ {id:'joy',name:'기쁨',loop:false,frames:[{d:150,upper:[0,1],eyes:'happy'},{d:110,root:[0,-2],arms:[0,-2],ears:[0,1],eyes:'happy',mouth:'open'},{d:170,root:[0,-4],arms:[0,-2],ears:[0,1],eyes:'happy',mouth:'open'},{d:110,root:[0,-2],arms:[0,-1],eyes:'happy',fx:'heart'},{d:150,upper:[0,1],eyes:'happy',fx:'heart'},{d:320,eyes:'happy'}]},
  {id:'eat',name:'먹기',loop:false,frames:[{d:220,head:[0,1],mouth:'open'},{d:220},{d:220,head:[0,1],mouth:'open'},{d:220},{d:420,eyes:'happy',fx:'note'}]},
- {id:'sleep',name:'잠',loop:true,frames:[{d:650,upper:[0,1],eyes:'closed',fx:'z1'},{d:650,upper:[0,1],head:[0,1],eyes:'closed',fx:'z2'}]}];
+ {id:'sleep',name:'잠',loop:true,frames:[{d:650,upper:[0,1],ears:[0,1],eyes:'closed',fx:'z1'},{d:650,upper:[0,1],head:[0,1],ears:[0,1],eyes:'closed',fx:'z2'}]}];
 let AN=clone(DEF_ANIMS);
 try{const v=JSON.parse(ls.get('dot32:anims')||'null');if(Array.isArray(v)&&v.length&&v.every(a=>a&&typeof a.id==='string'&&Array.isArray(a.frames)&&a.frames.length))AN=v}catch(e){}
 const hex=c=>'#'+[0,1,2].map(i=>Math.round(c[i]).toString(16).padStart(2,'0')).join('');
@@ -627,18 +637,40 @@ function autoGuides(px){
  for(let y=top+Math.round(H*.35);y<=top+Math.round(H*.65);y++){const w=ext(y);if(w<bw||(w===bw&&Math.abs(y-mid)<Math.abs(best-mid))){bw=w;best=y}}
  let hm=0;for(let y=top;y<best;y++)hm=Math.max(hm,ext(y));
  const neck=bw<hm*.85?best:top+Math.round(H*.5);
- const yB=neck+Math.max(1,Math.round((bot-neck)*.7)),Ls=[],Rs=[];
+ const yB=neck+Math.max(1,Math.round((bot-neck)*.7)),Ls=[],Rs=[];let stub=false;
  for(let y=neck;y<=yB;y++){const g=segs(px,y,0,N);if(g.length>=3){Ls.push(g[1][0]);Rs.push(g[g.length-1][0])}}
  const med=a=>a.slice().sort((p,q)=>p-q)[a.length>>1];
  let armL,armR;
  if(Ls.length>=2*s){armL=med(Ls);armR=med(Rs)}
  else{let a=N,b=-1;for(let y=Math.max(neck,bot-Math.max(1,Math.round(H*.12)));y<=bot;y++)for(let x=0;x<N;x++)if(op(px,x,y)){if(x<a)a=x;if(x>b)b=x}
   armL=a;armR=b+1;let out=0;for(let y=neck;y<=bot;y++)for(let x=0;x<N;x++)if(op(px,x,y)&&(x<armL||x>=armR))out++;
-  if(out<4*s*s){armL=L;armR=Rr+1}}
+  if(out<4*s*s){armL=L;armR=Rr+1}else stub=true}
  let split=Math.round((armL+armR)/2),hip=top+Math.round(H*.8);
  for(let y=bot;y>=bot-Math.round(H*.2);y--){const g=segs(px,y,armL,armR);if(g.length>=2){split=Math.round((g[0][1]+g[1][0])/2);let t=y;while(t-1>neck&&segs(px,t-1,armL,armR).length>=2)t--;hip=t;break}}
  hip=clamp(hip,neck+s,Math.max(neck+s,bot+1-2*s));
- return{neck,hip,armL,armR,split:clamp(split,armL,armR)};
+ let armT=neck,armB=N;
+ if(stub){const A=stubArms(px,neck,bot,armL,armR,split);if(A)({armL,armR,armT,armB}=A)}
+ return{neck,hip,armL,armR,split:clamp(split,armL,armR),armT,armB,...autoEars(px,top,neck)};
+}
+/* 몸에 붙은 짧은 팔: 몸 옆으로 살짝 튀어나온 줄들을 팔 높이로 잡고, 몸 안쪽에 그어진 어두운 선(팔과 몸 사이 외곽선)까지를 팔 폭으로 봐요.
+   선이 없으면 튀어나온 폭 + 2칸(32 기준)까지. */
+function stubArms(px,neck,bot,armL,armR,mid){
+ const s=sc();let yT=N,yB=-1;
+ for(let y=neck;y<=bot;y++)for(let x=0;x<N;x++)if(op(px,x,y)&&(x<armL||x>=armR)){yT=Math.min(yT,y);yB=Math.max(yB,y)}
+ if(yB<0)return null;
+ const armT=Math.max(neck,yT-1),armB=Math.min(bot+1,yB+2),thr=darkThr(px,neck),edgeC=(x,y)=>[[x-1,y],[x+1,y],[x,y-1],[x,y+1]].some(([X,Y])=>!op(px,X,Y));
+ const inner=(x,y)=>op(px,x,y)&&!edgeC(x,y)&&luma(getC(px,x,y))<thr,lim=Math.max(2*s,Math.round((armR-armL)*.3));
+ let l=-1,r=N+1,pl=0,pr=0;
+ for(let y=armT;y<armB;y++){let a=N,b=-1;for(let x=0;x<N;x++)if(op(px,x,y)){a=Math.min(a,x);b=Math.max(b,x)}if(b<0)continue;pl=Math.max(pl,armL-a);pr=Math.max(pr,b+1-armR);
+  for(let x=armL;x<Math.min(mid,armL+lim);x++)if(inner(x,y))l=Math.max(l,x+1);
+  for(let x=armR-1;x>=Math.max(mid,armR-lim);x--)if(inner(x,y))r=Math.min(r,x)}
+ return{armT,armB,armL:l>=0?l:Math.min(mid,armL+Math.max(2*s,pl)),armR:r<=N?r:Math.max(mid,armR-Math.max(2*s,pr))};
+}
+/* 귀: 머리 꼭대기에서 두 덩어리로 갈라진 줄이 2칸(32 기준) 이상 이어지면 귀로 봐요. ear = 귀 아래 경계 줄, earX = 두 귀 사이. */
+function autoEars(px,top,neck){
+ const s=sc();let y=top,gx=0,n=0;
+ while(y<neck){const g=segs(px,y,0,N);if(g.length<2)break;gx+=(g[0][1]+g[g.length-1][0])/2;n++;y++}
+ return n>=2*s&&y<neck?{ear:y,earX:Math.round(gx/n)}:{ear:0,earX:N>>1};
 }
 function darkThr(px,neck){const a=[];for(let y=0;y<Math.min(neck,N);y++)for(let x=0;x<N;x++)if(op(px,x,y))a.push(luma(getC(px,x,y)));if(!a.length)return 60;a.sort((p,q)=>p-q);return Math.min(a[a.length>>1]*.55,120)}
 function autoFace(px,r){
@@ -661,7 +693,22 @@ function autoFace(px,r){
  const eyes=[seed(eL),seed(eR)],eyeR=eyes.map(e=>eyeRectAt(px,e,thr));if(r.eyeLink!==false)linkEyes(eyeR);
  return{eyes,mouth,eyeR,mouthR:mouth?mouthRectFor(mouth,mc):null};
 }
-function partMap(r){const pm=new Uint8Array(N*N);for(let y=0;y<N;y++)for(let x=0;x<N;x++){const p=y<r.neck?'head':x<r.armL?'armL':x>=r.armR?'armR':y<r.hip?'body':x<r.split?'legL':'legR';pm[y*N+x]=PARTS.indexOf(p)+1}return pm}
+const armRows=r=>[Math.max(r.neck,r.armT??r.neck),r.armB??N];
+/* 팔은 [팔 위, 팔 아래) 줄 안의 바깥쪽 칸만. 그 밖은 몸·다리. 귀는 귀 경계 줄 위쪽 머리. */
+function partMap(r){const pm=new Uint8Array(N*N),[aT,aB]=armRows(r),eY=Math.min(r.ear||0,r.neck),eX=r.earX??(N>>1);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const side=x<r.armL||x>=r.armR,p=y<r.neck?(y<eY?(x<eX?'earL':'earR'):'head'):side&&y>=aT&&y<aB?(x<r.armL?'armL':'armR'):y<r.hip?'body':x<r.split?'legL':'legR';pm[y*N+x]=PARTS.indexOf(p)+1}return pm}
+/* 팔 밑에 가려진 몸: 팔 바로 위·아래 줄의 몸 가장자리를 이어서, 그 안쪽 팔 칸을 같은 줄 몸 색으로 채워 둬요.
+   팔을 움직이면 빈 구멍 대신 몸이 보여요. 가장자리 칸은 외곽선 색. */
+function underArms(px,r,pm,dk,thr){
+ const out=[],[aT,aB]=armRows(r),bi=PARTS.indexOf('body')+1;
+ for(const [k,dir] of [['armL',1],['armR',-1]]){const ai=PARTS.indexOf(k)+1;
+  const edge=y=>{if(y<r.neck||y>=N)return null;if(dir>0){for(let x=0;x<N;x++)if(op(px,x,y))return x}else{for(let x=N-1;x>=0;x--)if(op(px,x,y))return x}return null};
+  const e0=edge(aT-1),e1=edge(aB);if(e0==null&&e1==null)continue;
+  for(let y=aT;y<aB;y++){const t=aB-aT>1?(y-aT)/(aB-1-aT):0,e=Math.round(e0==null?e1:e1==null?e0:e0+(e1-e0)*t);
+   let fill=null;for(let x=dir>0?r.armL:r.armR-1;x>=0&&x<N;x+=dir){if(op(px,x,y)&&pm[y*N+x]===bi&&luma(getC(px,x,y))>=thr){fill=getC(px,x,y);break}}
+   if(!fill)continue;
+   for(let x=0;x<N;x++){const i=y*N+x;if(pm[i]!==ai||!op(px,x,y))continue;const d=(x-e)*dir;if(d<0)continue;out.push([i,d===0?dk:fill])}}}
+ return out}
 function eyeBox(px,e,thr){const R4=4*sc(),b={x0:e.x,y0:e.y,x1:e.x,y1:e.y},dark=(x,y)=>op(px,x,y)&&luma(getC(px,x,y))<thr;
  if(!dark(e.x,e.y))return b;
  const seen=new Set([e.y*N+e.x]),st=[[e.x,e.y]];
@@ -697,14 +744,14 @@ function prep(px,r){
  /* 감은 눈 채우기: 열마다 눈 위쪽 절반은 바로 위 칸, 아래쪽 절반은 바로 아래 칸 피부색을 써서 얼굴 음영이 이어지게 */
  const fills=eyes.map((b,k)=>{if(!b)return null;const sl=luma(skins[k]),ok=(x,y)=>{if(!op(px,x,y))return null;const c=getC(px,x,y),l=luma(c);return l>=thr&&Math.abs(l-sl)<=40?c:null};
   return Array.from({length:b.x1-b.x0+1},(_,i)=>{const x=b.x0+i,u=ok(x,b.y0-1),d=ok(x,b.y1+1);return{up:u||d||skins[k],dn:d||u||skins[k]}})});
- let hx1=-1,hy0=N,fy=-1,fx0=N,fx1=-1;const cnt=[0,0,0,0,0,0];
- for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!op(px,x,y))continue;const p=pm[y*N+x];cnt[p-1]++;if(p===1){hx1=Math.max(hx1,x);hy0=Math.min(hy0,y)}fy=y}
+ let hx1=-1,hy0=N,fy=-1,fx0=N,fx1=-1;const cnt=PARTS.map(()=>0),hd=new Set(['head','earL','earR'].map(p=>PARTS.indexOf(p)+1));
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!op(px,x,y))continue;const p=pm[y*N+x];cnt[p-1]++;if(hd.has(p)){hx1=Math.max(hx1,x);hy0=Math.min(hy0,y)}fy=y}
  if(fy>=0)for(let x=0;x<N;x++)if(op(px,x,fy)){fx0=Math.min(fx0,x);fx1=Math.max(fx1,x)}
- return{pm,dk,eyes,skins,fills,hx1,hy0,fy,fx0,fx1,cnt};
+ return{pm,dk,eyes,skins,fills,hx1,hy0,fy,fx0,fx1,cnt,under:underArms(px,r,pm,dk,thr)};
 }
 
 /* ---------- 3단계: 프레임 합성 (pure pixel math) ---------- */
-function off(fr,part){let dx=0,dy=0;const add=v=>{if(v){dx+=v[0];dy+=v[1]}};if(UPPER.has(part))add(fr.upper);if(part==='armL'||part==='armR')add(fr.arms);add(fr[part]);return[dx*sc(),dy*sc()]}
+function off(fr,part){let dx=0,dy=0;const add=v=>{if(v){dx+=v[0];dy+=v[1]}};if(UPPER.has(part))add(fr.upper);if(part==='armL'||part==='armR')add(fr.arms);if(part==='earL'||part==='earR'){add(fr.head);add(fr.ears)}add(fr[part]);return[Math.round(dx*sc()),Math.round(dy*sc())]}
 function buildFrame(fr){
  const r=rigBy[N],s=sc(),srcPx=new Uint8ClampedArray(fin),dk=R.dk;
  const put=(x,y,c)=>{if(x<0||y<0||x>=N||y>=N)return;const p=(y*N+x)*4;srcPx[p]=c[0];srcPx[p+1]=c[1];srcPx[p+2]=c[2];srcPx[p+3]=255};
@@ -715,22 +762,23 @@ function buildFrame(fr){
  const mr=r.mouthR;if(fr.mouth&&mr){for(let y=0;y<mr.h;y++)for(let x=0;x<mr.w;x++)put(mr.x0+x,mr.y0+y,mr.w>2&&mr.h>2&&x>0&&x<mr.w-1&&y>0&&y<mr.h-1?[232,101,126]:dk)}
  const out=new Uint8ClampedArray(N*N*4),ids=new Uint8Array(N*N);
  for(const part of ORDER){const pi=PARTS.indexOf(part)+1,o=off(fr,part);
+  if(part==='body')for(const [i,c] of R.under){const x=i%N+o[0],y=((i/N)|0)+o[1];if(x<0||y<0||x>=N||y>=N)continue;const q=(y*N+x)*4;out[q]=c[0];out[q+1]=c[1];out[q+2]=c[2];out[q+3]=255;ids[y*N+x]=pi}
   for(let i=0;i<N*N;i++){if(R.pm[i]!==pi||!srcPx[i*4+3])continue;const x=i%N+o[0],y=((i/N)|0)+o[1];if(x<0||y<0||x>=N||y>=N)continue;out.set(srcPx.subarray(i*4,i*4+4),(y*N+x)*4);ids[y*N+x]=pi}}
  return{px:out,ids};
 }
 function composite(fr,withFx=true){
- const s=sc(),m=6*s,V=N+2*m,B=buildFrame(fr),rt=fr.root||[0,0],ox=m+rt[0]*s,oy=m+rt[1]*s,out=new Uint8ClampedArray(V*V*4),oid=new Uint8Array(V*V);
+ const s=sc(),m=6*s,V=N+2*m,B=buildFrame(fr),rt=fr.root||[0,0],ox=m+Math.round(rt[0]*s),oy=m+Math.round(rt[1]*s),out=new Uint8ClampedArray(V*V*4),oid=new Uint8Array(V*V);
  for(let i=0;i<N*N;i++){if(!B.px[i*4+3])continue;const X=ox+i%N,Y=oy+((i/N)|0);if(X<0||Y<0||X>=V||Y>=V)continue;const j=Y*V+X;out.set(B.px.subarray(i*4,i*4+4),j*4);oid[j]=B.ids[i]}
  const f=withFx&&fr.fx&&FX[fr.fx];
  if(f&&R.hx1>=0){const u=f.k*s,c=unhex(f.c),x0=ox+R.hx1+f.at[0]*s,y0=oy+R.hy0+f.at[1]*s;
-  f.p.forEach((row,yy)=>{for(let xx=0;xx<row.length;xx++){if(row[xx]!=='X')continue;for(let a=0;a<u;a++)for(let b=0;b<u;b++){const X=x0+xx*u+b,Y=y0+yy*u+a;if(X<0||Y<0||X>=V||Y>=V)continue;const j=Y*V+X;out[j*4]=c[0];out[j*4+1]=c[1];out[j*4+2]=c[2];out[j*4+3]=255;oid[j]=7}}})}
+  f.p.forEach((row,yy)=>{for(let xx=0;xx<row.length;xx++){if(row[xx]!=='X')continue;for(let a=0;a<u;a++)for(let b=0;b<u;b++){const X=x0+xx*u+b,Y=y0+yy*u+a;if(X<0||Y<0||X>=V||Y>=V)continue;const j=Y*V+X;out[j*4]=c[0];out[j*4+1]=c[1];out[j*4+2]=c[2];out[j*4+3]=255;oid[j]=FXID}}})}
  return{px:out,ids:oid,V,m};
 }
-function shadowRect(fr,m){if(!R||R.fy<0)return null;const s=sc(),rt=fr.root||[0,0],sh=Math.max(0,Math.floor(-rt[1]*s/2)),w=R.fx1-R.fx0+1-2*sh;return w>0?{x:m+R.fx0+sh+rt[0]*s,y:m+R.fy+1,w,h:s}:null}
+function shadowRect(fr,m){if(!R||R.fy<0)return null;const s=sc(),rt=fr.root||[0,0],sh=Math.max(0,Math.floor(-rt[1]*s/2)),w=R.fx1-R.fx0+1-2*sh;return w>0?{x:m+R.fx0+sh+Math.round(rt[0]*s),y:m+R.fy+1,w,h:s}:null}
 function ensureRig(){
  let r=rigBy[N];
  if(!r){r=rigBy[N]={mg:false,mf:false,eyeLink:true,eyes:[null,null],eyeR:[null,null],mouth:null,mouthR:null};rigDirty=true}
- if(rigDirty||!R){if(!r.mg)Object.assign(r,autoGuides(fin));if(!r.mf)Object.assign(r,autoFace(fin,r));else{if(!r.eyeR){const t=darkThr(fin,r.neck);r.eyeR=r.eyes.map(e=>e?eyeRectAt(fin,e,t):null)}if(!r.mouthR&&r.mouth)r.mouthR=mouthRectFor(r.mouth,null)}R=prep(fin,r);rigDirty=false}
+ if(rigDirty||!R){if(!r.mg)Object.assign(r,autoGuides(fin));if(r.armT==null){r.armT=r.neck;r.armB=N}if(r.ear==null){r.ear=0;r.earX=N>>1}if(!r.mf)Object.assign(r,autoFace(fin,r));else{if(!r.eyeR){const t=darkThr(fin,r.neck);r.eyeR=r.eyes.map(e=>e?eyeRectAt(fin,e,t):null)}if(!r.mouthR&&r.mouth)r.mouthR=mouthRectFor(r.mouth,null)}R=prep(fin,r);rigDirty=false}
  return r;
 }
 /* 눈·입 상자는 머리 줄(목 위) 안에만: 넘치면 위로 밀어 올림. 그래야 고개를 움직일 때 얼굴이 같이 움직임. */
@@ -775,7 +823,9 @@ function render(){
  if(view.grid)for(let k=1;k<N;k++){lx.fillStyle=k%8?B.g:B.g8;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}
  if(r){
   const G=(x0,y0,x1,y1)=>{lx.fillStyle='#ffffff';lx.fillRect(x0-2*lw,y0-2*lw,x1-x0+4*lw,y1-y0+4*lw);lx.fillStyle='#1b0f17';lx.fillRect(x0-lw,y0-lw,x1-x0+2*lw,y1-y0+2*lw)};
-  G(0,e(r.neck),W,e(r.neck));G(e(r.armL),e(r.hip),e(r.armR),e(r.hip));G(e(r.armL),e(r.neck),e(r.armL),W);G(e(r.armR),e(r.neck),e(r.armR),W);G(e(r.split),e(r.hip),e(r.split),W);
+  const [aT,aB]=armRows(r);G(0,e(r.neck),W,e(r.neck));G(e(r.armL),e(r.hip),e(r.armR),e(r.hip));G(e(r.armL),e(aT),e(r.armL),e(aB));G(e(r.armR),e(aT),e(r.armR),e(aB));G(e(r.split),e(r.hip),e(r.split),W);
+  if(aT>r.neck){G(0,e(aT),e(r.armL),e(aT));G(e(r.armR),e(aT),W,e(aT))}if(aB<N){G(0,e(aB),e(r.armL),e(aB));G(e(r.armR),e(aB),W,e(aB))}
+  if(r.ear>0){G(0,e(r.ear),W,e(r.ear));G(e(r.earX),0,e(r.earX),e(r.ear))}
   const rk=Math.max(6*lw,W/N*.6),knob=(x,y,a)=>{lx.beginPath();lx.arc(x,y,rk,0,Math.PI*2);lx.fillStyle=a?'#ff3d7f':'#ffffff';lx.fill();lx.lineWidth=2*lw;lx.strokeStyle='#1b0f17';lx.stroke()};
   const kp=knobPos(r);for(const k in kp)knob(kp[k][0]*W/N,kp[k][1]*W/N,dragG===k);
   const ring=(b,col)=>{lx.lineWidth=3*lw;lx.strokeStyle='#ffffff';lx.strokeRect(e(b.x0)-2*lw,e(b.y0)-2*lw,e(b.x1+1)-e(b.x0)+4*lw,e(b.y1+1)-e(b.y0)+4*lw);lx.lineWidth=1.5*lw;lx.strokeStyle=col;lx.strokeRect(e(b.x0)-2*lw,e(b.y0)-2*lw,e(b.x1+1)-e(b.x0)+4*lw,e(b.y1+1)-e(b.y0)+4*lw)};
@@ -786,11 +836,11 @@ function render(){
  for(const c of ['p1','p2','p4','pm'])$(c).getContext('2d').putImageData(id,0,0);
  const cols=colorsOf(fin);let filled=0;for(let i=0;i<N*N;i++)if(fin[i*4+3])filled++;
  if(mode==='anim'){const a=curA(),f=fi%a.frames.length;$('stat').textContent=`${a.name} ${f+1}/${a.frames.length} · ${a.frames[f].d}ms · ${PNAME[selK]} 고름`}
- else if(r){$('stat').textContent=`${N}×${N} · 부위 6개 · 칠한 칸 ${filled}/${N*N}`;sideRig(r)}
+ else if(r){$('stat').textContent=`${N}×${N} · 부위 ${R.cnt.filter(Boolean).length}개 · 칠한 칸 ${filled}/${N*N}`;sideRig(r)}
  else{$('stat').textContent=`${view.orig?'원본 보는 중':'배경 '+B.n} · 격자 ${view.grid?'켬':'끔'} · 색 ${cols.size}개 · 칠한 칸 ${filled}/${N*N}`;sideConvert(cols)}
  $('miniT').textContent=`${N}×${N} · 색 ${cols.size}개 · 손본 칸 ${edits.size}`;
 }
-function selIds(){const g=GROUP[selK]||[selK];return new Set(g.map(p=>PARTS.indexOf(p)+1))}
+function selIds(){const g=[...(GROUP[selK]||[selK]),...(KIDS[selK]||[])];return new Set(g.map(p=>PARTS.indexOf(p)+1))}
 function renderAnim(B,lw){
  const a=curA(),f=fi%a.frames.length,fr=a.frames[f],C=composite(fr),V=C.V,m=C.m,e=k=>Math.round(k*W/V),cell=(x,y)=>[e(x),e(y),e(x+1)-e(x),e(y+1)-e(y)];
  for(let y=0;y<V;y++)for(let x=0;x<V;x++){lx.fillStyle=(x+y)&1?B.b:B.a;lx.fillRect(...cell(x,y))}
@@ -807,12 +857,14 @@ function sideConvert(cols){
  $('edNote').textContent=(tool==='view'?'연필·지우개를 고르면 화면을 눌러 칸을 고칠 수 있어요.':'화면을 눌러 고쳐요. 스크롤하려면 보기로 바꾸세요.')+(N===64?' 64칸은 칸이 작아 PC에서 고치기 편해요.':'')+(edits.size?` 손본 칸 ${edits.size}개는 설정을 바꿔도 남아요.`:'');
  $('undo').disabled=!undoSt.length;$('clearEd').disabled=!edits.size;
 }
-function knobPos(r){const b=N;return{neck:[b-1.2,r.neck],hip:[r.armL+(r.armR-r.armL)*.22,r.hip],armL:[r.armL,(r.neck+b)/2],armR:[r.armR,(r.neck+b)/2],split:[r.split,(r.hip+b)/2]}}
+function knobPos(r){const b=N,[aT,aB]=armRows(r),k={neck:[b-1.2,r.neck],hip:[r.armL+(r.armR-r.armL)*.22,r.hip],armL:[r.armL,(aT+aB)/2],armR:[r.armR,(aT+aB)/2],split:[r.split,(r.hip+b)/2],armT:[Math.max(.8,r.armL*.4),aT],armB:[Math.max(.8,r.armL*.4),aB]};
+ if(aB>=N)k.armB[1]=N-.8;if(r.ear>0){k.ear=[1.2,r.ear];k.earX=[r.earX,r.ear/2]}return k}
 function sideRig(r){
  const lg=$('legend');lg.textContent='';
- PARTS.forEach((p,i)=>{const li=document.createElement('li'),c=document.createElement('i'),sp=document.createElement('span');c.style.background=PCOL[p];sp.textContent=R.cnt[i]+'칸';li.append(c,PNAME[p],sp);if(!R.cnt[i])li.className='zero';lg.appendChild(li)});
+ PARTS.forEach((p,i)=>{if((p==='earL'||p==='earR')&&!(r.ear>0))return;const li=document.createElement('li'),c=document.createElement('i'),sp=document.createElement('span');c.style.background=PCOL[p];sp.textContent=R.cnt[i]+'칸';li.append(c,PNAME[p],sp);if(!R.cnt[i])li.className='zero';lg.appendChild(li)});
  for(const el of document.querySelectorAll('[data-g]')){el.max=N;el.value=r[el.dataset.g]}
  $('gNeckV').textContent=`위에서 ${r.neck}줄`;$('gHipV').textContent=`위에서 ${r.hip}줄`;$('gArmLV').textContent=`왼쪽에서 ${r.armL}칸`;$('gArmRV').textContent=`왼쪽에서 ${r.armR}칸`;$('gSplitV').textContent=`왼쪽에서 ${r.split}칸`;
+ const [aT,aB]=armRows(r);$('gArmTV').textContent=`위에서 ${aT}줄`;$('gArmBV').textContent=aB>=N?'맨 아래까지':`위에서 ${aB}줄`;$('gEarV').textContent=r.ear>0?`위에서 ${r.ear}줄`:'귀 없음';$('gEarXV').textContent=`왼쪽에서 ${r.earX}칸`;$('gEarXF').hidden=!(r.ear>0);
  const pt=v=>v?`${v.x}, ${v.y}`:'못 찾음';
  const er=r.eyeR||[],ept=rc=>rc?`${rc.x0}, ${rc.y0} · ${rc.w}×${rc.h}칸`:'못 찾음';$('fEyeL').textContent=ept(er[0]);$('fEyeR').textContent=ept(er[1]);$('fMouth').textContent=ept(r.mouthR);$('eyeLink').checked=r.eyeLink!==false;
  for(const b of document.querySelectorAll('[data-pick]'))b.setAttribute('aria-pressed',String(pending===b.dataset.pick));
@@ -853,7 +905,8 @@ $('flip').addEventListener('change',drawStage);
 const saveA=()=>ls.set('dot32:anims',JSON.stringify(AN));
 const pushA=()=>{aUndo.push(JSON.stringify({AN,anim,fi}));if(aUndo.length>80)aUndo.shift()};
 const curF=()=>{const a=curA();return a.frames[fi%a.frames.length]};
-function setOff(fr,k,v){v=[clamp(v[0],-8,8),clamp(v[1],-8,8)];if(!v[0]&&!v[1])delete fr[k];else fr[k]=v}
+const step=()=>N===64&&$('fine').checked?.5:1;
+function setOff(fr,k,v){v=v.map(n=>clamp(Math.round(n*2)/2,-8,8));if(!v[0]&&!v[1])delete fr[k];else fr[k]=v}
 function pause(){if(playing){playing=false;syncPlay()}acc=0}
 function refreshAnim(){
  if(mode!=='anim')return;ensureRig();
@@ -878,12 +931,14 @@ function syncInspector(){
  for(const b of $('fEyes').children)b.setAttribute('aria-pressed',String(b.dataset.v===(fr.eyes||'')));
  for(const b of $('fMouthS').children)b.setAttribute('aria-pressed',String(b.dataset.v===(fr.mouth||'')));
  $('fFx').value=fr.fx||'';
- for(const b of $('partSeg').children)b.setAttribute('aria-pressed',String(b.dataset.p===selK));
+ const hasEar=!!(R&&(R.cnt[PARTS.indexOf('earL')]||R.cnt[PARTS.indexOf('earR')]));if(!hasEar&&/^ear/.test(selK))selK='head';
+ for(const b of $('partSeg').children){b.setAttribute('aria-pressed',String(b.dataset.p===selK));if('ear' in b.dataset)b.hidden=!hasEar}
+ $('fineL').hidden=N!==64;
  const v=fr[selK]||[0,0];$('selOff').textContent=`${PNAME[selK]} (${v[0]}, ${v[1]})`;
  $('aUndo').disabled=!aUndo.length;$('fDel').disabled=a.frames.length<2;$('fLeft').disabled=fi===0;$('fRight').disabled=fi>=a.frames.length-1;
 }
 function editA(fn){pause();pushA();fn();saveA();refreshAnim()}
-function nudge(dx,dy){editA(()=>{const fr=curF(),v=fr[selK]||[0,0];setOff(fr,selK,dx||dy?[v[0]+dx,v[1]+dy]:[0,0])})}
+function nudge(dx,dy){editA(()=>{const fr=curF(),v=fr[selK]||[0,0];setOff(fr,selK,dx||dy?[v[0]+dx*step(),v[1]+dy*step()]:[0,0])})}
 for(const b of $('dpad').querySelectorAll('button'))b.onclick=()=>{const [dx,dy]=b.dataset.d.split(',').map(Number);nudge(dx,dy)};
 $('partSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selK=b.dataset.p;render();syncInspector()});
 $('prevF').onclick=()=>{pause();const n=curA().frames.length;fi=(fi-1+n)%n;refreshAnim()};
@@ -976,7 +1031,7 @@ function setN(n){
 $('resSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setN(+b.dataset.n)});
 for(const el of document.querySelectorAll('[data-g]'))el.addEventListener('input',()=>setGuide(el.dataset.g,+el.value));
 function setGuide(k,v){const r=rigBy[N];v=Math.round(v);
- if(k==='neck')r.neck=clamp(v,1,r.hip-1);else if(k==='hip')r.hip=clamp(v,r.neck+1,N-1);else if(k==='armL')r.armL=clamp(v,0,r.armR-1);else if(k==='armR')r.armR=clamp(v,r.armL+1,N);else r.split=clamp(v,r.armL,r.armR);
+ if(k==='neck')r.neck=clamp(v,1,r.hip-1);else if(k==='hip')r.hip=clamp(v,r.neck+1,N-1);else if(k==='armL')r.armL=clamp(v,0,r.armR-1);else if(k==='armR')r.armR=clamp(v,r.armL+1,N);else if(k==='armT')r.armT=clamp(v,r.neck,(r.armB??N)-1);else if(k==='armB')r.armB=clamp(v,Math.max(r.neck,r.armT??r.neck)+1,N);else if(k==='ear')r.ear=clamp(v,0,r.neck-1);else if(k==='earX')r.earX=clamp(v,1,N-1);else r.split=clamp(v,r.armL,r.armR);
  r.split=clamp(r.split,r.armL,r.armR);r.mg=true;rigChanged()}
 $('autoRig').onclick=()=>{rigBy[N]=null;R=null;pending=null;render();drawStage();toast('자동으로 다시 나눴어요')};
 for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{pending=pending===b.dataset.pick?null:b.dataset.pick;render();if(pending)toast('화면에서 '+{eyeL:'왼쪽 눈',eyeR:'오른쪽 눈',mouth:'입'}[pending]+' 자리를 누르세요')};
@@ -1003,7 +1058,9 @@ const posF=e=>posG(e,N);
 const cellAt=e=>{const p=posF(e),x=Math.floor(p.x),y=Math.floor(p.y);return x<0||y<0||x>=N||y>=N?null:{x,y}};
 function nearestG(p){const r=rigBy[N],th=Math.max(1.2,18/p.cell),kp=knobPos(r);let b=null,bd=th;
  for(const k in kp){const d=Math.hypot(p.x-kp[k][0],p.y-kp[k][1]);if(d<bd*1.4&&d<bd+1){bd=d;b=k}}if(b)return b;
- const c=[['neck',Math.abs(p.y-r.neck),true],['hip',Math.abs(p.y-r.hip),p.x>=r.armL-1&&p.x<=r.armR+1],['armL',Math.abs(p.x-r.armL),p.y>=r.neck-1],['armR',Math.abs(p.x-r.armR),p.y>=r.neck-1],['split',Math.abs(p.x-r.split),p.y>=r.hip-1]];
+ const [aT,aB]=armRows(r),inA=p.y>=aT-1&&p.y<=aB+1,out=p.x<=r.armL+1||p.x>=r.armR-1;
+ const c=[['neck',Math.abs(p.y-r.neck),true],['hip',Math.abs(p.y-r.hip),p.x>=r.armL-1&&p.x<=r.armR+1],['armL',Math.abs(p.x-r.armL),inA],['armR',Math.abs(p.x-r.armR),inA],['split',Math.abs(p.x-r.split),p.y>=r.hip-1],
+  ['armT',Math.abs(p.y-aT),out&&aT>r.neck],['armB',Math.abs(p.y-aB),out&&aB<N],['ear',Math.abs(p.y-r.ear),r.ear>0],['earX',Math.abs(p.x-r.earX),r.ear>0&&p.y<=r.ear+1]];
  for(const [k,d,ok] of c)if(ok&&d<bd){bd=d;b=k}return b}
 const paint=p=>edits.set(p.y*N+p.x,tool==='erase'?[0,0,0,0]:cur.slice());
 let drawing=false,last=null;
@@ -1014,7 +1071,7 @@ function flood(p){const i0=p.y*N+p.x,t=[...fin.slice(i0*4,i0*4+4)],same=i=>(fin[
 lcd.addEventListener('pointerdown',e=>{
  if(mode==='anim'){e.preventDefault();pause();ensureRig();const fr=curF(),C=composite(fr),p=posG(e,C.V),X=Math.floor(p.x),Y=Math.floor(p.y);
   const id=X>=0&&Y>=0&&X<C.V&&Y<C.V?C.ids[Y*C.V+X]:0;
-  if(id>0&&id<7){const part=PARTS[id-1];if(!(GROUP[selK]&&GROUP[selK].includes(part)))selK=part}
+  if(id>0&&id<=PARTS.length){const part=PARTS[id-1];if(!(GROUP[selK]&&GROUP[selK].includes(part)))selK=part}
   dragA={k:selK,sx:p.x,sy:p.y,V:C.V,orig:(fr[selK]||[0,0]).slice(),pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}
   render();syncInspector();return}
  if(mode==='rig'){const p=posF(e);e.preventDefault();
@@ -1029,10 +1086,10 @@ lcd.addEventListener('pointerdown',e=>{
  drawing=true;last=p;try{lcd.setPointerCapture(e.pointerId)}catch(err){}paint(p);commit();
 });
 lcd.addEventListener('pointermove',e=>{
- if(mode==='anim'){if(!dragA)return;const p=posG(e,dragA.V),s=sc(),du=Math.round((p.x-dragA.sx)/s),dv=Math.round((p.y-dragA.sy)/s),fr=curF(),v=fr[dragA.k]||[0,0],nv=[dragA.orig[0]+du,dragA.orig[1]+dv];
+ if(mode==='anim'){if(!dragA)return;const p=posG(e,dragA.V),s=sc(),st=step(),du=Math.round((p.x-dragA.sx)/(s*st))*st,dv=Math.round((p.y-dragA.sy)/(s*st))*st,fr=curF(),v=fr[dragA.k]||[0,0],nv=[dragA.orig[0]+du,dragA.orig[1]+dv];
   if(clamp(nv[0],-8,8)===v[0]&&clamp(nv[1],-8,8)===v[1])return;if(!dragA.pushed){pushA();dragA.pushed=true}setOff(fr,dragA.k,nv);render();drawStage();syncInspector();return}
  if(mode==='rig'){if(dragE&&dragE.size){const p=posF(e),r=rigBy[N],before=JSON.stringify([r.eyeR,r.mouthR]);if(dragE.k==='m')resizeMouthTo(r,p.x,p.y);else resizeEyeTo(r,dragE.k,p.x,p.y);if(JSON.stringify([r.eyeR,r.mouthR])!==before){r.mf=true;rigChanged()}return}
-  if(dragE){const p=posF(e),r=rigBy[N],rc=faceRect(r,dragE.k),nx=dragE.x0+Math.round(p.x-dragE.sx),ny=dragE.y0+Math.round(p.y-dragE.sy);if(nx!==rc.x0||ny!==rc.y0){rc.x0=nx;rc.y0=ny;clampRect(rc);r.mf=true;rigChanged()}return}if(dragG){const p=posF(e);setGuide(dragG,dragG==='neck'||dragG==='hip'?p.y:p.x)}return}
+  if(dragE){const p=posF(e),r=rigBy[N],rc=faceRect(r,dragE.k),nx=dragE.x0+Math.round(p.x-dragE.sx),ny=dragE.y0+Math.round(p.y-dragE.sy);if(nx!==rc.x0||ny!==rc.y0){rc.x0=nx;rc.y0=ny;clampRect(rc);r.mf=true;rigChanged()}return}if(dragG){const p=posF(e);setGuide(dragG,['neck','hip','armT','armB','ear'].includes(dragG)?p.y:p.x)}return}
  if(!drawing)return;const p=cellAt(e);if(!p||(p.x===last.x&&p.y===last.y))return;line(last,p);last=p;commit()});
 const stop=()=>{drawing=false;if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}};
 lcd.addEventListener('pointerup',stop);lcd.addEventListener('pointercancel',stop);
@@ -1103,7 +1160,7 @@ function spriteJSON(){const pal=[],m=new Map(),rows=[];
  return '{\n  "name": '+JSON.stringify(srcName)+',\n  "size": '+N+',\n  "origin": "top-left",\n  "palette": '+JSON.stringify(pal)+',\n  "pixels": [\n'+rows.map(r=>'    '+JSON.stringify(r)).join(',\n')+'\n  ]\n}\n';}
 function rigJSON(){const r=ensureRig(),map=[];
  for(let y=0;y<N;y++){let s='';for(let x=0;x<N;x++)s+=op(fin,x,y)?String(R.pm[y*N+x]-1):'.';map.push(s)}
- const head={type:'chibi-2head',size:N,origin:'top-left',unit:N/32,parts:PARTS,drawOrder:ORDER,guides:{neck:r.neck,hip:r.hip,armL:r.armL,armR:r.armR,split:r.split},eyes:r.eyes.map(e=>e?[e.x,e.y]:null),eyeBoxes:R.eyes.map(b=>b?[b.x0,b.y0,b.x1,b.y1]:null),eyeRects:(r.eyeR||[]).map(rc=>rc?[rc.x0,rc.y0,rc.w,rc.h]:null),eyeLink:r.eyeLink!==false,mouth:r.mouth?[r.mouth.x,r.mouth.y]:null,mouthRect:r.mouthR?[r.mouthR.x0,r.mouthR.y0,r.mouthR.w,r.mouthR.h]:null,fx:FX};
+ const head={type:'chibi-2head',size:N,origin:'top-left',unit:N/32,parts:PARTS,drawOrder:ORDER,guides:{neck:r.neck,hip:r.hip,armL:r.armL,armR:r.armR,split:r.split,armTop:armRows(r)[0],armBottom:armRows(r)[1],ear:r.ear||0,earX:r.earX},follow:{earL:'head',earR:'head'},underArms:R.under.length,eyes:r.eyes.map(e=>e?[e.x,e.y]:null),eyeBoxes:R.eyes.map(b=>b?[b.x0,b.y0,b.x1,b.y1]:null),eyeRects:(r.eyeR||[]).map(rc=>rc?[rc.x0,rc.y0,rc.w,rc.h]:null),eyeLink:r.eyeLink!==false,mouth:r.mouth?[r.mouth.x,r.mouth.y]:null,mouthRect:r.mouthR?[r.mouthR.x0,r.mouthR.y0,r.mouthR.w,r.mouthR.h]:null,fx:FX};
  const anims=AN.map(a=>'    '+JSON.stringify(a.id)+': {"name": '+JSON.stringify(a.name)+', "loop": '+!!a.loop+', "frames": [\n'+a.frames.map(f=>'      '+JSON.stringify(f)).join(',\n')+'\n    ]}').join(',\n');
  const t=JSON.stringify(head,null,2);
  return t.slice(0,-2)+',\n  "partMap": [\n'+map.map(s=>'    "'+s+'"').join(',\n')+'\n  ],\n  "anims": {\n'+anims+'\n  }\n}\n';}
