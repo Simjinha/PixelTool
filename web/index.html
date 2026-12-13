@@ -10,11 +10,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;600&family=Silkscreen&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday maker tool for a game dev, playful but tidy
-   IDEA a tamagotchi egg: the sprite lives on its LCD, is edited, split into parts and posed there
-   PICTURE the egg device with the live LCD (pixels, part guides, or the posed frame), plus a stage that plays the motions
+   IDEA one pixel canvas where the sprite is edited, split into parts and posed
+   PICTURE a zoomable pixel view (pixels, part guides, or the posed frame), plus a stage that plays the motions
    COLOUR white ground, pink band and shell, olive LCD, yellow device buttons, plum ink
    TYPE Do Hyeon display + IBM Plex Sans KR text, Silkscreen only as the device print
-   LAYOUT laptop: band with title and step tabs, egg left, step controls right; phone: title, egg, then the rest */
+   LAYOUT laptop: band with title and step tabs, pixel view left, step tabs right; phone: title, view, then the rest */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#16101a);--ink:light-dark(#22121c,#f7eef4);--muted:light-dark(#6e5a66,#bba8b5);--panel:light-dark(#fff6f9,#211825);--line:light-dark(#efd9e3,#3d2e41);--shell:light-dark(#ff6a96,#e2487c);--shell2:light-dark(#e04a79,#b5305f);--shellhi:light-dark(#ffc0d3,#ff8fb1);--acc:light-dark(#cf2f68,#ff7aa6);--accink:light-dark(#ffffff,#2a0d1c);--band:light-dark(#ff9bbb,#3a1a2c);--bandink:light-dark(#2b0f1f,#ffe3ee);--btn:#ffd23f;--btn2:#e3a500;--lcd:#c2cea3}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -40,20 +40,18 @@ button.stp:hover{background:color-mix(in srgb,var(--bandink) 16%,transparent)}
 .stp.off{cursor:default;opacity:.72}
 .grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,3.5vw,48px);align-items:start}
 .res{max-width:300px;margin:0 auto}
-.egg{position:relative;width:min(100%,450px);margin:30px auto 0;padding:12% 11% 9%;border-radius:50% 50% 46% 46%/58% 58% 42% 42%;background:radial-gradient(110% 80% at 30% 18%,var(--shellhi) 0,var(--shell) 40%,var(--shell2) 100%);box-shadow:inset -12px -16px 0 rgba(60,0,20,.08),inset 9px 11px 0 rgba(255,255,255,.25)}
-.egg::before{content:"";position:absolute;top:-16px;left:50%;width:36px;height:26px;margin-left:-18px;border:7px solid var(--shell2);border-bottom:0;border-radius:22px 22px 0 0}
-.shadow{width:min(70%,300px);height:16px;margin:10px auto 0;border-radius:50%;background:color-mix(in srgb,var(--ink) 10%,transparent)}
-.bezel{position:relative;background:var(--shell2);border-radius:22px;padding:8px 12px 14px;box-shadow:inset 0 3px 0 rgba(0,0,0,.2)}
-.brand{display:block;text-align:center;font:400 13px/1 Silkscreen,monospace;color:#ffe3ec;margin:4px 0 9px}
-#lcd{display:block;width:100%;aspect-ratio:1;border-radius:6px;touch-action:pan-y;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
+#lcd{display:block;flex:none;width:400px;height:400px;touch-action:pan-y;image-rendering:pixelated;box-shadow:0 0 0 1px var(--line)}
+.viewer{display:flex;flex-direction:column;gap:8px;margin-top:12px;min-height:0}
+.vbar{display:flex;align-items:center;gap:4px;padding:4px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.vb{min-width:36px;height:34px;padding:0 8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-weight:700;font-size:16px;cursor:pointer}.vb.wide{font-size:14px;font-weight:600}
+.vb:hover{border-color:var(--acc)}.vb[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:transparent}
+#zV{min-width:52px;text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.vsp{flex:1}
+.vport{position:relative;overflow:auto;border-radius:14px;background:var(--panel);border:1px solid var(--line);height:min(70vh,560px);overscroll-behavior:contain}
+.vstage{display:flex;align-items:center;justify-content:center;min-width:100%;min-height:100%;width:max-content;height:max-content;padding:12px;box-sizing:border-box}
+.vhint{margin:0;font-size:13px;color:var(--muted);text-align:center}
 .editing #lcd,body[data-mode=rig] #lcd,body[data-mode=anim] #lcd{touch-action:none;cursor:crosshair}
 .empty{position:absolute;inset:40% 18% auto;margin:0;padding:10px;border-radius:10px;background:#29331f;color:#e9f0d2;font-size:14px;text-align:center}
-.btns{display:flex;justify-content:center;gap:clamp(16px,7%,34px);margin-top:14px}
-.eb{background:none;border:0;padding:0;display:grid;justify-items:center;gap:6px;color:#3a0d1f;font-weight:600;font-size:13px;cursor:pointer}
-.eb i{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff4b8,var(--btn) 45%,var(--btn2));box-shadow:0 4px 0 #a87800;transition:transform .08s}
-.eb:nth-child(2){transform:translateY(10px)}
-.eb:active i,.eb[aria-pressed=true] i{transform:translateY(3px);box-shadow:0 1px 0 #a87800}
-.eb:focus-visible{outline:none}.eb:focus-visible i{outline:3px solid #22121c;outline-offset:3px}
 .stat{text-align:center;font-size:14px;color:var(--muted);margin:10px 0 0;font-variant-numeric:tabular-nums}
 .tools{margin-top:16px;display:grid;gap:10px}
 .seg{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
@@ -177,7 +175,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
  main.band,.engine{flex:1;min-height:0;padding-block:16px}
  main>.wrap.grid{height:100%;align-items:stretch}
  .left{display:flex;flex-direction:column;min-height:0;overflow:hidden}
- .egg{width:min(100%,450px,calc(100dvh - 420px));margin-top:24px}
+ .viewer{flex:1}.vport{flex:1;height:auto}
  .right{display:flex;flex-direction:column;min-height:0;height:100%}
  .tabbody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
  .mini{display:none!important}
@@ -187,7 +185,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
 @media(max-width:760px){.steps{grid-template-columns:repeat(4,minmax(210px,1fr));overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}.steps li{scroll-snap-align:start}}
 @media(max-width:420px){.legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack th,.stack td{border:0;padding:3px 0}.stack th{font-size:16px}.stack td{display:flow-root;padding-inline-start:5.5em}.stack td::before{content:attr(data-l);float:inline-start;width:5em;margin-inline-start:-5.5em;color:var(--muted);font-size:14px}}
-@media(prefers-reduced-motion:reduce){#p4{animation:none}.eb i{transition:none}}
+@media(prefers-reduced-motion:reduce){#p4{animation:none}}
 </style>
 </head>
 <body data-mode="anim">
@@ -213,19 +211,23 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
         <button type="button" data-n="32" aria-pressed="true">32×32</button>
         <button type="button" data-n="64" aria-pressed="false">64×64</button>
       </div>
-      <div class="egg">
-        <div class="bezel">
-          <span class="brand" id="brand">DOT-32</span>
-          <canvas id="lcd" width="512" height="512" aria-label="도트 결과 화면"></canvas>
+      <div class="viewer">
+        <div class="vbar" role="toolbar" aria-label="보기">
+          <button class="vb" id="zOut" type="button" aria-label="축소" title="축소">−</button>
+          <output id="zV" title="맞춤 크기 기준">100%</output>
+          <button class="vb" id="zIn" type="button" aria-label="확대" title="확대">+</button>
+          <button class="vb wide" id="zFit" type="button" title="화면에 맞추기">맞춤</button>
+          <span class="vsp"></span>
+          <button class="vb wide" id="bBg" type="button">배경</button>
+          <button class="vb wide" id="bGrid" type="button" aria-pressed="true">격자</button>
+          <button class="vb wide" id="bThird" type="button" aria-pressed="true"><span id="bThirdT">겹쳐</span></button>
+        </div>
+        <div class="vport" id="vport">
+          <div class="vstage"><canvas id="lcd" width="512" height="512" aria-label="도트 결과 화면"></canvas></div>
           <p class="empty" id="empty" hidden>배경을 지우니 남은 게 없어요. 허용 오차를 낮춰 보세요.</p>
         </div>
-        <div class="btns">
-          <button class="eb" id="bBg" type="button"><i></i><span>배경</span></button>
-          <button class="eb" id="bGrid" type="button" aria-pressed="true"><i></i><span>격자</span></button>
-          <button class="eb" id="bThird" type="button" aria-pressed="true"><i></i><span id="bThirdT">겹쳐</span></button>
-        </div>
+        <p class="vhint">마우스 휠로 확대·축소, 확대했을 때는 스크롤 막대나 Shift+휠로 옮겨 봐요.</p>
       </div>
-      <div class="shadow"></div>
       <p class="stat" id="stat"></p>
 
       <div class="tools only-r" aria-label="칸 조절" data-tab="칸 조절">
@@ -1122,7 +1124,7 @@ function sizeCanvases(){[['p1',1],['p2',2],['p4',4]].forEach(([id,k])=>{const c=
 function setN(n){
  if(n===N)return;rsel=null;N=n;edits=editsBy[N];undoSt=undoBy[N];R=null;rigDirty=true;acc=0;
  for(const b of $('resSeg').children)b.setAttribute('aria-pressed',String(+b.dataset.n===N));
- $('brand').textContent='DOT-'+N;
+ 
  sizeCanvases();syncUI();run();
 }
 $('resSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setN(+b.dataset.n)});
@@ -1286,8 +1288,18 @@ $('ovClose').onclick=()=>{$('ov').hidden=true};
 $('ov').addEventListener('click',e=>{if(e.target.id==='ov')$('ov').hidden=true});
 
 let tt=0;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},2400)}
-const fit=()=>{const rc=lcd.getBoundingClientRect(),px=Math.max(64,Math.round(rc.width*(window.devicePixelRatio||1)));if(px!==lcd.width){lcd.width=lcd.height=px;W=px;render()}};
+const fit=()=>{const rc=lcd.getBoundingClientRect(),px=clamp(Math.round(rc.width*(window.devicePixelRatio||1)),64,4096);if(px!==lcd.width){lcd.width=lcd.height=px;W=px;render()}};
 const ro=new ResizeObserver(fit);ro.observe(lcd);
+/* 보기 확대·축소: zoom 1 = 보기 창에 꼭 맞는 크기. 휠은 마우스 위치를 기준으로 확대·축소, Shift+휠은 그대로 스크롤. */
+const vport=$('vport');let zoom=1;
+const fitPx=()=>Math.max(120,Math.min(vport.clientWidth,vport.clientHeight)-26);
+function setZoom(z,cx,cy){const old=lcd.getBoundingClientRect(),vr=vport.getBoundingClientRect();z=clamp(z,.5,8);
+ const ax=cx==null?vr.left+vr.width/2:cx,ay=cy==null?vr.top+vr.height/2:cy,fx=(ax-old.left)/old.width,fy=(ay-old.top)/old.height;
+ zoom=z;const sz=Math.round(fitPx()*zoom);lcd.style.width=lcd.style.height=sz+'px';$('zV').textContent=Math.round(zoom*100)+'%';
+ const nw=lcd.getBoundingClientRect();vport.scrollLeft+=nw.left+fx*nw.width-ax;vport.scrollTop+=nw.top+fy*nw.height-ay;fit()}
+vport.addEventListener('wheel',e=>{if(e.shiftKey)return;e.preventDefault();setZoom(zoom*Math.pow(1.0015,-e.deltaY),e.clientX,e.clientY)},{passive:false});
+$('zIn').onclick=()=>setZoom(zoom*1.25);$('zOut').onclick=()=>setZoom(zoom/1.25);$('zFit').onclick=()=>{setZoom(1);vport.scrollTo(0,0)};
+new ResizeObserver(()=>setZoom(zoom)).observe(vport);
 const io=new IntersectionObserver(([en])=>{$('mini').hidden=en.isIntersecting},{threshold:.15});io.observe(lcd);
 $('miniUp').onclick=()=>lcd.scrollIntoView({behavior:'smooth',block:'center'});
 
