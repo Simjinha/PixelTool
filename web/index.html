@@ -122,6 +122,16 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .dpad button:hover{border-color:var(--acc)}
 .dpad button:active{background:color-mix(in srgb,var(--acc) 18%,var(--bg))}
 .posebtns{display:grid;gap:8px}
+.prow{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}.prow select{flex:1}.prow output{margin-left:auto;font-weight:400;color:var(--muted);font-size:14px}
+.pnum{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:var(--accink);font-size:13px}
+.tools .tl{margin-top:0;padding-top:0}.tools .tl .tf canvas{width:44px;height:44px}.tools .tl{padding-bottom:4px}
+.frow{gap:6px}.frow .btn{min-height:36px;padding:4px 10px;font-size:14px}.frow .chk{min-height:36px;font-size:14px;margin-left:auto}
+.posegrid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.pchips{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:3px}.pchips button{min-height:32px;padding:2px 3px;font-size:13px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;line-height:1.1;white-space:nowrap}.pchips small{flex-basis:100%;text-align:center}
+.pchips button i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px}.pchips small{font-size:11px;font-weight:700;color:var(--acc)}.pchips button[aria-pressed=true] small{color:inherit}
+.gl2{grid-column:1/-1;height:1px;background:var(--line);margin:2px 4px}
+#dpad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px)}
+@media(min-width:821px) and (max-height:820px){.tools.only-a>.note{display:none}}
 .dpad.lbl{grid-template-columns:repeat(3,88px);grid-template-rows:repeat(3,50px);justify-content:center}
 .dpad.lbl button{display:grid;place-content:center;gap:0;line-height:1.15}.dpad.lbl b{font-size:18px}.dpad.lbl small{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
 .dpad.lbl button:disabled{opacity:.35;cursor:default}
@@ -232,27 +242,38 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
       </div>
 
       <div class="tools only-a" aria-label="자세 잡기" data-tab="자세 잡기">
-        <div class="lab"><span>움직일 부위</span><output id="selOff"></output></div>
-        <div class="seg chips" id="partSeg">
-          <button type="button" data-p="root">전체 위치</button><button type="button" data-p="upper">상체</button><button type="button" data-p="arms">양팔</button>
-          <button type="button" data-p="head">머리</button><button type="button" data-p="body">몸</button><button type="button" data-p="legL">왼다리</button>
-          <button type="button" data-p="armL">왼팔</button><button type="button" data-p="armR">오른팔</button><button type="button" data-p="legR">오른다리</button>
-          <button type="button" data-p="ears" data-ear>양귀</button><button type="button" data-p="earL" data-ear>왼귀</button><button type="button" data-p="earR" data-ear>오른귀</button>
+        <div class="prow"><span class="pnum">1</span><select id="poseAnim" aria-label="동작 고르기"></select><button class="btn" id="posePlay" type="button">재생</button></div>
+        <div class="prow"><span class="pnum">2</span><span class="plab">장 고르기</span><span class="note" id="poseFr"></span></div>
+        <div class="tl" id="tl" aria-label="프레임 목록"></div>
+        <div class="row frow">
+          <button class="btn" id="fDup" type="button">＋ 이 장 복제</button>
+          <button class="btn" id="fDel" type="button">이 장 지우기</button>
+          <button class="btn" id="fLeft" type="button" aria-label="이 장을 앞으로">◀ 앞으로</button>
+          <button class="btn" id="fRight" type="button" aria-label="이 장을 뒤로">뒤로 ▶</button>
         </div>
-        <label class="chk" id="fineL" style="margin-top:10px"><input type="checkbox" id="fine">1픽셀씩 옮기기 (64칸에서 작은 팔다리용)</label>
-        <div class="pose">
+        <div class="prow"><span class="pnum">3</span><span class="plab">부위 고르고 옮기기</span><output id="selOff"></output></div>
+        <div class="posegrid">
+          <div>
+            <div class="seg chips pchips" id="partSeg">
+              <button type="button" data-p="root">전체</button><button type="button" data-p="upper">상체</button><button type="button" data-p="arms">양팔</button><button type="button" data-p="ears" data-ear>양귀</button>
+              <span class="gl2"></span>
+              <button type="button" data-p="head"><span><i style="background:#ff3d7f"></i>머리</span></button><button type="button" data-p="body"><span><i style="background:#2f7bff"></i>몸</span></button><button type="button" data-p="armL"><span><i style="background:#ffb000"></i>왼팔</span></button><button type="button" data-p="armR"><span><i style="background:#ff6a00"></i>오른팔</span></button>
+              <button type="button" data-p="legL"><span><i style="background:#16b77a"></i>왼다리</span></button><button type="button" data-p="legR"><span><i style="background:#7a4dff"></i>오른다리</span></button><button type="button" data-p="earL" data-ear><span><i style="background:#e040fb"></i>왼귀</span></button><button type="button" data-p="earR" data-ear><span><i style="background:#00b8d4"></i>오른귀</span></button>
+            </div>
+          </div>
           <div class="dpad" id="dpad">
             <span></span><button type="button" data-d="0,-1" aria-label="위로 한 칸">↑</button><span></span>
-            <button type="button" data-d="-1,0" aria-label="왼쪽으로 한 칸">←</button><button type="button" data-d="0,0" aria-label="제자리로">0</button><button type="button" data-d="1,0" aria-label="오른쪽으로 한 칸">→</button>
+            <button type="button" data-d="-1,0" aria-label="왼쪽으로 한 칸">←</button><button type="button" data-d="0,0" aria-label="이 부위 제자리로" title="이 부위 제자리로">0</button><button type="button" data-d="1,0" aria-label="오른쪽으로 한 칸">→</button>
             <span></span><button type="button" data-d="0,1" aria-label="아래로 한 칸">↓</button><span></span>
           </div>
-          <div class="posebtns">
-            <button class="btn" id="prevF" type="button">이전 장</button>
-            <button class="btn" id="nextF" type="button">다음 장</button>
-            <button class="btn" id="aUndo" type="button">되돌리기</button>
-          </div>
         </div>
-        <p class="note">화면에서 부위를 눌러 고르고 끌어서 옮겨도 돼요. 키보드는 화살표로 옮기고 [ ]로 장을 넘겨요.</p>
+        <div class="row frow">
+          <button class="btn" id="aUndo" type="button">되돌리기</button>
+          <button class="btn" id="fReset" type="button">이 장 처음 자세로</button>
+          <button class="btn" id="prevF" type="button" hidden>이전 장</button><button class="btn" id="nextF" type="button" hidden>다음 장</button>
+          <label class="chk" id="fineL"><input type="checkbox" id="fine">1픽셀씩</label>
+        </div>
+        <p class="note">화면에서 부위를 끌어도 돼요 · 빨간 글씨 = 이 장에서 옮긴 만큼 · 키보드 화살표, [ ], Ctrl+Z</p>
       </div>
 
       <div class="tools only-c" role="toolbar" aria-label="손보기 도구" data-tab="손보기">
@@ -306,13 +327,6 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
           <button class="btn" id="aNew" type="button">새 동작</button>
           <button class="btn" id="aDup" type="button">이 동작 복제</button>
           <button class="btn" id="aDel" type="button">기본값으로</button>
-        </div>
-        <div class="tl" id="tl" aria-label="프레임 목록"></div>
-        <div class="row">
-          <button class="btn" id="fDup" type="button">이 장 복제</button>
-          <button class="btn" id="fDel" type="button">이 장 지우기</button>
-          <button class="btn" id="fLeft" type="button">앞으로</button>
-          <button class="btn" id="fRight" type="button">뒤로</button>
         </div>
         <div class="f"><div class="lab"><span>이 장 길이</span><output id="fDurV"></output></div><input type="range" id="fDur" min="40" max="1000" step="10"></div>
         <div class="row" style="margin-top:8px">
@@ -918,8 +932,13 @@ function tick(t){const dt=Math.min(100,t-(lastT||t));lastT=t;
   if(ch){drawStage();if(mode==='anim'){render();markTimeline()}}}
  requestAnimationFrame(tick)}
 requestAnimationFrame(tick);
-function renderAnimSeg(){const sg=$('animSeg');sg.textContent='';for(const a of AN){const b=document.createElement('button');b.type='button';b.textContent=a.name;b.setAttribute('aria-pressed',String(a.id===anim));b.onclick=()=>{anim=a.id;fi=0;acc=0;if(mode==='anim')refreshAnim();else{renderAnimSeg();drawStage()}};sg.appendChild(b)}}
-const syncPlay=()=>{$('playBtn').textContent=playing?'멈춤':'재생'};
+function renderAnimSeg(){const ps=$('poseAnim');ps.textContent='';for(const a of AN){const o=document.createElement('option');o.value=a.id;o.textContent=a.name;o.selected=a.id===anim;ps.appendChild(o)}
+ const sg=$('animSeg');sg.textContent='';for(const a of AN){const b=document.createElement('button');b.type='button';b.textContent=a.name;b.setAttribute('aria-pressed',String(a.id===anim));b.onclick=()=>{anim=a.id;fi=0;acc=0;if(mode==='anim')refreshAnim();else{renderAnimSeg();drawStage()}};sg.appendChild(b)}}
+const syncPlay=()=>{$('playBtn').textContent=playing?'멈춤':'재생';$('posePlay').textContent=playing?'■ 멈춤':'▶ 재생'};
+$('poseAnim').addEventListener('change',e=>{anim=e.target.value;fi=0;acc=0;refreshAnim()});
+$('posePlay').onclick=()=>$('playBtn').click();
+$('fReset').onclick=()=>{const fr=curF();if(!OFFKEYS.some(k=>fr[k]))return;editA(()=>{for(const k of OFFKEYS)delete fr[k]})};
+const offTxt=v=>{if(!v)return '';const f=n=>Math.abs(n)%1?Math.abs(n).toFixed(1):Math.abs(n);return (v[0]?(v[0]<0?'←':'→')+f(v[0]):'')+(v[1]?(v[1]<0?'↑':'↓')+f(v[1]):'')};
 $('playBtn').onclick=()=>{playing=!playing;acc=0;syncPlay()};
 $('stepBtn').onclick=()=>{playing=false;syncPlay();fi=(fi+1)%curA().frames.length;drawStage()};
 $('flip').addEventListener('change',drawStage);
@@ -955,7 +974,9 @@ function syncInspector(){
  for(const b of $('fMouthS').children)b.setAttribute('aria-pressed',String(b.dataset.v===(fr.mouth||'')));
  $('fFx').value=fr.fx||'';
  const hasEar=!!(R&&(R.cnt[PARTS.indexOf('earL')]||R.cnt[PARTS.indexOf('earR')]));if(!hasEar&&/^ear/.test(selK))selK='head';
- for(const b of $('partSeg').children){b.setAttribute('aria-pressed',String(b.dataset.p===selK));if('ear' in b.dataset)b.hidden=!hasEar}
+ for(const b of $('partSeg').querySelectorAll('button')){b.setAttribute('aria-pressed',String(b.dataset.p===selK));if('ear' in b.dataset)b.hidden=!hasEar;let sm=b.querySelector('small');const t=offTxt(fr[b.dataset.p]);if(t&&!sm){sm=document.createElement('small');b.appendChild(sm)}if(sm)sm.textContent=t}
+ {const a=curA();$('poseFr').textContent=`${fi%a.frames.length+1} / ${a.frames.length}장 · ${a.frames[fi%a.frames.length].d}ms`}
+ $('fReset').disabled=!OFFKEYS.some(k=>fr[k]);
  $('fineL').hidden=N!==64;
  const v=fr[selK]||[0,0];$('selOff').textContent=`${PNAME[selK]} (${v[0]}, ${v[1]})`;
  $('aUndo').disabled=!aUndo.length;$('fDel').disabled=a.frames.length<2;$('fLeft').disabled=fi===0;$('fRight').disabled=fi>=a.frames.length-1;
@@ -963,7 +984,7 @@ function syncInspector(){
 function editA(fn){pause();pushA();fn();saveA();refreshAnim()}
 function nudge(dx,dy){editA(()=>{const fr=curF(),v=fr[selK]||[0,0];setOff(fr,selK,dx||dy?[v[0]+dx*step(),v[1]+dy*step()]:[0,0])})}
 for(const b of $('dpad').querySelectorAll('button'))b.onclick=()=>{const [dx,dy]=b.dataset.d.split(',').map(Number);nudge(dx,dy)};
-$('partSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selK=b.dataset.p;render();syncInspector()});
+$('partSeg').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;selK=b.dataset.p;render();syncInspector()});
 $('prevF').onclick=()=>{pause();const n=curA().frames.length;fi=(fi-1+n)%n;refreshAnim()};
 $('nextF').onclick=()=>{pause();fi=(fi+1)%curA().frames.length;refreshAnim()};
 $('aUndo').onclick=()=>{if(!aUndo.length)return;const s=JSON.parse(aUndo.pop());AN=s.AN;anim=s.anim;fi=s.fi;saveA();refreshAnim()};
