@@ -162,7 +162,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
     </div>
     <ol class="steps">
       <li><button type="button" class="stp" data-mode="convert" aria-pressed="false"><b>1단계 · 도트 변환</b><em>배경 지우기, 칸 맞추기, 색 줄이기, 손보기</em></button></li>
-      <li><button type="button" class="stp" data-mode="rig" aria-pressed="false"><b>2단계 · 2등신 골격</b><em>머리·몸·팔·다리 나누기, 눈·입 찾기</em></button></li>
+      <li><button type="button" class="stp" data-mode="rig" aria-pressed="false"><b>2단계 · 2등신 골격</b><em>칸 골라 화살표로 옮기기</em></button></li>
       <li><button type="button" class="stp" data-mode="anim" aria-pressed="true"><b>3단계 · 동작 다듬기</b><em>자세·길이 편집, 표정·효과, 스프라이트 시트</em></button></li>
       <li><div class="stp off"><b>4단계 · 엔진에 옮기기</b><em>준비 중 · 계산 이식, 게임 안 불러오기·저장</em></div></li>
     </ol>
@@ -190,6 +190,16 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
       </div>
       <div class="shadow"></div>
       <p class="stat" id="stat"></p>
+
+      <div class="tools only-r" aria-label="칸 옮기기">
+        <div class="lab"><span>선택한 칸 옮기기</span><output id="selCells"></output></div>
+        <div class="dpad" id="cellPad">
+          <span></span><button type="button" data-d="0,-1" aria-label="선택한 칸 위로">↑</button><span></span>
+          <button type="button" data-d="-1,0" aria-label="선택한 칸 왼쪽으로">←</button><span></span><button type="button" data-d="1,0" aria-label="선택한 칸 오른쪽으로">→</button>
+          <span></span><button type="button" data-d="0,1" aria-label="선택한 칸 아래로">↓</button><span></span>
+        </div>
+        <p class="note">화면에서 칸을 누르거나 끌어서 고른 뒤 화살표로 옮겨요. 키보드 화살표도 되고, Ctrl+Z로 되돌려요.</p>
+      </div>
 
       <div class="tools only-a" aria-label="자세 잡기">
         <div class="lab"><span>움직일 부위</span><output id="selOff"></output></div>
@@ -306,44 +316,6 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
           <button class="btn" id="svSJ" type="button">시트 JSON 내려받기</button>
           <button class="btn" id="cpSJ" type="button">시트 JSON 복사</button>
         </div>
-      </div>
-
-      <div class="panel only-r">
-        <h2>2등신 골격 나누기</h2>
-        <p class="hint" style="margin-top:0">자동으로 나눈 결과예요. 화면의 굵은 선을 끌거나 아래 막대로 경계를 옮기세요.</p>
-        <ul class="legend" id="legend"></ul>
-        <div class="f"><div class="lab"><span>머리 아래 (목)</span><output id="gNeckV"></output></div><input type="range" id="gNeck" data-g="neck" min="0" max="32" step="1"></div>
-        <div class="f"><div class="lab"><span>다리 시작</span><output id="gHipV"></output></div><input type="range" id="gHip" data-g="hip" min="0" max="32" step="1"></div>
-        <div class="f"><div class="lab"><span>왼팔 경계</span><output id="gArmLV"></output></div><input type="range" id="gArmL" data-g="armL" min="0" max="32" step="1"></div>
-        <div class="f"><div class="lab"><span>오른팔 경계</span><output id="gArmRV"></output></div><input type="range" id="gArmR" data-g="armR" min="0" max="32" step="1"></div>
-        <div class="f"><div class="lab"><span>두 다리 사이</span><output id="gSplitV"></output></div><input type="range" id="gSplit" data-g="split" min="0" max="32" step="1"></div>
-        <p class="hint">몸에 붙은 짧은 팔은 팔 위·아래로 높이를 좁혀요. 그 밖의 줄은 몸으로 남고, 팔을 움직이면 팔 밑은 몸 색으로 채워져요.</p>
-        <div class="f"><div class="lab"><span>팔 위쪽</span><output id="gArmTV"></output></div><input type="range" id="gArmT" data-g="armT" min="0" max="32" step="1"></div>
-        <div class="f"><div class="lab"><span>팔 아래쪽</span><output id="gArmBV"></output></div><input type="range" id="gArmB" data-g="armB" min="0" max="32" step="1"></div>
-        <div class="f"><div class="lab"><span>귀 경계 (0이면 귀 없음)</span><output id="gEarV"></output></div><input type="range" id="gEar" data-g="ear" min="0" max="32" step="1"></div>
-        <div class="f" id="gEarXF"><div class="lab"><span>두 귀 사이</span><output id="gEarXV"></output></div><input type="range" id="gEarX" data-g="earX" min="0" max="32" step="1"></div>
-        <div class="row" style="margin-top:14px"><button class="btn" id="autoRig" type="button">자동으로 다시 나누기</button></div>
-      </div>
-
-      <div class="panel only-r">
-        <h2>눈과 입 위치</h2>
-        <p class="hint" style="margin-top:0">깜빡임, 웃는 눈, 먹는 입에 써요. 화면에서 눈 테두리 안을 끌면 옮겨지고, 바깥쪽 아래 모서리의 동그란 손잡이를 끌면 크기가 바뀌어요. 입 상자는 먹기·기쁨에서 벌어지는 입 크기이고, 손잡이는 오른쪽 아래에 있어요. 다시 찍기를 누르고 그 자리를 눌러도 돼요. 위 움직여 보기에서 잠을 고르면 감은 눈을 바로 볼 수 있어요.</p>
-        <label class="chk"><input type="checkbox" id="eyeLink" checked>두 눈 크기 같게</label>
-        <div class="faces">
-          <div class="fc" data-eye="0"><b>왼쪽 눈</b><span id="fEyeL"></span><button class="btn" type="button" data-pick="eyeL" aria-pressed="false">다시 찍기</button>
-            <div class="ectl"><span>크기</span><button class="btn" type="button" data-es="-1,0">가로 −</button><button class="btn" type="button" data-es="1,0">가로 +</button><button class="btn" type="button" data-es="0,-1">세로 −</button><button class="btn" type="button" data-es="0,1">세로 +</button></div>
-            <div class="ectl"><span>위치</span><button class="btn" type="button" data-em="-1,0" aria-label="왼쪽 눈 왼쪽으로">←</button><button class="btn" type="button" data-em="1,0" aria-label="왼쪽 눈 오른쪽으로">→</button><button class="btn" type="button" data-em="0,-1" aria-label="왼쪽 눈 위로">↑</button><button class="btn" type="button" data-em="0,1" aria-label="왼쪽 눈 아래로">↓</button></div>
-          </div>
-          <div class="fc" data-eye="1"><b>오른쪽 눈</b><span id="fEyeR"></span><button class="btn" type="button" data-pick="eyeR" aria-pressed="false">다시 찍기</button>
-            <div class="ectl"><span>크기</span><button class="btn" type="button" data-es="-1,0">가로 −</button><button class="btn" type="button" data-es="1,0">가로 +</button><button class="btn" type="button" data-es="0,-1">세로 −</button><button class="btn" type="button" data-es="0,1">세로 +</button></div>
-            <div class="ectl"><span>위치</span><button class="btn" type="button" data-em="-1,0" aria-label="오른쪽 눈 왼쪽으로">←</button><button class="btn" type="button" data-em="1,0" aria-label="오른쪽 눈 오른쪽으로">→</button><button class="btn" type="button" data-em="0,-1" aria-label="오른쪽 눈 위로">↑</button><button class="btn" type="button" data-em="0,1" aria-label="오른쪽 눈 아래로">↓</button></div>
-          </div>
-          <div class="fc" data-mouth><b>입</b><span id="fMouth"></span><button class="btn" type="button" data-pick="mouth" aria-pressed="false">다시 찍기</button>
-            <div class="ectl"><span>크기</span><button class="btn" type="button" data-es="-1,0">가로 −</button><button class="btn" type="button" data-es="1,0">가로 +</button><button class="btn" type="button" data-es="0,-1">세로 −</button><button class="btn" type="button" data-es="0,1">세로 +</button></div>
-            <div class="ectl"><span>위치</span><button class="btn" type="button" data-em="-1,0" aria-label="입 왼쪽으로">←</button><button class="btn" type="button" data-em="1,0" aria-label="입 오른쪽으로">→</button><button class="btn" type="button" data-em="0,-1" aria-label="입 위로">↑</button><button class="btn" type="button" data-em="0,1" aria-label="입 아래로">↓</button></div>
-          </div>
-        </div>
-        <div class="row" style="margin-top:12px"><button class="btn" id="autoFace" type="button">눈·입 자동으로 다시 찾기</button></div>
       </div>
 
       <div class="panel only-r">
@@ -515,7 +487,7 @@ let base=new Uint8ClampedArray(N*N*4),fin=new Uint8ClampedArray(N*N*4);
 const editsBy={32:new Map(),64:new Map()},undoBy={32:[],64:[]},rigBy={32:null,64:null};
 const stored=ls.get('dot32:step');
 let edits=editsBy[32],undoSt=undoBy[32],tool='view',cur=[59,35,22,255],mode=['convert','rig','anim'].includes(stored)?stored:'anim';
-let R=null,rigDirty=true,pending=null,dragG=null,dragE=null,dragA=null,anim=AN[0].id,selK='head',aUndo=[];
+let cs=null,cDrag=null,R=null,rigDirty=true,pending=null,dragG=null,dragE=null,dragA=null,anim=AN[0].id,selK='head',aUndo=[];
 const view={bg:0,grid:true,orig:false,parts:true,onion:true};
 const lcd=$('lcd'),lx=lcd.getContext('2d');
 
@@ -821,22 +793,13 @@ function render(){
  else for(let i=0;i<N*N;i++){const p=i*4;if(!fin[p+3])continue;lx.fillStyle=`rgb(${fin[p]},${fin[p+1]},${fin[p+2]})`;lx.fillRect(...cell(i%N,(i/N)|0))}
  if(r&&view.parts){lx.globalAlpha=.42;for(let i=0;i<N*N;i++){if(!fin[i*4+3])continue;lx.fillStyle=PCOL[PARTS[R.pm[i]-1]];lx.fillRect(...cell(i%N,(i/N)|0))}lx.globalAlpha=1}
  if(view.grid)for(let k=1;k<N;k++){lx.fillStyle=k%8?B.g:B.g8;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}
- if(r){
-  const G=(x0,y0,x1,y1)=>{lx.fillStyle='#ffffff';lx.fillRect(x0-2*lw,y0-2*lw,x1-x0+4*lw,y1-y0+4*lw);lx.fillStyle='#1b0f17';lx.fillRect(x0-lw,y0-lw,x1-x0+2*lw,y1-y0+2*lw)};
-  const [aT,aB]=armRows(r);G(0,e(r.neck),W,e(r.neck));G(e(r.armL),e(r.hip),e(r.armR),e(r.hip));G(e(r.armL),e(aT),e(r.armL),e(aB));G(e(r.armR),e(aT),e(r.armR),e(aB));G(e(r.split),e(r.hip),e(r.split),W);
-  if(aT>r.neck){G(0,e(aT),e(r.armL),e(aT));G(e(r.armR),e(aT),W,e(aT))}if(aB<N){G(0,e(aB),e(r.armL),e(aB));G(e(r.armR),e(aB),W,e(aB))}
-  if(r.ear>0){G(0,e(r.ear),W,e(r.ear));G(e(r.earX),0,e(r.earX),e(r.ear))}
-  const rk=Math.max(6*lw,W/N*.6),knob=(x,y,a)=>{lx.beginPath();lx.arc(x,y,rk,0,Math.PI*2);lx.fillStyle=a?'#ff3d7f':'#ffffff';lx.fill();lx.lineWidth=2*lw;lx.strokeStyle='#1b0f17';lx.stroke()};
-  const kp=knobPos(r);for(const k in kp)knob(kp[k][0]*W/N,kp[k][1]*W/N,dragG===k);
-  const ring=(b,col)=>{lx.lineWidth=3*lw;lx.strokeStyle='#ffffff';lx.strokeRect(e(b.x0)-2*lw,e(b.y0)-2*lw,e(b.x1+1)-e(b.x0)+4*lw,e(b.y1+1)-e(b.y0)+4*lw);lx.lineWidth=1.5*lw;lx.strokeStyle=col;lx.strokeRect(e(b.x0)-2*lw,e(b.y0)-2*lw,e(b.x1+1)-e(b.x0)+4*lw,e(b.y1+1)-e(b.y0)+4*lw)};
-  R.eyes.forEach(b=>{if(b)ring(b,'#d4145a')});
-  (r.eyeR||[]).forEach((rc,k)=>{if(!rc)return;const [hx,hy]=eyeHandle(rc,k),on=dragE&&dragE.size&&(dragE.k===k||r.eyeLink!==false);lx.beginPath();lx.arc(hx*W/N,hy*W/N,Math.max(5*lw,W/N*.45),0,Math.PI*2);lx.fillStyle=on?'#d4145a':'#ffffff';lx.fill();lx.lineWidth=2*lw;lx.strokeStyle='#d4145a';lx.stroke()});if(r.mouthR){const m=r.mouthR;ring({x0:m.x0,y0:m.y0,x1:m.x0+m.w-1,y1:m.y0+m.h-1},'#2f7bff');const on=dragE&&dragE.size&&dragE.k==='m';lx.beginPath();lx.arc((m.x0+m.w)*W/N,(m.y0+m.h)*W/N,Math.max(5*lw,W/N*.45),0,Math.PI*2);lx.fillStyle=on?'#2f7bff':'#ffffff';lx.fill();lx.lineWidth=2*lw;lx.strokeStyle='#2f7bff';lx.stroke()}
- }}
+ if(r&&cs){const x0=e(cs.x0),y0=e(cs.y0),w=e(cs.x1+1)-x0,h=e(cs.y1+1)-y0;lx.fillStyle='rgba(255,61,127,.18)';lx.fillRect(x0,y0,w,h);lx.lineWidth=3*lw;lx.strokeStyle='#ffffff';lx.strokeRect(x0,y0,w,h);lx.setLineDash([4*lw,3*lw]);lx.lineWidth=2*lw;lx.strokeStyle='#d4145a';lx.strokeRect(x0,y0,w,h);lx.setLineDash([])}
+ }
  const id=new ImageData(new Uint8ClampedArray(fin),N,N);
  for(const c of ['p1','p2','p4','pm'])$(c).getContext('2d').putImageData(id,0,0);
  const cols=colorsOf(fin);let filled=0;for(let i=0;i<N*N;i++)if(fin[i*4+3])filled++;
  if(mode==='anim'){const a=curA(),f=fi%a.frames.length;$('stat').textContent=`${a.name} ${f+1}/${a.frames.length} · ${a.frames[f].d}ms · ${PNAME[selK]} 고름`}
- else if(r){$('stat').textContent=`${N}×${N} · 부위 ${R.cnt.filter(Boolean).length}개 · 칠한 칸 ${filled}/${N*N}`;sideRig(r)}
+ else if(r){$('stat').textContent=`${N}×${N} · 부위 ${R.cnt.filter(Boolean).length}개 · 칠한 칸 ${filled}/${N*N}`;sideRig()}
  else{$('stat').textContent=`${view.orig?'원본 보는 중':'배경 '+B.n} · 격자 ${view.grid?'켬':'끔'} · 색 ${cols.size}개 · 칠한 칸 ${filled}/${N*N}`;sideConvert(cols)}
  $('miniT').textContent=`${N}×${N} · 색 ${cols.size}개 · 손본 칸 ${edits.size}`;
 }
@@ -859,16 +822,14 @@ function sideConvert(cols){
 }
 function knobPos(r){const b=N,[aT,aB]=armRows(r),k={neck:[b-1.2,r.neck],hip:[r.armL+(r.armR-r.armL)*.22,r.hip],armL:[r.armL,(aT+aB)/2],armR:[r.armR,(aT+aB)/2],split:[r.split,(r.hip+b)/2],armT:[Math.max(.8,r.armL*.4),aT],armB:[Math.max(.8,r.armL*.4),aB]};
  if(aB>=N)k.armB[1]=N-.8;if(r.ear>0){k.ear=[1.2,r.ear];k.earX=[r.earX,r.ear/2]}return k}
-function sideRig(r){
- const lg=$('legend');lg.textContent='';
- PARTS.forEach((p,i)=>{if((p==='earL'||p==='earR')&&!(r.ear>0))return;const li=document.createElement('li'),c=document.createElement('i'),sp=document.createElement('span');c.style.background=PCOL[p];sp.textContent=R.cnt[i]+'칸';li.append(c,PNAME[p],sp);if(!R.cnt[i])li.className='zero';lg.appendChild(li)});
- for(const el of document.querySelectorAll('[data-g]')){el.max=N;el.value=r[el.dataset.g]}
- $('gNeckV').textContent=`위에서 ${r.neck}줄`;$('gHipV').textContent=`위에서 ${r.hip}줄`;$('gArmLV').textContent=`왼쪽에서 ${r.armL}칸`;$('gArmRV').textContent=`왼쪽에서 ${r.armR}칸`;$('gSplitV').textContent=`왼쪽에서 ${r.split}칸`;
- const [aT,aB]=armRows(r);$('gArmTV').textContent=`위에서 ${aT}줄`;$('gArmBV').textContent=aB>=N?'맨 아래까지':`위에서 ${aB}줄`;$('gEarV').textContent=r.ear>0?`위에서 ${r.ear}줄`:'귀 없음';$('gEarXV').textContent=`왼쪽에서 ${r.earX}칸`;$('gEarXF').hidden=!(r.ear>0);
- const pt=v=>v?`${v.x}, ${v.y}`:'못 찾음';
- const er=r.eyeR||[],ept=rc=>rc?`${rc.x0}, ${rc.y0} · ${rc.w}×${rc.h}칸`:'못 찾음';$('fEyeL').textContent=ept(er[0]);$('fEyeR').textContent=ept(er[1]);$('fMouth').textContent=ept(r.mouthR);$('eyeLink').checked=r.eyeLink!==false;
- for(const b of document.querySelectorAll('[data-pick]'))b.setAttribute('aria-pressed',String(pending===b.dataset.pick));
-}
+function sideRig(){const o=$('selCells');if(!cs){o.textContent='고른 칸 없음';return}let n=0;for(let y=cs.y0;y<=cs.y1;y++)for(let x=cs.x0;x<=cs.x1;x++)if(op(fin,x,y))n++;o.textContent=`${cs.x0}, ${cs.y0} · ${cs.x1-cs.x0+1}×${cs.y1-cs.y0+1}칸 (칠한 칸 ${n})`;
+ for(const b of $('cellPad').querySelectorAll('button'))b.disabled=!cs}
+/* 2단계: 고른 칸(사각형) 안의 칠한 칸을 한 칸씩 옮겨요. 손본 칸(edits)으로 남아 Ctrl+Z·1단계 되돌리기로 되돌릴 수 있어요. */
+function moveCells(dx,dy){if(!cs)return;if(cs.x0+dx<0||cs.y0+dy<0||cs.x1+dx>=N||cs.y1+dy>=N){toast('더 옮기면 화면 밖으로 나가요');return}
+ const prev={...cs},cells=[];for(let y=cs.y0;y<=cs.y1;y++)for(let x=cs.x0;x<=cs.x1;x++){const i=y*N+x;if(fin[i*4+3])cells.push([x,y,[...fin.slice(i*4,i*4+4)]])}
+ cs={x0:cs.x0+dx,y0:cs.y0+dy,x1:cs.x1+dx,y1:cs.y1+dy};if(!cells.length){render();return}
+ pushUndo();undoSt[undoSt.length-1].cs=prev;for(const [x,y] of cells)edits.set(y*N+x,[0,0,0,0]);for(const [x,y,c] of cells)edits.set((y+dy)*N+x+dx,c);commit()}
+for(const b of document.querySelectorAll('#cellPad button'))b.onclick=()=>{const [dx,dy]=b.dataset.d.split(',').map(Number);moveCells(dx,dy)};
 function showBgInfo(){
  const el=$('bgInfo');el.textContent='';
  if(!S.bg){el.textContent='꺼져 있어요. 원본의 투명 영역만 그대로 써요.';return}
@@ -1023,34 +984,23 @@ const goTop=m=>{setMode(m);scrollTo({top:0,behavior:'smooth'})};
 $('toRig').onclick=()=>goTop('rig');$('toConv').onclick=()=>goTop('convert');$('toAnim').onclick=()=>goTop('anim');
 function sizeCanvases(){[['p1',1],['p2',2],['p4',4]].forEach(([id,k])=>{const c=$(id);c.width=c.height=N;c.style.width=c.style.height=N*k+'px'});$('pm').width=$('pm').height=N}
 function setN(n){
- if(n===N)return;N=n;edits=editsBy[N];undoSt=undoBy[N];R=null;rigDirty=true;acc=0;
+ if(n===N)return;cs=null;N=n;edits=editsBy[N];undoSt=undoBy[N];R=null;rigDirty=true;acc=0;
  for(const b of $('resSeg').children)b.setAttribute('aria-pressed',String(+b.dataset.n===N));
  $('brand').textContent='DOT-'+N;
  sizeCanvases();syncUI();run();
 }
 $('resSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setN(+b.dataset.n)});
-for(const el of document.querySelectorAll('[data-g]'))el.addEventListener('input',()=>setGuide(el.dataset.g,+el.value));
 function setGuide(k,v){const r=rigBy[N];v=Math.round(v);
  if(k==='neck')r.neck=clamp(v,1,r.hip-1);else if(k==='hip')r.hip=clamp(v,r.neck+1,N-1);else if(k==='armL')r.armL=clamp(v,0,r.armR-1);else if(k==='armR')r.armR=clamp(v,r.armL+1,N);else if(k==='armT')r.armT=clamp(v,r.neck,(r.armB??N)-1);else if(k==='armB')r.armB=clamp(v,Math.max(r.neck,r.armT??r.neck)+1,N);else if(k==='ear')r.ear=clamp(v,0,r.neck-1);else if(k==='earX')r.earX=clamp(v,1,N-1);else r.split=clamp(v,r.armL,r.armR);
  r.split=clamp(r.split,r.armL,r.armR);r.mg=true;rigChanged()}
-$('autoRig').onclick=()=>{rigBy[N]=null;R=null;pending=null;render();drawStage();toast('자동으로 다시 나눴어요')};
-for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{pending=pending===b.dataset.pick?null:b.dataset.pick;render();if(pending)toast('화면에서 '+{eyeL:'왼쪽 눈',eyeR:'오른쪽 눈',mouth:'입'}[pending]+' 자리를 누르세요')};
 
-for(const fc of document.querySelectorAll('.fc[data-eye]')){const k=+fc.dataset.eye;
- fc.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.pick)return;const r=rigBy[N],rc=r&&r.eyeR&&r.eyeR[k];if(!rc){toast('먼저 다시 찍기로 눈 자리를 정해 주세요');return}
-  if(b.dataset.es){const [dw,dh]=b.dataset.es.split(',').map(Number);for(const t of (r.eyeLink!==false?[0,1]:[k]))if(r.eyeR[t])growRect(r.eyeR[t],dw,dh)}
-  else if(b.dataset.em){const [dx,dy]=b.dataset.em.split(',').map(Number);rc.x0+=dx;rc.y0+=dy;clampRect(rc)}else return;
-  r.mf=true;rigChanged()})}
-$('eyeLink').addEventListener('change',e=>{const r=rigBy[N];r.eyeLink=e.target.checked;if(r.mf&&r.eyeLink&&r.eyeR)linkEyes(r.eyeR);rigChanged()});
-$('autoFace').onclick=()=>{const r=rigBy[N];r.mf=false;pending=null;rigChanged();toast('눈과 입을 다시 찾았어요')};
-document.querySelector('.fc[data-mouth]').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.pick)return;const r=rigBy[N],rc=r&&r.mouthR;if(!rc){toast('먼저 다시 찍기로 입 자리를 정해 주세요');return}
- if(b.dataset.es){const [dw,dh]=b.dataset.es.split(',').map(Number);growRect(rc,dw,dh)}else if(b.dataset.em){const [dx,dy]=b.dataset.em.split(',').map(Number);rc.x0+=dx;rc.y0+=dy;clampRect(rc)}else return;r.mf=true;rigChanged()});
 function setTool(t){tool=t;for(const b of $('toolSeg').children)b.setAttribute('aria-pressed',String(b.dataset.t===t));document.body.classList.toggle('editing',t!=='view');render()}
 function setCur(c){cur=[c[0],c[1],c[2],255];$('curC').value=hex(cur)}
 $('toolSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTool(b.dataset.t)});
 $('curC').addEventListener('input',e=>{setCur(unhex(e.target.value));if(tool!=='pen'&&tool!=='fill')setTool('pen');else render()});
 const pushUndo=()=>{undoSt.push(new Map(edits));if(undoSt.length>80)undoSt.shift()};
-$('undo').onclick=()=>{if(!undoSt.length)return;edits=editsBy[N]=undoSt.pop();commit()};
+function undoEdit(){if(!undoSt.length)return;const m=undoSt.pop();if(m.cs)cs=m.cs;edits=editsBy[N]=m;commit()}
+$('undo').onclick=undoEdit;
 $('clearEd').onclick=()=>{if(!edits.size)return;pushUndo();edits.clear();commit();toast('손본 칸을 지웠어요. 되돌리기로 살릴 수 있어요')};
 
 const posG=(e,G)=>{const rc=lcd.getBoundingClientRect();return{x:(e.clientX-rc.left)/rc.width*G,y:(e.clientY-rc.top)/rc.height*G,cell:rc.width/G}};
@@ -1074,11 +1024,7 @@ lcd.addEventListener('pointerdown',e=>{
   if(id>0&&id<=PARTS.length){const part=PARTS[id-1];if(!(GROUP[selK]&&GROUP[selK].includes(part)))selK=part}
   dragA={k:selK,sx:p.x,sy:p.y,V:C.V,orig:(fr[selK]||[0,0]).slice(),pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}
   render();syncInspector();return}
- if(mode==='rig'){const p=posF(e);e.preventDefault();
-  if(pending){const x=clamp(Math.floor(p.x),0,N-1),y=clamp(Math.floor(p.y),0,N-1),r=rigBy[N];if(pending==='mouth'){r.mouth={x,y};const m=r.mouthR;if(m){m.x0=x-((m.w-1)>>1);m.y0=y-((m.h-1)>>1);clampRect(m)}else r.mouthR=mouthRectFor({x,y},null)}else{const k=pending==='eyeL'?0:1;r.eyeR=r.eyeR||[null,null];const rc=r.eyeR[k];r.eyes[k]={x,y};if(rc){rc.x0=x-((rc.w-1)>>1);rc.y0=y-((rc.h-1)>>1);clampRect(rc)}else{r.eyeR[k]=eyeRectAt(fin,{x,y},darkThr(fin,r.neck));if(r.eyeLink!==false)linkEyes(r.eyeR)}}r.mf=true;pending=null;rigChanged();toast('표시했어요');return}
-  const er=rigBy[N].eyeR||[],th=Math.max(.9,14/p.cell);for(const k of [0,1,'m']){const rc=faceRect(rigBy[N],k);if(!rc)continue;const [hx,hy]=handlePos(rc,k),dh=Math.hypot(p.x-hx,p.y-hy),inside=p.x>rc.x0&&p.x<rc.x0+rc.w&&p.y>rc.y0&&p.y<rc.y0+rc.h;if(dh<th&&!(inside&&dh>.6)){dragE={k,size:true};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();return}}
-  for(const k of [0,1,'m']){const rc=faceRect(rigBy[N],k);if(rc&&p.x>=rc.x0-.4&&p.x<=rc.x0+rc.w+.4&&p.y>=rc.y0-.4&&p.y<=rc.y0+rc.h+.4){dragE={k,sx:p.x,sy:p.y,x0:rc.x0,y0:rc.y0};try{lcd.setPointerCapture(e.pointerId)}catch(err){}return}}
-  dragG=nearestG(p);if(dragG){try{lcd.setPointerCapture(e.pointerId)}catch(err){}render()}return}
+ if(mode==='rig'){const c=cellAt(e);e.preventDefault();if(!c){cs=null;render();return}cDrag=c;cs={x0:c.x,y0:c.y,x1:c.x,y1:c.y};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();return}
  if(tool==='view'||view.orig)return;const p=cellAt(e);if(!p)return;e.preventDefault();
  if(tool==='pick'){const i=(p.y*N+p.x)*4;if(fin[i+3]){setCur([fin[i],fin[i+1],fin[i+2]]);setTool('pen');toast('색을 골랐어요: '+hex(cur))}return}
  pushUndo();
@@ -1088,20 +1034,21 @@ lcd.addEventListener('pointerdown',e=>{
 lcd.addEventListener('pointermove',e=>{
  if(mode==='anim'){if(!dragA)return;const p=posG(e,dragA.V),s=sc(),st=step(),du=Math.round((p.x-dragA.sx)/(s*st))*st,dv=Math.round((p.y-dragA.sy)/(s*st))*st,fr=curF(),v=fr[dragA.k]||[0,0],nv=[dragA.orig[0]+du,dragA.orig[1]+dv];
   if(clamp(nv[0],-8,8)===v[0]&&clamp(nv[1],-8,8)===v[1])return;if(!dragA.pushed){pushA();dragA.pushed=true}setOff(fr,dragA.k,nv);render();drawStage();syncInspector();return}
- if(mode==='rig'){if(dragE&&dragE.size){const p=posF(e),r=rigBy[N],before=JSON.stringify([r.eyeR,r.mouthR]);if(dragE.k==='m')resizeMouthTo(r,p.x,p.y);else resizeEyeTo(r,dragE.k,p.x,p.y);if(JSON.stringify([r.eyeR,r.mouthR])!==before){r.mf=true;rigChanged()}return}
-  if(dragE){const p=posF(e),r=rigBy[N],rc=faceRect(r,dragE.k),nx=dragE.x0+Math.round(p.x-dragE.sx),ny=dragE.y0+Math.round(p.y-dragE.sy);if(nx!==rc.x0||ny!==rc.y0){rc.x0=nx;rc.y0=ny;clampRect(rc);r.mf=true;rigChanged()}return}if(dragG){const p=posF(e);setGuide(dragG,['neck','hip','armT','armB','ear'].includes(dragG)?p.y:p.x)}return}
+ if(mode==='rig'){if(!cDrag)return;const p=posF(e),x=clamp(Math.floor(p.x),0,N-1),y=clamp(Math.floor(p.y),0,N-1),n={x0:Math.min(x,cDrag.x),y0:Math.min(y,cDrag.y),x1:Math.max(x,cDrag.x),y1:Math.max(y,cDrag.y)};if(JSON.stringify(n)!==JSON.stringify(cs)){cs=n;render()}return}
  if(!drawing)return;const p=cellAt(e);if(!p||(p.x===last.x&&p.y===last.y))return;line(last,p);last=p;commit()});
-const stop=()=>{drawing=false;if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}};
+const stop=()=>{drawing=false;cDrag=null;if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}};
 lcd.addEventListener('pointerup',stop);lcd.addEventListener('pointercancel',stop);
 
 $('bBg').onclick=()=>{view.bg=(view.bg+1)%BGS.length;render()};
 $('bGrid').onclick=e=>{view.grid=!view.grid;e.currentTarget.setAttribute('aria-pressed',String(view.grid));render()};
 $('bThird').onclick=e=>{const k=mode==='rig'?'parts':mode==='anim'?'onion':'orig';view[k]=!view[k];e.currentTarget.setAttribute('aria-pressed',String(view[k]));render()};
 document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;
- if(e.key==='Escape'){$('ov').hidden=true;pending=null;render();return}
+ if(e.key==='Escape'){$('ov').hidden=true;pending=null;cs=null;render();return}
  if(mode==='anim'){const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(d){e.preventDefault();nudge(...d);return}
   if(e.key==='['){$('prevF').click();return}if(e.key===']'){$('nextF').click();return}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('aUndo').click()}return}
+ if(mode==='rig'){const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(d&&cs){e.preventDefault();moveCells(...d);return}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undoEdit()}return}
  if(mode!=='convert')return;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').click();return}
  const m={v:'view',b:'pen',e:'erase',g:'fill',i:'pick'}[e.key.toLowerCase()];if(m&&!e.ctrlKey&&!e.metaKey)setTool(m)});
