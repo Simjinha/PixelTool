@@ -129,6 +129,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .sheetwrap{margin-top:12px;padding:10px;border-radius:14px;background:repeating-conic-gradient(#e6e0e8 0 25%,#fff 0 50%) 0 0/12px 12px;overflow-x:auto;line-height:0}
 #sheetC{image-rendering:pixelated;display:block}
 .engine{border-top:1px solid var(--line)}
+.saves{margin-bottom:clamp(24px,4vw,48px)}.savesH{margin:0 0 4px}.savegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;align-items:start;margin-top:12px}.savegrid .panel{margin:0}
 body[data-mode=engine] main,body[data-mode=engine] .mini,body:not([data-mode=engine]) .engine{display:none!important}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(20px,4vw,56px);align-items:start}
 .two p{margin:8px 0 0;max-width:62ch}
@@ -165,7 +166,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
       <li><button type="button" class="stp" data-mode="convert" aria-pressed="false"><b>1단계 · 도트 변환</b><em>배경 지우기, 칸 맞추기, 색 줄이기, 손보기</em></button></li>
       <li><button type="button" class="stp" data-mode="rig" aria-pressed="false"><b>2단계 · 2등신 골격</b><em>칸 골라 화살표로 경계 조절</em></button></li>
       <li><button type="button" class="stp" data-mode="anim" aria-pressed="true"><b>3단계 · 동작 다듬기</b><em>자세·길이 편집, 표정·효과, 스프라이트 시트</em></button></li>
-      <li><button type="button" class="stp" data-mode="engine" aria-pressed="false"><b>4단계 · 엔진에 옮기기</b><em>게임 안에서 그대로 돌리기, Unity·Godot 설정</em></button></li>
+      <li><button type="button" class="stp" data-mode="engine" aria-pressed="false"><b>4단계 · 엔진에 옮기기</b><em>저장하기, 게임 안에서 그대로 돌리기</em></button></li>
     </ol>
   </div>
 </header>
@@ -264,6 +265,8 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
         <p class="hint">부위를 칸 단위로만 옮겨서 도트가 뭉개지지 않아요. 64칸에서는 1칸이 2픽셀로 움직여요.</p>
       </div>
 
+      <div class="row only-r" style="margin-bottom:14px"><button class="btn" id="toConv" type="button">1단계로 돌아가 손보기</button><button class="btn" id="toAnim" type="button">3단계로: 동작 다듬기</button><button class="btn pri" type="button" data-go="engine">4단계로: 저장하기</button></div>
+      <div class="row only-a" style="margin-bottom:14px"><button class="btn pri" type="button" data-go="engine">4단계로: 저장하기</button></div>
       <div class="panel only-a">
         <h2>동작 편집</h2>
         <div class="f"><label class="lab" for="aName">동작 이름</label><input class="txt" id="aName" maxlength="16" autocomplete="off"></div>
@@ -304,32 +307,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
         <p class="hint">32칸에서는 눈이 1~2칸이라 웃는 눈이 가로줄로 보일 수 있어요.</p>
       </div>
 
-      <div class="panel only-a">
-        <h2>스프라이트 시트</h2>
-        <p class="hint" style="margin-top:0">동작 하나가 한 줄이에요. JSON은 Aseprite 내보내기 형식이라 엔진의 Aseprite 가져오기 도구로도 읽혀요.</p>
-        <label class="chk"><input type="checkbox" id="bake" checked>점프·효과까지 그림에 넣기</label>
-        <p class="hint" id="bakeHint"></p>
-        <div class="sheetwrap"><canvas id="sheetC" width="44" height="44" aria-label="스프라이트 시트 미리보기"></canvas></div>
-        <p class="note" id="sheetInfo" style="margin-top:8px"></p>
-        <div class="row" style="margin-top:12px">
-          <button class="btn pri" id="svS" type="button">시트 PNG 내려받기</button>
-          <button class="btn" id="svS4" type="button">크게 시트 PNG 내려받기</button>
-          <button class="btn" id="svSJ" type="button">시트 JSON 내려받기</button>
-          <button class="btn" id="cpSJ" type="button">시트 JSON 복사</button>
-        </div>
-      </div>
-
-      <div class="panel only-r">
-        <h2>골격 저장하기</h2>
-        <p class="hint" style="margin-top:0">부위 지도, 눈·입 위치, 그리는 순서, 동작 표를 한 파일에 담아요. 엔진은 도트 PNG와 이 파일만 읽으면 같은 동작을 만들어요.</p>
-        <div class="row" style="margin-top:12px">
-          <button class="btn pri" id="svR" type="button">골격 JSON 내려받기</button>
-          <button class="btn" id="cpR" type="button">골격 JSON 복사</button>
-          <button class="btn" id="toConv" type="button">1단계로 돌아가 손보기</button>
-          <button class="btn" id="toAnim" type="button">3단계로: 동작 다듬기</button>
-        </div>
-      </div>
-
+      <div class="row only-c" style="margin-bottom:14px"><button class="btn" id="toRig" type="button">2단계로: 골격 나누기</button><button class="btn pri" type="button" data-go="engine">4단계로: 저장하기</button></div>
       <div class="panel only-c">
         <h2>이미지 넣기</h2>
         <label class="upload"><input type="file" id="file" accept="image/png,image/jpeg,image/webp"><b>PNG·JPG 고르기</b><span class="hint">끌어다 놓기, 붙여넣기도 돼요</span></label>
@@ -391,23 +369,49 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
         </div>
         <label class="chk"><input type="checkbox" id="clean" data-k="clean">혼자 떨어진 점 지우기</label>
       </div>
+    </section>
+  </div>
+</main>
 
-      <div class="panel only-c">
-        <h2>저장하기</h2>
+<section class="band engine">
+  <div class="wrap saves">
+    <h2 class="savesH">저장하기</h2>
+    <p class="hint" id="saveN"></p>
+    <div class="savegrid">
+      <div class="panel">
+        <h2>도트 그림</h2>
         <p class="hint" style="margin-top:0">엔진에는 원래 크기 PNG를 넣어요. 결과는 이 브라우저에도 보관돼요.</p>
         <div class="row" style="margin-top:12px">
           <button class="btn pri" id="sv1" type="button">PNG 내려받기 (원래 크기)</button>
           <button class="btn" id="sv10" type="button">크게 PNG 내려받기</button>
           <button class="btn" id="svJ" type="button">JSON 내려받기</button>
           <button class="btn" id="cpJ" type="button">JSON 복사</button>
-          <button class="btn" id="toRig" type="button">2단계로: 골격 나누기</button>
         </div>
       </div>
-    </section>
+      <div class="panel">
+        <h2>골격</h2>
+        <p class="hint" style="margin-top:0">부위 지도, 눈·입 위치, 그리는 순서, 동작 표를 한 파일에 담아요. 엔진은 도트 PNG와 이 파일만 읽으면 같은 동작을 만들어요.</p>
+        <div class="row" style="margin-top:12px">
+          <button class="btn pri" id="svR" type="button">골격 JSON 내려받기</button>
+          <button class="btn" id="cpR" type="button">골격 JSON 복사</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>스프라이트 시트</h2>
+        <p class="hint" style="margin-top:0">동작 하나가 한 줄이에요. JSON은 Aseprite 내보내기 형식이라 엔진의 Aseprite 가져오기 도구로도 읽혀요.</p>
+        <label class="chk"><input type="checkbox" id="bake" checked>점프·효과까지 그림에 넣기</label>
+        <p class="hint" id="bakeHint"></p>
+        <div class="sheetwrap"><canvas id="sheetC" width="44" height="44" aria-label="스프라이트 시트 미리보기"></canvas></div>
+        <p class="note" id="sheetInfo" style="margin-top:8px"></p>
+        <div class="row" style="margin-top:12px">
+          <button class="btn pri" id="svS" type="button">시트 PNG 내려받기</button>
+          <button class="btn" id="svS4" type="button">크게 시트 PNG 내려받기</button>
+          <button class="btn" id="svSJ" type="button">시트 JSON 내려받기</button>
+          <button class="btn" id="cpSJ" type="button">시트 JSON 복사</button>
+        </div>
+      </div>
+    </div>
   </div>
-</main>
-
-<section class="band engine">
   <div class="wrap two">
     <div>
       <h2>게임 안에서 그대로 돌리려면</h2>
@@ -960,7 +964,7 @@ function sheetJSON(D,img){
 }
 function sheetCanvas(D,k){const t=document.createElement('canvas');t.width=D.w;t.height=D.h;t.getContext('2d').putImageData(new ImageData(D.px,D.w,D.h),0,0);if(k===1)return t;const c=document.createElement('canvas');c.width=D.w*k;c.height=D.h*k;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(t,0,0,c.width,c.height);return c}
 function drawSheet(){
- if(mode!=='anim')return;const D=sheetData(),c=$('sheetC');c.width=D.w;c.height=D.h;c.getContext('2d').putImageData(new ImageData(D.px,D.w,D.h),0,0);
+ if(mode!=='engine')return;const D=sheetData(),c=$('sheetC');c.width=D.w;c.height=D.h;c.getContext('2d').putImageData(new ImageData(D.px,D.w,D.h),0,0);
  const k=clamp(Math.floor(($('sheetC').parentElement.clientWidth-20)/D.w),1,4);c.style.width=D.w*k+'px';c.style.height=D.h*k+'px';
  $('sheetInfo').textContent=`한 칸 ${D.cell}×${D.cell} · ${AN.length}줄 · 프레임 ${D.frames.length}장 · 시트 ${D.w}×${D.h}`;
  $('bakeHint').textContent=D.baked?`칸마다 사방 ${D.m}픽셀 여백이 붙어요. 이대로 좌우 반전하면 Zz 같은 글자 효과도 뒤집혀요.`:'칸은 캐릭터만 담고, 점프 위치와 효과는 JSON의 frameData로 따로 넘겨요.';
@@ -993,12 +997,12 @@ function setMode(m){
  const act=document.querySelector(`.stp[data-mode="${m}"]`),ol=act&&act.closest('.steps');if(ol&&ol.scrollWidth>ol.clientWidth)ol.scrollTo({left:act.parentElement.offsetLeft-ol.offsetLeft-4});
  $('bThirdT').textContent=THIRD[m]||'';$('bThird').setAttribute('aria-pressed',String(m==='rig'?view.parts:m==='anim'?view.onion:view.orig));
  if(m!=='convert'&&tool!=='view')setTool('view');
- if(m==='engine'){pause();window.scrollTo({top:0});return}
+ if(m==='engine'){pause();ensureRig();$('saveN').textContent=`지금 크기 ${N}×${N} 기준으로 저장해요. 크기는 1~3단계 화면 위에서 바꿔요.`;drawSheet();window.scrollTo({top:0});return}
  if(m==='anim'){pause();refreshAnim()}else{renderAnimSeg();render();drawStage()}
 }
 for(const b of document.querySelectorAll('.stp[data-mode]'))b.onclick=()=>setMode(b.dataset.mode);
 const goTop=m=>{setMode(m);scrollTo({top:0,behavior:'smooth'})};
-$('toRig').onclick=()=>goTop('rig');$('toConv').onclick=()=>goTop('convert');$('toAnim').onclick=()=>goTop('anim');
+$('toRig').onclick=()=>goTop('rig');for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>goTop(b.dataset.go);$('toConv').onclick=()=>goTop('convert');$('toAnim').onclick=()=>goTop('anim');
 function sizeCanvases(){[['p1',1],['p2',2],['p4',4]].forEach(([id,k])=>{const c=$(id);c.width=c.height=N;c.style.width=c.style.height=N*k+'px'});$('pm').width=$('pm').height=N}
 function setN(n){
  if(n===N)return;rsel=null;N=n;edits=editsBy[N];undoSt=undoBy[N];R=null;rigDirty=true;acc=0;
