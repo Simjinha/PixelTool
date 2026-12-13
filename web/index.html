@@ -129,6 +129,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .sheetwrap{margin-top:12px;padding:10px;border-radius:14px;background:repeating-conic-gradient(#e6e0e8 0 25%,#fff 0 50%) 0 0/12px 12px;overflow-x:auto;line-height:0}
 #sheetC{image-rendering:pixelated;display:block}
 .engine{border-top:1px solid var(--line)}
+body[data-mode=engine] main,body[data-mode=engine] .mini,body:not([data-mode=engine]) .engine{display:none!important}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(20px,4vw,56px);align-items:start}
 .two p{margin:8px 0 0;max-width:62ch}
 .scroll{overflow-x:auto}
@@ -164,7 +165,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
       <li><button type="button" class="stp" data-mode="convert" aria-pressed="false"><b>1단계 · 도트 변환</b><em>배경 지우기, 칸 맞추기, 색 줄이기, 손보기</em></button></li>
       <li><button type="button" class="stp" data-mode="rig" aria-pressed="false"><b>2단계 · 2등신 골격</b><em>칸 골라 화살표로 경계 조절</em></button></li>
       <li><button type="button" class="stp" data-mode="anim" aria-pressed="true"><b>3단계 · 동작 다듬기</b><em>자세·길이 편집, 표정·효과, 스프라이트 시트</em></button></li>
-      <li><div class="stp off"><b>4단계 · 엔진에 옮기기</b><em>준비 중 · 계산 이식, 게임 안 불러오기·저장</em></div></li>
+      <li><button type="button" class="stp" data-mode="engine" aria-pressed="false"><b>4단계 · 엔진에 옮기기</b><em>게임 안에서 그대로 돌리기, Unity·Godot 설정</em></button></li>
     </ol>
   </div>
 </header>
@@ -411,7 +412,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
     <div>
       <h2>게임 안에서 그대로 돌리려면</h2>
       <p>이 페이지의 계산은 배경 지우기, 칸 축소, 색 줄이기, 골격 나누기, 프레임 합성, 시트 굽기까지 모두 픽셀 배열만 다뤄요. 그래서 C#이나 GDScript로 옮기면 빌드된 게임에서 유저가 고른 사진에도 똑같이 돌아가요.</p>
-      <p>게임 화면에서는 슬라이더 대신 자동 결과와 경계선 몇 개만 보여 주는 흐름으로 4단계에서 정리해요. 표는 도트가 번지지 않게 하는 엔진 설정이에요.</p>
+      <p>게임 화면에서는 슬라이더 대신 자동 결과와 경계선 몇 개만 보여 주는 흐름으로 이 단계에서 정리해요. 표는 도트가 번지지 않게 하는 엔진 설정이에요.</p>
     </div>
     <div class="scroll">
       <table class="stack">
@@ -486,7 +487,7 @@ const srcCanvas=document.createElement('canvas');
 let base=new Uint8ClampedArray(N*N*4),fin=new Uint8ClampedArray(N*N*4);
 const editsBy={32:new Map(),64:new Map()},undoBy={32:[],64:[]},rigBy={32:null,64:null};
 const stored=ls.get('dot32:step');
-let edits=editsBy[32],undoSt=undoBy[32],tool='view',cur=[59,35,22,255],mode=['convert','rig','anim'].includes(stored)?stored:'anim';
+let edits=editsBy[32],undoSt=undoBy[32],tool='view',cur=[59,35,22,255],mode=['convert','rig','anim','engine'].includes(stored)?stored:'anim';
 let rsel=null,gCand=null,R=null,rigDirty=true,pending=null,dragG=null,dragE=null,dragA=null,anim=AN[0].id,selK='head',aUndo=[];
 const view={bg:0,grid:true,orig:false,parts:true,onion:true};
 const lcd=$('lcd'),lx=lcd.getContext('2d');
@@ -990,8 +991,9 @@ function setMode(m){
  mode=m;document.body.dataset.mode=m;ls.set('dot32:step',m);pending=null;dragA=null;
  for(const b of document.querySelectorAll('.stp[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===m));
  const act=document.querySelector(`.stp[data-mode="${m}"]`),ol=act&&act.closest('.steps');if(ol&&ol.scrollWidth>ol.clientWidth)ol.scrollTo({left:act.parentElement.offsetLeft-ol.offsetLeft-4});
- $('bThirdT').textContent=THIRD[m];$('bThird').setAttribute('aria-pressed',String(m==='rig'?view.parts:m==='anim'?view.onion:view.orig));
+ $('bThirdT').textContent=THIRD[m]||'';$('bThird').setAttribute('aria-pressed',String(m==='rig'?view.parts:m==='anim'?view.onion:view.orig));
  if(m!=='convert'&&tool!=='view')setTool('view');
+ if(m==='engine'){pause();window.scrollTo({top:0});return}
  if(m==='anim'){pause();refreshAnim()}else{renderAnimSeg();render();drawStage()}
 }
 for(const b of document.querySelectorAll('.stp[data-mode]'))b.onclick=()=>setMode(b.dataset.mode);
@@ -1189,7 +1191,7 @@ function loadSaved(){
  return idbGet().then(d=>{
   if(!d||d.v!==1)return {};
   if(![32,64].includes(d.N))delete d.N;
-  if(!['convert','rig','anim'].includes(d.mode))delete d.mode;
+  if(!['convert','rig','anim','engine'].includes(d.mode))delete d.mode;
   if(d.src instanceof Blob&&!d.sample){d.name=d.name||'image';d.src=URL.createObjectURL(d.src)}else delete d.src;
   d.restored=true;return d;
  }).catch(e=>{console.warn('저장된 작업을 읽지 못했어요',e);return {}});

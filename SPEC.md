@@ -39,6 +39,9 @@
 - 재생: 움직여 보기·멈춤·한 장 넘기기, 왼쪽 보기(좌우 뒤집기), 4× 미리보기에서 1칸 통통 뛰기.
 - **스프라이트 시트**: 동작 하나가 한 줄. '점프·효과까지 그림에 넣기' 선택. 시트 PNG 저장 / 크게 PNG, 시트 JSON 저장·복사. JSON은 Aseprite 내보내기 형식(`frames` + `meta.frameTags`)이라 Aseprite를 읽는 도구에서 바로 쓸 수 있음.
 
+### 4단계 · 엔진에 옮기기
+- 단계 버튼으로 들어가요(2026-12-13). '게임 안에서 그대로 돌리려면' 설명과 Unity·Godot 설정 표만 보이고, 도트 화면·설정은 숨김.
+
 ## 3. 현재 시안의 바탕
 - `index.html` 한 파일(HTML + CSS + JS, 1125줄 · 약 100KB). 아직 이 프로젝트에 올라오지 않았고, 사용자가 보낸 zip 안에 있음.
 - 원본 게시본(참고용, 그대로 둠): https://claude.ai/artifact/KgoJXzsQhhFUrGokdFCG1s (R&D, 최신) · https://claude.ai/artifact/U4iwLRxyo1MYxwMVZRMHNS (고정본). 툴 작업은 새 아티팩트나 새 저장소로 진행.
