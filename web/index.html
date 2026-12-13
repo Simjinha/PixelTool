@@ -21,7 +21,7 @@
 [hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;padding-bottom:84px}
-body:not([data-mode=convert]) .only-c,body:not([data-mode=rig]) .only-r,body:not([data-mode=anim]) .only-a,body[data-mode=convert] .not-c{display:none!important}
+body:not([data-mode=convert]) .only-c,body:not([data-mode=rig]) .only-r,body:not([data-mode=anim]) .only-a,body[data-mode=convert] .not-c,body.raw .not-raw{display:none!important}
 button,input,select{font:inherit;color:inherit}
 .band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin-inline:auto}
@@ -353,6 +353,8 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
       <div class="panel only-c">
         <h2>이미지 넣기</h2>
         <label class="upload"><input type="file" id="file" accept="image/png,image/jpeg,image/webp"><b>PNG·JPG 고르기</b><span class="hint">끌어다 놓기, 붙여넣기도 돼요</span></label>
+        <label class="chk"><input type="checkbox" id="raw" data-k="raw">이미 도트 그림이에요 (변환 없이 그대로 쓰기)</label>
+        <p class="hint" id="rawHint">켜면 색을 줄이거나 섞지 않고 픽셀을 그대로 칸에 옮겨요. 크게 키워 저장한 도트도 원래 크기로 알아서 되돌려요.</p>
         <p class="fname" id="fname"></p>
         <div class="row" style="margin-top:8px"><button class="btn" id="sampleBtn" type="button">예시 이미지로 되돌리기</button><button class="btn" id="resetSet" type="button">설정 처음으로</button></div>
       </div>
@@ -373,14 +375,14 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
         <div class="f"><span class="lab">세로 위치</span>
           <div class="seg" data-k="align"><button type="button" data-v="bottom">바닥에 붙이기</button><button type="button" data-v="center">가운데</button></div>
         </div>
-        <div class="f"><span class="lab">한 칸의 색 고르기</span>
+        <div class="f not-raw"><span class="lab">한 칸의 색 고르기</span>
           <div class="seg" data-k="method"><button type="button" data-v="mode">대표색</button><button type="button" data-v="edge">윤곽 우선</button><button type="button" data-v="avg">평균</button><button type="button" data-v="center">가운데 점</button></div>
           <p class="hint" id="methodHint"></p>
         </div>
-        <div class="f"><div class="lab"><span>칸을 채우는 기준</span><output id="thrV"></output></div><input type="range" id="thr" data-k="thr" min="10" max="90" step="5"><p class="hint">칸 안에 그림이 이만큼 차 있어야 색을 넣어요. 낮추면 가는 선이 살아요.</p></div>
+        <div class="f not-raw"><div class="lab"><span>칸을 채우는 기준</span><output id="thrV"></output></div><input type="range" id="thr" data-k="thr" min="10" max="90" step="5"><p class="hint">칸 안에 그림이 이만큼 차 있어야 색을 넣어요. 낮추면 가는 선이 살아요.</p></div>
       </div>
 
-      <div class="panel only-c">
+      <div class="panel only-c not-raw">
         <h2>색 정리</h2>
         <div class="f"><label class="lab" for="palSel">팔레트</label>
           <select id="palSel" data-k="pal">
@@ -398,7 +400,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
         <div class="f"><div class="lab"><span>밝기</span><output id="briV"></output></div><input type="range" id="bri" data-k="bri" min="-40" max="40" step="5"></div>
       </div>
 
-      <div class="panel only-c">
+      <div class="panel only-c not-raw">
         <h2>마무리</h2>
         <div class="f"><span class="lab">외곽선</span>
           <div class="seg" data-k="outline"><button type="button" data-v="none">없음</button><button type="button" data-v="outer">바깥 1칸</button><button type="button" data-v="inner">안쪽 테두리</button></div>
@@ -458,7 +460,7 @@ let N=32,W=512;
 const $=i=>document.getElementById(i);
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const clone=o=>JSON.parse(JSON.stringify(o));
-const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true};
+const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false};
 let S={...DEF};
 try{Object.assign(S,JSON.parse(ls.get('dot32:set')||'{}'))}catch(e){}
 const PAL={
@@ -497,7 +499,7 @@ const dist=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const sc=()=>N/32;
 
-let src=null,srcName='chibi',isSample=true,bgFound=null;
+let src=null,srcIm=null,srcName='chibi',isSample=true,bgFound=null,rawInfo=null;
 const srcCanvas=document.createElement('canvas');
 let base=new Uint8ClampedArray(N*N*4),fin=new Uint8ClampedArray(N*N*4);
 const editsBy={32:new Map(),64:new Map()},undoBy={32:[],64:[]},rigBy={32:null,64:null};
@@ -546,6 +548,31 @@ function downscale(d,w,h,bb,out){
    if(S.method==='edge'&&luma(c)<225){const ml=luma(c);let dn=0,dr=0,dg=0,db=0;for(const e of B.values()){const l=luma([e[1]/e[0],e[2]/e[0],e[3]/e[0]]);if(l<ml*.6&&l<110){dn+=e[0];dr+=e[1];dg+=e[2];db+=e[3]}}if(dn>=op*.22)c=[dr/dn,dg/dn,db/dn]}}
   const o=(cy*N+cx)*4;out[o]=c[0];out[o+1]=c[1];out[o+2]=c[2];out[o+3]=255;
  }
+}
+/* 이미 도트인 그림: 섞거나 색을 줄이지 않고 픽셀을 그대로 옮김.
+   크게 키워 저장한 도트(한 점이 f×f 덩어리)는 같은 색이 이어지는 길이의 최대공약수로 f를 찾아 1/f로 되돌림. */
+const gcd=(a,b)=>{while(b){[a,b]=[b,a%b]}return a};
+function pixelScale(d,w,h,bb){
+ const key=i=>d[i+3]<128?-1:(d[i]<<16|d[i+1]<<8|d[i+2]);let g=0;
+ for(let y=bb.y0;y<bb.y1;y++){let run=1;for(let x=bb.x0+1;x<=bb.x1;x++){if(x<bb.x1&&key((y*w+x)*4)===key((y*w+x-1)*4))run++;else{g=gcd(g,run);if(g===1)return 1;run=1}}}
+ for(let x=bb.x0;x<bb.x1;x++){let run=1;for(let y=bb.y0+1;y<=bb.y1;y++){if(y<bb.y1&&key((y*w+x)*4)===key(((y-1)*w+x)*4))run++;else{g=gcd(g,run);if(g===1)return 1;run=1}}}
+ return Math.max(1,g);
+}
+function rawFit(d,w,h,bb,out){
+ const f=pixelScale(d,w,h,bb),cw=Math.ceil((bb.x1-bb.x0)/f),ch=Math.ceil((bb.y1-bb.y0)/f);
+ const P=S.pad*sc(),inner=Math.max(1,N-2*P),k=Math.max(1,Math.max(cw,ch)/inner);
+ const tw=Math.min(N,Math.round(cw/k)),th=Math.min(N,Math.round(ch/k));
+ const ox=Math.floor((N-tw)/2),oy=S.align==='bottom'?Math.max(0,N-P-th):Math.floor((N-th)/2);
+ for(let ty=0;ty<th;ty++)for(let tx=0;tx<tw;tx++){
+  const lx=Math.min(cw-1,Math.floor((tx+.5)*k)),ly=Math.min(ch-1,Math.floor((ty+.5)*k));
+  const sx=Math.min(w-1,bb.x0+lx*f+(f>>1)),sy=Math.min(h-1,bb.y0+ly*f+(f>>1)),i=(sy*w+sx)*4;
+  if(d[i+3]<128)continue;const o=((oy+ty)*N+ox+tx)*4;out[o]=d[i];out[o+1]=d[i+1];out[o+2]=d[i+2];out[o+3]=255}
+ return{f,cw,ch,shrunk:k>1};
+}
+function showRawInfo(){const el=$('rawHint');
+ if(!S.raw||!rawInfo){el.textContent='켜면 색을 줄이거나 섞지 않고 픽셀을 그대로 칸에 옮겨요. 크게 키워 저장한 도트도 원래 크기로 알아서 되돌려요.';return}
+ const {f,cw,ch,shrunk}=rawInfo;
+ el.textContent=`도트 ${cw}×${ch}`+(f>1?` (${f}배로 키운 그림이라 원래 크기로 되돌렸어요)`:'')+(shrunk?(N===32&&Math.max(cw,ch)<=64-2*S.pad*2?' · 32칸보다 커서 줄였어요. 64×64로 바꾸면 그대로 들어가요.':` · ${N}칸보다 커서 가까운 점만 골라 줄였어요.`):' · 픽셀 그대로 넣었어요.');
 }
 function adjust(o){const k=1+S.con/100,s=1+S.sat/100,br=S.bri*2.55;for(let p=0;p<N*N*4;p+=4){if(!o[p+3])continue;const r=(o[p]-128)*k+128+br,g=(o[p+1]-128)*k+128+br,b=(o[p+2]-128)*k+128+br;const L=.299*r+.587*g+.114*b;o[p]=L+(r-L)*s;o[p+1]=L+(g-L)*s;o[p+2]=L+(b-L)*s}}
 function kmeans(U,k){
@@ -717,9 +744,10 @@ function run(){
  bgFound=S.bg?removeBg(d,src.w,src.h):null;
  const bb=bbox(d,src.w,src.h);
  base=new Uint8ClampedArray(N*N*4);
- if(bb){downscale(d,src.w,src.h,bb,base);adjust(base);quantize(base);if(S.clean)cleanUp(base);outline(base)}
+ rawInfo=null;
+ if(bb){if(S.raw)rawInfo=rawFit(d,src.w,src.h,bb,base);else{downscale(d,src.w,src.h,bb,base);adjust(base);quantize(base);if(S.clean)cleanUp(base);outline(base)}}
  $('empty').hidden=!!bb;
- showBgInfo();commit();
+ showBgInfo();showRawInfo();commit();
  ls.set('dot32:set',JSON.stringify(S));
 }
 let raf=0;const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(run)};
@@ -741,7 +769,7 @@ function render(){
  else{
  const e=k=>Math.round(k*W/N),cell=(x,y)=>[e(x),e(y),e(x+1)-e(x),e(y+1)-e(y)];
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){lx.fillStyle=(x+y)&1?B.b:B.a;lx.fillRect(...cell(x,y))}
- if(mode==='convert'&&view.orig&&src){const s=Math.min(W/src.w,W/src.h),w=src.w*s,h=src.h*s;lx.imageSmoothingEnabled=true;lx.drawImage(srcCanvas,(W-w)/2,(W-h)/2,w,h)}
+ if(mode==='convert'&&view.orig&&src){const s=Math.min(W/src.w,W/src.h),w=src.w*s,h=src.h*s;lx.imageSmoothingEnabled=!S.raw;lx.drawImage(srcCanvas,(W-w)/2,(W-h)/2,w,h)}
  else for(let i=0;i<N*N;i++){const p=i*4;if(!fin[p+3])continue;lx.fillStyle=`rgb(${fin[p]},${fin[p+1]},${fin[p+2]})`;lx.fillRect(...cell(i%N,(i/N)|0))}
  if(r&&view.parts){lx.globalAlpha=.42;for(let i=0;i<N*N;i++){if(!fin[i*4+3])continue;lx.fillStyle=PCOL[PARTS[R.pm[i]-1]];lx.fillRect(...cell(i%N,(i/N)|0))}lx.globalAlpha=1}
  if(view.grid)for(let k=1;k<N;k++){lx.fillStyle=k%8?B.g:B.g8;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}
@@ -918,13 +946,14 @@ function syncUI(){
   else if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k]}
  $('tolV').textContent=S.tol;$('padV').textContent=S.pad*sc()+'칸';$('thrV').textContent=S.thr+'%';$('kV').textContent=S.k+'색';
  const sg=v=>(v>0?'+':'')+v;$('satV').textContent=sg(S.sat);$('conV').textContent=sg(S.con);$('briV').textContent=sg(S.bri);
- $('kRow').hidden=S.pal!=='auto';$('olWrap').hidden=S.olAuto;$('methodHint').textContent=HINTS[S.method];
+ document.body.classList.toggle('raw',!!S.raw);$('kRow').hidden=S.pal!=='auto';$('olWrap').hidden=S.olAuto;$('methodHint').textContent=HINTS[S.method];
 }
 for(const el of document.querySelectorAll('[data-k]')){const k=el.dataset.k;
  if(el.classList.contains('seg'))el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[k]=b.dataset.v;syncUI();schedule()});
  else el.addEventListener('input',()=>{S[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;syncUI();schedule()});
 }
-$('resetSet').onclick=()=>{S={...DEF};syncUI();schedule();toast('설정을 처음으로 돌렸어요')};
+$('raw').addEventListener('change',()=>{if(srcIm)setSrc(srcIm,srcName,isSample,true)});
+$('resetSet').onclick=()=>{S={...DEF,raw:S.raw};syncUI();schedule();toast('설정을 처음으로 돌렸어요')};
 const THIRD={convert:'원본',rig:'부위',anim:'겹쳐'};
 function setMode(m){
  mode=m;document.body.dataset.mode=m;ls.set('dot32:step',m);pending=null;dragA=null;
@@ -1022,8 +1051,9 @@ document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textar
 
 /* ---------- input image ---------- */
 function setSrc(im,name,sample,keep){
- const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,s=Math.min(1,512/Math.max(iw,ih)),w=Math.max(1,Math.round(iw*s)),h=Math.max(1,Math.round(ih*s));
- srcCanvas.width=w;srcCanvas.height=h;const x=srcCanvas.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.clearRect(0,0,w,h);x.drawImage(im,0,0,w,h);
+ srcIm=im;
+ const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,s=Math.min(1,(S.raw?1024:512)/Math.max(iw,ih)),w=Math.max(1,Math.round(iw*s)),h=Math.max(1,Math.round(ih*s));
+ srcCanvas.width=w;srcCanvas.height=h;const x=srcCanvas.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=!S.raw;x.imageSmoothingQuality='high';x.clearRect(0,0,w,h);x.drawImage(im,0,0,w,h);
  src={w,h,data:x.getImageData(0,0,w,h).data};srcName=name;isSample=sample;srcVer++;
  $('fname').textContent=(sample?'예시 이미지 (직접 그린 2등신 캐릭터) · ':name+' · ')+iw+'×'+ih;
  if(!keep){for(const n of [32,64]){editsBy[n].clear();undoBy[n].length=0;rigBy[n]=null}R=null}
@@ -1032,7 +1062,8 @@ function setSrc(im,name,sample,keep){
 function loadFile(f){
  if(!f)return;if(!/^image\/(png|jpe?g|webp)$/.test(f.type)){toast('PNG나 JPG 파일을 넣어 주세요');return}
  const url=URL.createObjectURL(f),im=new Image();
- im.onload=()=>{setSrc(im,f.name.replace(/\.[^.]+$/,'')||'image',false);URL.revokeObjectURL(url);toast('변환했어요')};
+ im.onload=()=>{setSrc(im,f.name.replace(/\.[^.]+$/,'')||'image',false);URL.revokeObjectURL(url);
+  if(S.raw&&rawInfo&&rawInfo.shrunk&&N===32&&Math.max(rawInfo.cw,rawInfo.ch)<=64-2*S.pad*2){setN(64);toast('32칸보다 커서 64×64로 바꿔 그대로 넣었어요')}else toast(S.raw?'도트 그대로 넣었어요':'변환했어요')};
  im.onerror=()=>{toast('이미지를 읽지 못했어요');URL.revokeObjectURL(url)};im.src=url;
 }
 $('file').addEventListener('change',e=>{loadFile(e.target.files[0]);e.target.value=''});
