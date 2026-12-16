@@ -179,6 +179,31 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
 .sheet img{display:block;max-width:100%;margin:12px auto;image-rendering:pixelated;background:repeating-conic-gradient(#e6e0e8 0 25%,#fff 0 50%) 0 0/16px 16px}
 .sheet textarea{width:100%;height:260px;font:13px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel);color:var(--ink)}
 @media(min-width:821px){.mini{left:auto;width:360px}}
+/* 그리기 도구: 실제 크기 창, 명암 단계, 붓 무늬, 레이어 */
+.viewer{position:relative}
+.nav{position:absolute;top:56px;right:12px;z-index:3;display:grid;gap:5px;justify-items:end;padding:6px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.nav canvas{display:block;image-rendering:pixelated}
+.navbar{display:flex;gap:3px;align-items:center;font-size:12px;font-weight:600;color:var(--muted)}
+.navbar button{min-width:30px;height:26px;padding:0 6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:12px;font-weight:700;cursor:pointer}
+.navbar button[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:transparent}
+.nav.min .ck,.nav.min [data-z]{display:none}
+body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
+.tools .f{margin-top:4px}
+.mseg button{min-height:36px;padding:4px 8px;font-size:14px}
+.ramp{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.ramp .sw{width:34px;height:34px}
+.ramps{display:grid;gap:6px;margin-top:6px}
+.ramps .x{min-height:30px;padding:2px 8px;font-size:13px}
+.lylist{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}
+.ly{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer}
+.ly.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.ly .eye{flex:none;width:38px;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--panel);font-size:13px;font-weight:700;cursor:pointer}
+.ly .eye[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.ly canvas{flex:none;width:40px;height:40px;image-rendering:pixelated;border-radius:6px;background:repeating-conic-gradient(#e6e0e8 0 25%,#fff 0 50%) 0 0/8px 8px}
+.ly .txt{flex:1;min-height:34px;padding:4px 8px;font-size:15px}
+.ly .lname{flex:1;font-weight:600;font-size:15px}
+.ly .cnt{flex:none;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.row.tight{gap:6px}.row.tight .btn{min-height:38px;padding:6px 10px;font-size:14px}
 /* 탭: 단계마다 오른쪽 설정·도구를 탭 하나씩만 보여 줘요. */
 .tabs{margin-bottom:10px}.tabs button{flex:1 1 auto;min-height:38px;padding:4px 10px;font-size:14px;white-space:nowrap}
 .tab-off{display:none!important}
@@ -257,6 +282,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
           <div class="vstage"><canvas id="lcd" width="512" height="512" aria-label="도트 결과 화면"></canvas></div>
           <p class="empty" id="empty" hidden>배경을 지우니 남은 게 없어요. 허용 오차를 낮춰 보세요.</p>
         </div>
+        <div class="nav" id="nav" aria-label="실제 크기 미리보기"><div class="navbar"><span>실제 크기</span><button type="button" data-z="1" aria-pressed="true">1×</button><button type="button" data-z="2" aria-pressed="false">2×</button><button type="button" id="navMin" aria-label="미리보기 접기" title="접기·펴기">–</button></div><div class="ck"><canvas id="navC" width="32" height="32"></canvas></div></div>
         <p class="vhint">마우스 휠로 확대·축소, 확대했을 때는 스크롤 막대나 Shift+휠로 옮겨 봐요.</p>
       </div>
       <p class="stat" id="stat"></p>
@@ -319,14 +345,69 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
           <button type="button" data-t="erase" aria-pressed="false">지우개</button>
           <button type="button" data-t="fill" aria-pressed="false">채우기</button>
           <button type="button" data-t="pick" aria-pressed="false">스포이드</button>
+          <button type="button" data-t="sel" aria-pressed="false">선택</button>
+          <button type="button" data-t="swap" aria-pressed="false">색 바꾸기</button>
         </div>
         <div class="row">
           <label class="cur"><input type="color" id="curC" value="#3b2316"><span>현재 색</span></label>
           <button class="btn" id="undo" type="button">되돌리기</button>
           <button class="btn" id="clearEd" type="button">손본 칸 지우기</button>
         </div>
-        <div class="pal" id="pal" aria-label="결과 팔레트"></div>
+        <p class="note" id="lyNow"></p>
         <p class="note" id="edNote"></p>
+
+        <div class="f"><span class="lab">붓 크기·무늬</span>
+          <div class="seg mseg" id="brSize"><button type="button" data-v="1">1칸</button><button type="button" data-v="2">2칸</button><button type="button" data-v="3">3칸</button><button type="button" data-v="5">5칸</button></div>
+          <div class="seg mseg" id="brPat"><button type="button" data-v="solid">꽉 채움</button><button type="button" data-v="c50">체크 50%</button><button type="button" data-v="c25">점 25%</button><button type="button" data-v="c75">촘촘 75%</button><button type="button" data-v="h">가로줄</button><button type="button" data-v="v">세로줄</button></div>
+          <p class="hint">무늬는 연필·지우개·채우기에 함께 써요. 칸 자리에 맞춰 찍혀서 여러 번 칠해도 무늬가 이어져요. 스타킹 비침, 얇은 천, 그림자에 좋아요.</p>
+        </div>
+
+        <div class="f"><div class="lab"><span>명암 단계</span><output id="rampV"></output></div>
+          <div class="ramp" id="ramp" aria-label="명암 단계"></div>
+          <div class="row tight"><button class="btn" id="rampSave" type="button">이 명암 줄 저장</button></div>
+          <div class="ramps" id="ramps"></div>
+          <p class="hint">현재 색을 가운데에 두고 어두운 3단계(푸른빛 쪽)와 밝은 3단계(노란빛 쪽)를 만들어요. 줄 안의 색을 눌러도 기본색은 그대로라 단계를 오가며 칠할 수 있어요.</p>
+        </div>
+
+        <div class="f"><span class="lab">그림에 쓴 색</span><div class="pal" id="pal" aria-label="결과 팔레트"></div></div>
+
+        <div class="f"><div class="lab"><span>선택 영역</span><output id="selInfo"></output></div>
+          <div class="row tight">
+            <button class="btn" id="selFlipH" type="button">좌우 뒤집기</button>
+            <button class="btn" id="selFlipV" type="button">상하 뒤집기</button>
+            <button class="btn" id="selCopy" type="button">복사</button>
+            <button class="btn" id="selPaste" type="button">붙여넣기</button>
+            <button class="btn" id="selDel" type="button">지우기</button>
+            <button class="btn" id="selNone" type="button">선택 풀기</button>
+          </div>
+          <p class="hint">'선택' 도구로 끌어서 고르고, 안쪽을 끌면 옮겨요. 화살표로 1칸씩, Ctrl+C·Ctrl+V, Delete, Esc. 고른 레이어에만 적용돼요.</p>
+        </div>
+
+        <div class="f"><div class="lab"><span>색 바꾸기: 비슷한 정도</span><output id="swTolV"></output></div><input type="range" id="swTol" min="0" max="120" step="5" value="30">
+          <div class="row tight"><label class="chk"><input type="checkbox" id="swKeep" checked>명암 차이 살리기</label><label class="chk"><input type="checkbox" id="swAll">모든 레이어에서</label></div>
+          <p class="hint">'색 바꾸기' 도구로 한 칸을 누르면 그 색과 비슷한 칸이 모두 현재 색으로 바뀌어요. 명암 차이를 살리면 밝고 어두운 차이는 그대로 옮겨 가요. 선택 영역이 있으면 그 안만 바꿔요.</p>
+        </div>
+
+        <div class="f"><span class="lab">외곽선 정리</span>
+          <label class="chk"><input type="checkbox" id="olJag" checked>계단처럼 튀는 점 정리</label>
+          <label class="chk"><input type="checkbox" id="olDbl" checked>두 겹이 된 선을 한 줄로</label>
+          <div class="row tight"><select id="olWhich" style="width:auto;flex:1"><option value="dark">선 색: 가장 어두운 색</option><option value="cur">선 색: 현재 색</option></select><button class="btn pri" id="olFix" type="button">외곽선 정리하기</button></div>
+          <p class="hint">고른 레이어만 고쳐요(선택 영역이 있으면 그 안만). 눈동자처럼 작은 덩어리와 두꺼운 면은 건드리지 않아요. 마음에 안 들면 되돌리기.</p>
+        </div>
+      </div>
+
+      <div class="panel only-c" id="lyPanel" data-tab="레이어">
+        <h2>레이어</h2>
+        <p class="hint" style="margin-top:0">위에 있는 레이어가 앞에 보여요. 연필·지우개·채우기·선택·색 바꾸기·외곽선 정리는 고른 레이어에만 적용돼요. 숨긴 레이어는 골격·동작·저장에서도 빠져요. 레이어는 크기(32·64·128)마다 따로예요.</p>
+        <ul class="lylist" id="lyList"></ul>
+        <div class="row tight">
+          <button class="btn pri" id="lyAdd" type="button">새 레이어</button>
+          <button class="btn" id="lyDup" type="button">복제</button>
+          <button class="btn" id="lyUp" type="button">위로</button>
+          <button class="btn" id="lyDown" type="button">아래로</button>
+          <button class="btn" id="lyMerge" type="button">아래로 합치기</button>
+          <button class="btn" id="lyDel" type="button">지우기</button>
+        </div>
       </div>
 
       <div class="sizes only-c" data-tab="미리보기">
@@ -580,6 +661,8 @@ let src=null,srcIm=null,srcName='chibi',isSample=true,bgFound=null,rawInfo=null;
 const srcCanvas=document.createElement('canvas');
 let base=new Uint8ClampedArray(N*N*4),fin=new Uint8ClampedArray(N*N*4);
 const SIZES=[32,64,128],editsBy={32:new Map(),64:new Map(),128:new Map()},undoBy={32:[],64:[],128:[]},rigBy={32:null,64:null,128:null};
+/* 레이어: 바탕(변환 결과 + 손본 칸) 위에 크기마다 따로 쌓는 레이어. L[0]이 바탕 바로 위. act = 지금 그리는 레이어('base' 또는 id). */
+const newLy=()=>({bv:true,act:'base',L:[]}),lyBy={32:newLy(),64:newLy(),128:newLy()};let ly=lyBy[32];
 const stored=ls.get('dot32:step');
 let edits=editsBy[32],undoSt=undoBy[32],tool='view',cur=[59,35,22,255],mode=['convert','rig','anim','engine'].includes(stored)?stored:'anim';
 let rigUndo=[],rsel=null,gCand=null,R=null,rigDirty=true,pending=null,dragG=null,dragE=null,dragA=null,dragJ=null,dragR=null,anim=AN[0].id,selK='head',aUndo=[];
@@ -886,8 +969,9 @@ function run(){
 }
 let raf=0;const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(run)};
 function commit(){
- fin=new Uint8ClampedArray(base);
- for(const [i,c] of edits){if(i>=N*N)continue;fin[i*4]=c[0];fin[i*4+1]=c[1];fin[i*4+2]=c[2];fin[i*4+3]=c[3]}
+ fin=new Uint8ClampedArray(N*N*4);
+ if(ly.bv){if(base.length===fin.length)fin.set(base);for(const [i,c] of edits){if(i>=N*N)continue;fin[i*4]=c[0];fin[i*4+1]=c[1];fin[i*4+2]=c[2];fin[i*4+3]=c[3]}}
+ for(const l of ly.L){if(!l.vis)continue;for(const [i,c] of l.d){if(i>=N*N||!c[3])continue;fin[i*4]=c[0];fin[i*4+1]=c[1];fin[i*4+2]=c[2];fin[i*4+3]=255}}
  rigDirty=true;
  if(mode==='anim')refreshAnim();else{render();if(mode==='rig')drawStage()}
  ls.set('dot32:sprite'+N,spriteJSON());
@@ -908,6 +992,7 @@ function render(){
  if(r&&view.parts){lx.globalAlpha=.42;for(let i=0;i<N*N;i++){if(!fin[i*4+3])continue;lx.fillStyle=PCOL[PARTS[R.pm[i]-1]];lx.fillRect(...cell(i%N,(i/N)|0))}lx.globalAlpha=1}
  if(r&&rsel&&!/^(eye|mouth)/.test(rsel)){const pi=PARTS.indexOf(rsel)+1;lx.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<N*N;i++){if(!fin[i*4+3]||R.pm[i]===pi)continue;lx.fillRect(...cell(i%N,(i/N)|0))}}
  if(view.grid)for(let k=1;k<N;k++){lx.fillStyle=k%8?B.g:B.g8;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}
+ if(mode==='convert'&&sel&&!view.orig){const x0=e(sel.x),y0=e(sel.y),w=e(sel.x+sel.w)-x0,h=e(sel.y+sel.h)-y0;lx.lineWidth=2*lw;lx.strokeStyle='#ffffff';lx.strokeRect(x0,y0,w,h);lx.strokeStyle=flt?'#d4145a':'#1b0f17';lx.setLineDash([5*lw,4*lw]);lx.strokeRect(x0,y0,w,h);lx.setLineDash([])}
  if(r){
   const G=(x0,y0,x1,y1)=>{lx.fillStyle='#ffffff';lx.fillRect(x0-2*lw,y0-2*lw,x1-x0+4*lw,y1-y0+4*lw);lx.fillStyle='#1b0f17';lx.fillRect(x0-lw,y0-lw,x1-x0+2*lw,y1-y0+2*lw)};
   const [aT,aB]=armRows(r),sh=k=>!rsel||(GUIDES_OF[rsel]||[]).includes(k)||dragG===k;
@@ -922,6 +1007,7 @@ function render(){
  }}
  const id=new ImageData(new Uint8ClampedArray(fin),N,N);
  for(const c of ['p1','p2','p4','pm'])$(c).getContext('2d').putImageData(id,0,0);
+ drawNav(id);
  const cols=colorsOf(fin);let filled=0;for(let i=0;i<N*N;i++)if(fin[i*4+3])filled++;
  if(mode==='anim'){const a=curA(),f=fi%a.frames.length;$('stat').textContent=`${a.name} ${f+1}/${a.frames.length} · ${a.frames[f].d}ms · ${PNAME[selK]} 고름`}
  else if(r){$('stat').textContent=`${N}×${N} · 부위 ${R.cnt.filter(Boolean).length}개 · 칠한 칸 ${filled}/${N*N}`;sideRig()}
@@ -975,8 +1061,9 @@ function renderAnim(B,lw){
 function sideConvert(cols){
  const list=[...cols.keys()].sort((a,b)=>luma(unhex(a))-luma(unhex(b))),curH=hex(cur),pal=$('pal');pal.textContent='';
  for(const h of list){const b=document.createElement('button');b.type='button';b.className='sw';b.style.background=h;b.title=h;b.setAttribute('aria-label','색 '+h);b.setAttribute('aria-pressed',String(h===curH));b.onclick=()=>{setCur(unhex(h));if(tool!=='pen'&&tool!=='fill')setTool('pen');else render()};pal.appendChild(b)}
- $('edNote').textContent=(tool==='view'?'연필·지우개를 고르면 화면을 눌러 칸을 고칠 수 있어요.':'화면을 눌러 고쳐요. 스크롤하려면 보기로 바꾸세요.')+(N>32?` ${N}칸은 칸이 작아 PC에서 고치기 편해요.`:'')+(edits.size?` 손본 칸 ${edits.size}개는 설정을 바꿔도 남아요.`:'');
+ $('edNote').textContent=(tool==='view'?'연필·지우개를 고르면 화면을 눌러 칸을 고칠 수 있어요.':tool==='sel'?'끌어서 영역을 고르고, 안쪽을 끌면 옮겨요.':tool==='swap'?'그림의 한 칸을 누르면 비슷한 색이 모두 현재 색으로 바뀌어요.':'화면을 눌러 고쳐요. 스크롤하려면 보기로 바꾸세요.')+(N>32?` ${N}칸은 칸이 작아 PC에서 고치기 편해요.`:'')+(edits.size?` 손본 칸 ${edits.size}개는 설정을 바꿔도 남아요.`:'');
  $('undo').disabled=!undoSt.length;$('clearEd').disabled=!edits.size;
+ renderRamp();renderLayers();sideSel();
 }
 function knobPos(r){const b=N,[aT,aB]=armRows(r),k={neck:[b-1.2,r.neck],hip:[r.armL+(r.armR-r.armL)*.22,r.hip],armL:[r.armL,(aT+aB)/2],armR:[r.armR,(aT+aB)/2],split:[r.split,(r.hip+b)/2],armT:[Math.max(.8,r.armL*.4),aT],armB:[Math.max(.8,r.armL*.4),aB]};
  if(aB>=N)k.armB[1]=N-.8;if(r.ear>0){k.ear=[1.2,r.ear];k.earX=[r.earX,r.ear/2]}return k}
@@ -1233,7 +1320,7 @@ const TABS=[],tabOf={};
 function makeTabs(id,host,items,before){const bar=document.createElement('div'),body=document.createElement('div');bar.className='seg tabs';bar.setAttribute('aria-label','탭');body.className='tabbody';
  for(const el of items){el.classList.add('tabp');body.appendChild(el)}if(before){host.insertBefore(body,before);host.insertBefore(bar,body)}else{host.prepend(body);host.prepend(bar)}TABS.push({id,bar,items})}
 {const right=document.querySelector('.right'),q=s=>document.querySelector(s);
- makeTabs('r',right,[q('.tools.only-r'),q('.tools.only-a'),...right.querySelectorAll(':scope>.panel'),q('.tools.only-c'),q('.sizes')].filter(Boolean));
+ makeTabs('r',right,[q('.tools.only-r'),q('.tools.only-a'),...right.querySelectorAll(':scope>.panel'),q('.tools.only-c'),q('#lyPanel'),q('.sizes')].filter(Boolean));
  const sv=q('.engine .saves');makeTabs('e',sv,[...sv.querySelectorAll('.savegrid>.panel'),q('.engine .wrap.two')],q('.savegrid'));q('.savegrid').remove();window.__tabs=true}
 function syncTabs(){for(const T of TABS){const avail=T.items.filter(el=>{el.classList.remove('tab-off');return getComputedStyle(el).display!=='none'}),k=mode+T.id;
  let cur=tabOf[k];if(!avail.includes(cur))cur=avail[0];tabOf[k]=cur;T.bar.textContent='';
@@ -1242,7 +1329,7 @@ function syncTabs(){for(const T of TABS){const avail=T.items.filter(el=>{el.clas
 $('toRig').onclick=()=>goTop('rig');for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>goTop(b.dataset.go);$('toConv').onclick=()=>goTop('convert');$('toAnim').onclick=()=>goTop('anim');
 function sizeCanvases(){[['p1',1],['p2',2],['p4',4]].forEach(([id,k])=>{const c=$(id);c.width=c.height=N;c.style.width=c.style.height=N*k+'px'});$('pm').width=$('pm').height=N}
 function setN(n){
- if(n===N)return;rsel=null;N=n;edits=editsBy[N];undoSt=undoBy[N];R=null;rigDirty=true;acc=0;
+ if(n===N)return;rsel=null;dropFloat();sel=null;N=n;edits=editsBy[N];undoSt=undoBy[N];ly=lyBy[N];R=null;rigDirty=true;acc=0;
  for(const b of $('resSeg').children)b.setAttribute('aria-pressed',String(+b.dataset.n===N));
  
  sizeCanvases();syncUI();run();
@@ -1252,14 +1339,18 @@ function setGuide(k,v){const r=rigBy[N];v=Math.round(v);
  if(k==='neck')r.neck=clamp(v,1,r.hip-1);else if(k==='hip')r.hip=clamp(v,r.neck+1,N-1);else if(k==='armL')r.armL=clamp(v,0,r.armR-1);else if(k==='armR')r.armR=clamp(v,r.armL+1,N);else if(k==='armT')r.armT=clamp(v,r.neck,(r.armB??N)-1);else if(k==='armB')r.armB=clamp(v,Math.max(r.neck,r.armT??r.neck)+1,N);else if(k==='ear')r.ear=clamp(v,0,r.neck-1);else if(k==='earX')r.earX=clamp(v,1,N-1);else r.split=clamp(v,r.armL,r.armR);
  r.split=clamp(r.split,r.armL,r.armR);r.mg=true;rigChanged()}
 
-function setTool(t){tool=t;for(const b of $('toolSeg').children)b.setAttribute('aria-pressed',String(b.dataset.t===t));document.body.classList.toggle('editing',t!=='view');render()}
-function setCur(c){cur=[c[0],c[1],c[2],255];$('curC').value=hex(cur)}
+function setTool(t){if(t!=='sel')dropFloat();tool=t;for(const b of $('toolSeg').children)b.setAttribute('aria-pressed',String(b.dataset.t===t));document.body.classList.toggle('editing',t!=='view');render()}
+function setCur(c,keepBase){cur=[c[0],c[1],c[2],255];$('curC').value=hex(cur);if(!keepBase)rampBase=cur.slice()}
 $('toolSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTool(b.dataset.t)});
 $('curC').addEventListener('input',e=>{setCur(unhex(e.target.value));if(tool!=='pen'&&tool!=='fill')setTool('pen');else render()});
-const pushUndo=()=>{undoSt.push(new Map(edits));if(undoSt.length>80)undoSt.shift()};
-function undoEdit(){if(!undoSt.length)return;edits=editsBy[N]=undoSt.pop();commit()}
+/* 되돌리기 기록: 바뀐 레이어 하나만 담아요({li,m}). 레이어를 더하거나 지우는 일은 전체를 담아요({all,e,ly}). 예전 기록(Map)은 바탕. */
+const lyClone=o=>({bv:o.bv,act:o.act,L:o.L.map(l=>({...l,d:new Map(l.d)}))});
+const pushUndo=all=>{const L=actL();undoSt.push(all===true?{all:true,e:new Map(edits),ly:lyClone(ly)}:L?{li:L.id,m:new Map(L.d)}:{li:'base',m:new Map(edits)});if(undoSt.length>80)undoSt.shift()};
+function undoEdit(){dropFloat();if(!undoSt.length)return;const u=undoSt.pop();
+ if(u instanceof Map)edits=editsBy[N]=u;else if(u.all){edits=editsBy[N]=u.e;ly=lyBy[N]=u.ly}else if(u.li==='base')edits=editsBy[N]=u.m;else{const l=ly.L.find(x=>x.id===u.li);if(l)l.d=u.m}
+ commit()}
 $('undo').onclick=undoEdit;
-$('clearEd').onclick=()=>{if(!edits.size)return;pushUndo();edits.clear();commit();toast('손본 칸을 지웠어요. 되돌리기로 살릴 수 있어요')};
+$('clearEd').onclick=()=>{if(!edits.size)return;dropFloat();undoSt.push({li:'base',m:new Map(edits)});edits.clear();commit();toast('손본 칸을 지웠어요. 되돌리기로 살릴 수 있어요')};
 
 const posG=(e,G)=>{const rc=lcd.getBoundingClientRect();return{x:(e.clientX-rc.left)/rc.width*G,y:(e.clientY-rc.top)/rc.height*G,cell:rc.width/G}};
 const posF=e=>posG(e,N);
@@ -1270,12 +1361,166 @@ function nearestG(p){const r=rigBy[N],th=Math.max(1.2,18/p.cell),kp=knobPos(r);l
  const c=[['neck',Math.abs(p.y-r.neck),true],['hip',Math.abs(p.y-r.hip),p.x>=r.armL-1&&p.x<=r.armR+1],['armL',Math.abs(p.x-r.armL),inA],['armR',Math.abs(p.x-r.armR),inA],['split',Math.abs(p.x-r.split),p.y>=r.hip-1],
   ['armT',Math.abs(p.y-aT),out&&aT>r.neck],['armB',Math.abs(p.y-aB),out&&aB<N],['ear',Math.abs(p.y-r.ear),r.ear>0],['earX',Math.abs(p.x-r.earX),r.ear>0&&p.y<=r.ear+1]];
  for(const [k,d,ok] of c)if(ok&&d<bd){bd=d;b=k}return b}
-const paint=p=>edits.set(p.y*N+p.x,tool==='erase'?[0,0,0,0]:cur.slice());
+const paint=p=>{const s=brush.size,o=(s-1)>>1,pf=PATS[brush.pat]||PATS.solid,c=tool==='erase'?[0,0,0,0]:cur;
+ for(let dy=0;dy<s;dy++)for(let dx=0;dx<s;dx++){const x=p.x-o+dx,y=p.y-o+dy;if(x<0||y<0||x>=N||y>=N||!pf(x,y))continue;setCell(y*N+x,c.slice())}};
 let drawing=false,last=null;
 function line(a,b){let x=a.x,y=a.y;const dx=Math.abs(b.x-x),dy=-Math.abs(b.y-y),sx=x<b.x?1:-1,sy=y<b.y?1:-1;let er=dx+dy;for(;;){paint({x,y});if(x===b.x&&y===b.y)break;const e2=2*er;if(e2>=dy){er+=dy;x+=sx}if(e2<=dx){er+=dx;y+=sy}}}
-function flood(p){const i0=p.y*N+p.x,t=[...fin.slice(i0*4,i0*4+4)],same=i=>(fin[i*4]===t[0]&&fin[i*4+1]===t[1]&&fin[i*4+2]===t[2]&&fin[i*4+3]===t[3])||(!t[3]&&!fin[i*4+3]);
- if(t[3]&&hex(t)===hex(cur))return;const seen=new Uint8Array(N*N),st=[i0];seen[i0]=1;
- while(st.length){const i=st.pop();edits.set(i,cur.slice());const x=i%N,y=(i-x)/N;for(const [X,Y] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){if(X<0||Y<0||X>=N||Y>=N)continue;const j=Y*N+X;if(!seen[j]&&same(j)){seen[j]=1;st.push(j)}}}}
+/* 채우기: 고른 레이어에서 같은 색으로 이어진 곳. 무늬가 있으면 무늬 칸만 칠해요. */
+function flood(p){const A=layerArr(actL()),i0=p.y*N+p.x,t=[...A.slice(i0*4,i0*4+4)],same=i=>(A[i*4]===t[0]&&A[i*4+1]===t[1]&&A[i*4+2]===t[2]&&A[i*4+3]===t[3])||(!t[3]&&!A[i*4+3]),pf=PATS[brush.pat]||PATS.solid;
+ if(brush.pat==='solid'&&t[3]&&hex(t)===hex(cur))return;const seen=new Uint8Array(N*N),st=[i0];seen[i0]=1;
+ while(st.length){const i=st.pop();if(pf(i%N,(i/N)|0))setCell(i,cur.slice());const x=i%N,y=(i-x)/N;for(const [X,Y] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){if(X<0||Y<0||X>=N||Y>=N)continue;const j=Y*N+X;if(!seen[j]&&same(j)){seen[j]=1;st.push(j)}}}}
+/* ---------- 그리기 도구: 레이어 · 붓 무늬 · 선택 영역 · 색 바꾸기 · 외곽선 정리 · 명암 단계 · 실제 크기 창 ---------- */
+const actL=()=>ly.act==='base'?null:ly.L.find(l=>l.id===ly.act)||null;
+/* 레이어 한 장의 픽셀(N×N RGBA). l = null 이면 바탕(변환 결과 + 손본 칸). */
+function layerArr(l){const a=new Uint8ClampedArray(N*N*4);
+ if(!l){if(base.length===a.length)a.set(base);for(const [i,c] of edits)if(i<N*N)a.set(c,i*4)}
+ else for(const [i,c] of l.d)if(i<N*N)a.set(c,i*4);
+ return a}
+/* arr가 prev와 다른 칸만 레이어에 적어요. 바탕은 손본 칸으로, 다른 레이어는 칸 지도로. */
+function writeLayer(l,arr,prev){let n=0;
+ for(let i=0;i<N*N;i++){const p=i*4;if(!arr[p+3]&&!prev[p+3])continue;if(arr[p]===prev[p]&&arr[p+1]===prev[p+1]&&arr[p+2]===prev[p+2]&&arr[p+3]===prev[p+3])continue;
+  const c=arr[p+3]?[arr[p],arr[p+1],arr[p+2],255]:[0,0,0,0];n++;
+  if(!l)edits.set(i,c);else if(c[3])l.d.set(i,c);else l.d.delete(i)}
+ return n}
+function setCell(i,c){const L=actL();if(!L)edits.set(i,c);else if(c[3])L.d.set(i,c);else L.d.delete(i)}
+const inSelFn=()=>{if(!sel)return()=>true;const s=sel;return i=>{const x=i%N,y=(i/N)|0;return x>=s.x&&x<s.x+s.w&&y>=s.y&&y<s.y+s.h}};
+
+/* 붓: 크기(정사각형)와 무늬. 무늬는 그림 칸 자리로 정해져서 여러 번 칠해도 이어져요. */
+const PATS={solid:()=>true,c50:(x,y)=>!((x+y)&1),c25:(x,y)=>!(x&1)&&!(y&1),c75:(x,y)=>!((x&1)&&(y&1)),h:(x,y)=>!(y&1),v:x=>!(x&1)};
+let brush={size:1,pat:'solid'};try{const b=JSON.parse(ls.get('dot32:brush')||'null');if(b&&[1,2,3,5].includes(b.size)&&PATS[b.pat])brush=b}catch(e){}
+function syncBrush(){for(const b of $('brSize').children)b.setAttribute('aria-pressed',String(+b.dataset.v===brush.size));for(const b of $('brPat').children)b.setAttribute('aria-pressed',String(b.dataset.v===brush.pat))}
+for(const [id,k] of [['brSize','size'],['brPat','pat']])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;brush[k]=k==='size'?+b.dataset.v:b.dataset.v;ls.set('dot32:brush',JSON.stringify(brush));syncBrush();if(tool==='view'||tool==='pick'||tool==='sel'||tool==='swap')setTool('pen')});
+syncBrush();
+
+/* 선택 영역: sel = {x,y,w,h}. 옮기거나 뒤집을 때는 그 칸을 들어 올려(flt) 아래(under) 위에 다시 찍어요. */
+let sel=null,flt=null,clip=null,selDrag=null;
+function clipSel(s){const x0=Math.max(0,s.x),y0=Math.max(0,s.y),x1=Math.min(N,s.x+s.w),y1=Math.min(N,s.y+s.h);return x1>x0&&y1>y0?{x:x0,y:y0,w:x1-x0,h:y1-y0}:null}
+function dropFloat(){flt=null;if(sel)sel=clipSel(sel)}
+function lift(){if(flt||!sel)return;const L=actL(),A=layerArr(L),px=new Uint8ClampedArray(sel.w*sel.h*4),under=new Uint8ClampedArray(A);
+ for(let y=0;y<sel.h;y++)for(let x=0;x<sel.w;x++){const i=((sel.y+y)*N+sel.x+x)*4,j=(y*sel.w+x)*4;px.set(A.subarray(i,i+4),j);under[i]=under[i+1]=under[i+2]=under[i+3]=0}
+ pushUndo();flt={px,w:sel.w,h:sel.h,x:sel.x,y:sel.y,under,L,shown:A}}
+function stamp(){const out=new Uint8ClampedArray(flt.under);
+ for(let y=0;y<flt.h;y++)for(let x=0;x<flt.w;x++){const X=flt.x+x,Y=flt.y+y,j=(y*flt.w+x)*4;if(X<0||Y<0||X>=N||Y>=N||!flt.px[j+3])continue;out.set(flt.px.subarray(j,j+4),(Y*N+X)*4)}
+ writeLayer(flt.L,out,flt.shown);flt.shown=out;sel={x:flt.x,y:flt.y,w:flt.w,h:flt.h};commit()}
+function flipSel(h){if(!sel)return;lift();const {w,h:hh,px}=flt,o=new Uint8ClampedArray(px.length);
+ for(let y=0;y<hh;y++)for(let x=0;x<w;x++){const sx=h?w-1-x:x,sy=h?y:hh-1-y;o.set(px.subarray((sy*w+sx)*4,(sy*w+sx)*4+4),(y*w+x)*4)}
+ flt.px=o;stamp()}
+function copySel(){if(!sel)return;if(flt)clip={w:flt.w,h:flt.h,px:flt.px.slice()};else{const A=layerArr(actL()),px=new Uint8ClampedArray(sel.w*sel.h*4);for(let y=0;y<sel.h;y++)for(let x=0;x<sel.w;x++){const i=((sel.y+y)*N+sel.x+x)*4;px.set(A.subarray(i,i+4),(y*sel.w+x)*4)}clip={w:sel.w,h:sel.h,px}}
+ toast(`${clip.w}×${clip.h}칸을 복사했어요`);sideSel()}
+function pasteClip(){if(!clip)return;if(tool!=='sel')setTool('sel');dropFloat();pushUndo();const L=actL(),A=layerArr(L),x=sel?sel.x:Math.max(0,(N-clip.w)>>1),y=sel?sel.y:Math.max(0,(N-clip.h)>>1);
+ flt={px:clip.px.slice(),w:clip.w,h:clip.h,x,y,under:A,L,shown:A};stamp();toast('붙여넣었어요. 끌거나 화살표로 옮겨요')}
+function delSel(){if(!sel)return;lift();flt.px=new Uint8ClampedArray(flt.px.length);stamp();dropFloat();render()}
+function moveSel(dx,dy){if(!sel)return;lift();flt.x+=dx;flt.y+=dy;stamp()}
+function sideSel(){const has=!!sel;$('selInfo').textContent=has?`${sel.w}×${sel.h}칸`+(flt?' · 옮기는 중':''):(tool==='sel'?'화면에서 끌어 고르세요':'');
+ for(const id of ['selFlipH','selFlipV','selCopy','selDel','selNone'])$(id).disabled=!has;$('selPaste').disabled=!clip}
+$('selFlipH').onclick=()=>flipSel(true);$('selFlipV').onclick=()=>flipSel(false);$('selCopy').onclick=copySel;$('selPaste').onclick=pasteClip;$('selDel').onclick=delSel;$('selNone').onclick=()=>{dropFloat();sel=null;render()};
+
+/* 비슷한 색 한꺼번에 바꾸기 */
+$('swTol').addEventListener('input',()=>{$('swTolV').textContent=$('swTol').value==='0'?'똑같은 색만':$('swTol').value});$('swTolV').textContent=$('swTol').value;
+function swapColor(p){dropFloat();const all=$('swAll').checked,i0=(p.y*N+p.x)*4,P=all?fin:layerArr(actL());
+ if(!P[i0+3]){toast(all?'빈 칸이에요. 색이 있는 칸을 눌러요':'고른 레이어의 이 칸은 비어 있어요');return}
+ const t=[P[i0],P[i0+1],P[i0+2]],tol=+$('swTol').value,t2=tol*tol,keep=$('swKeep').checked,inS=inSelFn();
+ if(hex(t)===hex(cur)){toast('바꿀 색과 현재 색이 같아요. 현재 색을 먼저 골라요');return}
+ const conv=A=>{const o=new Uint8ClampedArray(A);for(let i=0;i<N*N;i++){const q=i*4;if(!A[q+3]||!inS(i))continue;if((A[q]-t[0])**2+(A[q+1]-t[1])**2+(A[q+2]-t[2])**2>t2)continue;for(let k=0;k<3;k++)o[q+k]=keep?cur[k]+A[q+k]-t[k]:cur[k]}return o};
+ let n=0;
+ if(all){pushUndo(true);for(const l of [null,...ly.L]){const A=layerArr(l);n+=writeLayer(l,conv(A),A)}}
+ else{pushUndo();const L=actL(),A=layerArr(L);n=writeLayer(L,conv(A),A)}
+ if(!n){undoSt.pop();toast('바뀐 칸이 없어요');return}
+ commit();toast(`${n}칸을 ${hex(cur)}(으)로 바꿨어요`)}
+
+/* 외곽선 정리: 선 색 칸만 보고
+   1) 두 겹 선: 두께 2칸 이하인 곳을 한 줄로 가늘게(Zhang–Suen). 3×3이 꽉 찬 두꺼운 면과 작은 덩어리(눈동자 등)는 그대로.
+   2) 계단: 가로·세로 이웃 하나씩만 붙은 꺾인 점(ㄱ자 모서리)을 빼서 대각선으로 매끈하게.
+   뺀 칸은 바깥쪽 이웃 색(없으면 투명)으로 채워요. */
+function fixOutline(){dropFloat();const jag=$('olJag').checked,dbl=$('olDbl').checked;if(!jag&&!dbl){toast('정리할 항목을 하나 이상 켜 주세요');return}
+ const L=actL(),A=layerArr(L),out=new Uint8ClampedArray(A),inS=inSelFn();let lc=null;
+ if($('olWhich').value==='cur')lc=cur;else{let bl=1e9;for(let i=0;i<N*N;i++){const q=i*4;if(!A[q+3]||!inS(i))continue;const l=luma([A[q],A[q+1],A[q+2]]);if(l<bl){bl=l;lc=[A[q],A[q+1],A[q+2]]}}}
+ if(!lc){toast('고른 레이어에 그림이 없어요');return}
+ const M=new Uint8Array(N*N);for(let i=0;i<N*N;i++){const q=i*4;if(A[q+3]&&inS(i)&&(A[q]-lc[0])**2+(A[q+1]-lc[1])**2+(A[q+2]-lc[2])**2<=2500)M[i]=1}
+ const m=(x,y)=>x>=0&&y>=0&&x<N&&y<N?M[y*N+x]:0,keep=new Uint8Array(N*N);
+ for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){let full=true;for(let dy=-1;dy<=1&&full;dy++)for(let dx=-1;dx<=1;dx++)if(!m(x+dx,y+dy)){full=false;break}
+  if(full)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)keep[(y+dy)*N+x+dx]=1}
+ {const seen=new Uint8Array(N*N),s=sc();for(let i0=0;i0<N*N;i0++){if(!M[i0]||seen[i0])continue;const st=[i0],cs=[];seen[i0]=1;let x0=N,y0=N,x1=-1,y1=-1;
+  while(st.length){const i=st.pop();cs.push(i);const x=i%N,y=(i/N)|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=N||Y>=N)continue;const j=Y*N+X;if(M[j]&&!seen[j]){seen[j]=1;st.push(j)}}}
+  if(cs.length<8*s||Math.max(x1-x0,y1-y0)+1<5*s)for(const i of cs)keep[i]=1}}
+ const rm=[];
+ if(dbl){for(let ch=true,it=0;ch&&it<20;it++){ch=false;for(const pass of [0,1]){const del=[];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;if(!M[i]||keep[i])continue;
+   const P2=m(x,y-1),P3=m(x+1,y-1),P4=m(x+1,y),P5=m(x+1,y+1),P6=m(x,y+1),P7=m(x-1,y+1),P8=m(x-1,y),P9=m(x-1,y-1),B=P2+P3+P4+P5+P6+P7+P8+P9;if(B<2||B>6)continue;
+   const sq=[P2,P3,P4,P5,P6,P7,P8,P9,P2];let a=0;for(let k=0;k<8;k++)if(!sq[k]&&sq[k+1])a++;if(a!==1)continue;
+   if(pass===0?(P2&&P4&&P6)||(P4&&P6&&P8):(P2&&P4&&P8)||(P2&&P6&&P8))continue;del.push(i)}
+  for(const i of del){M[i]=0;rm.push(i)}if(del.length)ch=true}}}
+ if(jag)for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;if(!M[i]||keep[i])continue;const l=m(x-1,y),r=m(x+1,y),u=m(x,y-1),d=m(x,y+1),n8=l+r+u+d+m(x-1,y-1)+m(x+1,y-1)+m(x-1,y+1)+m(x+1,y+1);
+  if(n8===2&&l+r===1&&u+d===1){M[i]=0;rm.push(i)}}
+ const pend=new Set(rm);let left=rm;
+ for(let pass=0;pass<4&&left.length;pass++){const next=[];
+  for(const i of left){const x=i%N,y=(i/N)|0,cnt=new Map();let best=null,bn=0;
+   for(const [X,Y] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){let k;if(X<0||Y<0||X>=N||Y>=N)k='t';else{const j=Y*N+X;if(M[j]||pend.has(j))continue;k=out[j*4+3]?hex([out[j*4],out[j*4+1],out[j*4+2]]):'t'}const v=(cnt.get(k)||0)+1;cnt.set(k,v);if(v>bn||(v===bn&&best==='t')){bn=v;best=k}}
+   if(!best){next.push(i);continue}
+   if(best==='t')out[i*4+3]=0;else{const c=unhex(best);out[i*4]=c[0];out[i*4+1]=c[1];out[i*4+2]=c[2];out[i*4+3]=255}pend.delete(i)}
+  left=next}
+ for(const i of left){out.set(A.subarray(i*4,i*4+4),i*4)}
+ pushUndo();const n=writeLayer(L,out,A);if(!n){undoSt.pop();toast('정리할 곳을 못 찾았어요');render();return}
+ commit();toast(`외곽선 ${n}칸을 정리했어요 (선 색 ${hex(lc)})`)}
+$('olFix').onclick=fixOutline;
+
+/* 명암 단계: 기본색(rampBase)에서 어두운 쪽은 푸른빛(240°)으로, 밝은 쪽은 노란빛(60°)으로 색상을 조금씩 돌려요. */
+let rampBase=cur.slice(),ramps=[];
+function rgb2hsl(c){const r=c[0]/255,g=c[1]/255,b=c[2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s=0;
+ if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60}return[h,s,l]}
+function hsl2rgb(h,s,l){h=((h%360)+360)%360/360;if(!s)return[l*255,l*255,l*255];const q=l<.5?l*(1+s):l+s-l*s,p=2*l-q,f=t=>{t=(t+1)%1;return t<1/6?p+(q-p)*6*t:t<.5?q:t<2/3?p+(q-p)*(2/3-t)*6:p};return[f(h+1/3)*255,f(h)*255,f(h-1/3)*255]}
+function rampOf(c){const [h,s,l]=rgb2hsl(c),out=[];
+ for(let k=-3;k<=3;k++){if(!k){out.push(hex(c));continue}const t=Math.abs(k),tg=k<0?240:60,dh=((tg-h+540)%360)-180,nh=h+Math.sign(dh)*Math.min(Math.abs(dh),(k<0?7:5)*t)*(s>.08?1:0);
+  const nl=k<0?l*(1-.22*t):l+(1-l)*.22*t,ns=clamp(k<0?s+.05*t:s-.07*t,0,1);out.push(hex(hsl2rgb(nh,ns,clamp(nl,0,1))))}
+ return out}
+function swatch(h,on,click){const b=document.createElement('button');b.type='button';b.className='sw';b.style.background=h;b.title=h;b.setAttribute('aria-label','색 '+h);b.setAttribute('aria-pressed',String(on));b.onclick=click;return b}
+function renderRamp(){const ch=hex(cur),box=$('ramp');box.textContent='';$('rampV').textContent='기본색 '+hex(rampBase);
+ for(const h of rampOf(rampBase))box.appendChild(swatch(h,h===ch,()=>{setCur(unhex(h),true);if(tool!=='pen'&&tool!=='fill')setTool('pen');else render()}));
+ const rb=$('ramps');rb.textContent='';ramps.forEach((row,ri)=>{const d=document.createElement('div');d.className='ramp';for(const h of row)d.appendChild(swatch(h,h===ch,()=>{setCur(unhex(h),true);if(tool!=='pen'&&tool!=='fill')setTool('pen');else render()}));
+  const x=document.createElement('button');x.type='button';x.className='btn x';x.textContent='빼기';x.setAttribute('aria-label',`저장한 명암 줄 ${ri+1} 빼기`);x.onclick=()=>{ramps.splice(ri,1);renderRamp();saveSoon()};d.appendChild(x);rb.appendChild(d)})}
+$('rampSave').onclick=()=>{const r=rampOf(rampBase);if(ramps.some(x=>x.join()===r.join()))return;ramps.push(r);if(ramps.length>12)ramps.shift();renderRamp();saveSoon();toast('명암 줄을 저장했어요')};
+
+/* 레이어 목록 */
+let lySeq=0;const newLid=()=>'L'+Date.now().toString(36)+(lySeq++);
+const lyIdx=()=>ly.L.findIndex(l=>l.id===ly.act);
+const serLy=o=>({bv:o.bv,act:o.act,L:o.L.map(l=>({id:l.id,name:l.name,vis:l.vis,d:[...l.d]}))});
+const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,d:new Map(l.d||[])}))};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
+const serU=u=>u instanceof Map?[...u]:u.all?{all:1,e:[...u.e],ly:serLy(u.ly)}:{li:u.li,m:[...u.m]};
+const deU=u=>{try{return Array.isArray(u)?new Map(u):u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly)}:{li:u.li,m:new Map(u.m)}}catch(e){return null}};
+function selectLayer(id){if(ly.act===id)return;dropFloat();ly.act=id;render()}
+let lyKey='';
+function renderLayers(){const ul=$('lyList'),rows=[...ly.L.map((l,i)=>({l,i})).reverse(),{l:null}],key=N+'|'+ly.act+'|'+ly.bv+'|'+ly.L.map(l=>l.id+l.vis).join();
+ if(key!==lyKey){lyKey=key;ul.textContent='';
+  for(const {l} of rows){const li=document.createElement('li'),id=l?l.id:'base',on=ly.act===id;li.className='ly'+(on?' on':'');li.dataset.id=id;
+   const eye=document.createElement('button');eye.type='button';eye.className='eye';const vis=l?l.vis:ly.bv;eye.textContent=vis?'보임':'숨김';eye.setAttribute('aria-pressed',String(vis));eye.setAttribute('aria-label',(l?l.name:'바탕')+(vis?' 숨기기':' 보이기'));
+   eye.onclick=ev=>{ev.stopPropagation();dropFloat();if(l)l.vis=!l.vis;else ly.bv=!ly.bv;commit();saveSoon()};
+   const c=document.createElement('canvas');c.width=c.height=N;
+   let nm;if(l){nm=document.createElement('input');nm.className='txt';nm.value=l.name;nm.maxLength=24;nm.setAttribute('aria-label','레이어 이름');nm.addEventListener('click',ev=>{ev.stopPropagation();selectLayer(id)});nm.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')nm.blur()});nm.addEventListener('change',()=>{l.name=nm.value.trim().slice(0,24)||l.name;nm.value=l.name;sideLyNow();saveSoon()})}
+   else{nm=document.createElement('span');nm.className='lname';nm.textContent='바탕 (변환 결과 + 손본 칸)'}
+   const cn=document.createElement('span');cn.className='cnt';
+   li.append(eye,c,nm,cn);li.onclick=()=>selectLayer(id);ul.appendChild(li)}}
+ for(const li of ul.children){const id=li.dataset.id,l=id==='base'?null:ly.L.find(x=>x.id===id),A=layerArr(l),c=li.querySelector('canvas');if(c.width!==N)c.width=c.height=N;c.getContext('2d').putImageData(new ImageData(A,N,N),0,0);
+  let k=0;for(let i=3;i<A.length;i+=4)if(A[i])k++;li.querySelector('.cnt').textContent=k+'칸'}
+ const i=lyIdx();$('lyUp').disabled=i<0||i>=ly.L.length-1;$('lyDown').disabled=i<0;$('lyMerge').disabled=i<0;$('lyDel').disabled=i<0;
+ sideLyNow()}
+function sideLyNow(){const L=actL();$('lyNow').textContent=`그리는 레이어: ${L?L.name:'바탕'}`+(ly.L.length?` (레이어 ${ly.L.length+1}장)`:'')+((L?!L.vis:!ly.bv)?' · 숨겨져 있어요':'')}
+const lyOp=fn=>{dropFloat();pushUndo(true);fn();lyKey='';commit();saveSoon()};
+$('lyAdd').onclick=()=>lyOp(()=>{const l={id:newLid(),name:'레이어 '+(ly.L.length+1),vis:true,d:new Map()};ly.L.splice(lyIdx()+1,0,l);ly.act=l.id});
+$('lyDup').onclick=()=>lyOp(()=>{const L=actL(),A=layerArr(L),d=new Map();for(let i=0;i<N*N;i++)if(A[i*4+3])d.set(i,[A[i*4],A[i*4+1],A[i*4+2],255]);const l={id:newLid(),name:((L?L.name:'바탕')+' 복사').slice(0,24),vis:true,d};ly.L.splice(lyIdx()+1,0,l);ly.act=l.id});
+$('lyUp').onclick=()=>{const i=lyIdx();if(i<0||i>=ly.L.length-1)return;lyOp(()=>{[ly.L[i],ly.L[i+1]]=[ly.L[i+1],ly.L[i]]})};
+$('lyDown').onclick=()=>{const i=lyIdx();if(i<0)return;if(i===0){toast('바탕은 맨 아래에 있어요');return}lyOp(()=>{[ly.L[i],ly.L[i-1]]=[ly.L[i-1],ly.L[i]]})};
+$('lyMerge').onclick=()=>{const i=lyIdx();if(i<0)return;lyOp(()=>{const l=ly.L[i],below=i?ly.L[i-1]:null;for(const [k,c] of l.d){if(!c[3])continue;if(below)below.d.set(k,c.slice());else edits.set(k,c.slice())}ly.L.splice(i,1);ly.act=below?below.id:'base'});toast('아래 레이어로 합쳤어요')};
+$('lyDel').onclick=()=>{const i=lyIdx();if(i<0)return;lyOp(()=>{ly.L.splice(i,1);ly.act=i?ly.L[i-1].id:'base'});toast('레이어를 지웠어요. 되돌리기로 살릴 수 있어요')};
+
+/* 실제 크기 창: 확대해서 찍는 동안 1배·2배 크기 그림을 늘 옆에 띄워요. */
+let navZ=+(ls.get('dot32:navz')||1)===2?2:1,navMin=ls.get('dot32:navmin')==='1';
+function syncNav(){$('nav').classList.toggle('min',navMin);$('navMin').textContent=navMin?'+':'–';$('navMin').setAttribute('aria-label',navMin?'미리보기 펴기':'미리보기 접기');for(const b of $('nav').querySelectorAll('[data-z]'))b.setAttribute('aria-pressed',String(+b.dataset.z===navZ));const c=$('navC');c.style.width=c.style.height=N*navZ+'px'}
+function drawNav(id){const c=$('navC');if(c.width!==N){c.width=c.height=N;syncNav()}c.getContext('2d').putImageData(id,0,0)}
+for(const b of $('nav').querySelectorAll('[data-z]'))b.onclick=()=>{navZ=+b.dataset.z;ls.set('dot32:navz',String(navZ));syncNav()};
+$('navMin').onclick=()=>{navMin=!navMin;ls.set('dot32:navmin',navMin?'1':'0');syncNav()};
+syncNav();
+
 lcd.addEventListener('pointerdown',e=>{
  if(paintMode()){e.preventDefault();pause();ensureRig();if(fpTool!=='pick')pushA();paintA=true;try{lcd.setPointerCapture(e.pointerId)}catch(err){}paintAt(e);return}
  if(mode==='anim'){e.preventDefault();pause();ensureRig();const fr=curF(),C=composite(fr),p=posG(e,C.V),X=Math.floor(p.x),Y=Math.floor(p.y);
@@ -1294,6 +1539,10 @@ lcd.addEventListener('pointerdown',e=>{
   const X=Math.floor(p.x),Y=Math.floor(p.y),hit=X>=0&&Y>=0&&X<N&&Y<N&&op(fin,X,Y)?PARTS[R.pm[Y*N+X]-1]:null;rsel=hit;
   gCand={k:nearestG(p),sx:p.x,sy:p.y};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();return}
  if(tool==='view'||view.orig)return;const p=cellAt(e);if(!p)return;e.preventDefault();
+ if(tool==='sel'){const inside=sel&&p.x>=sel.x&&p.x<sel.x+sel.w&&p.y>=sel.y&&p.y<sel.y+sel.h;
+  if(inside){lift();selDrag={move:true,sx:p.x,sy:p.y,ox:flt.x,oy:flt.y}}else{dropFloat();sel={x:p.x,y:p.y,w:1,h:1};selDrag={move:false,ax:p.x,ay:p.y}}
+  try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();return}
+ if(tool==='swap'){swapColor(p);return}
  if(tool==='pick'){const i=(p.y*N+p.x)*4;if(fin[i+3]){setCur([fin[i],fin[i+1],fin[i+2]]);setTool('pen');toast('색을 골랐어요: '+hex(cur))}return}
  pushUndo();
  if(tool==='fill'){flood(p);commit();return}
@@ -1308,8 +1557,12 @@ lcd.addEventListener('pointermove',e=>{
   if(clamp(nv[0],-8,8)===v[0]&&clamp(nv[1],-8,8)===v[1])return;if(!dragA.pushed){pushA();dragA.pushed=true}setOff(fr,dragA.k,nv);render();drawStage();syncInspector();return}
  if(mode==='rig'){if(dragE&&dragE.size){const p=posF(e),r=rigBy[N],before=JSON.stringify([r.eyeR,r.mouthR]);if(dragE.k==='m')resizeMouthTo(r,p.x,p.y);else resizeEyeTo(r,dragE.k,p.x,p.y);if(JSON.stringify([r.eyeR,r.mouthR])!==before){r.mf=true;rigChanged()}return}
   if(dragE){const p=posF(e),r=rigBy[N],rc=faceRect(r,dragE.k),nx=dragE.x0+Math.round(p.x-dragE.sx),ny=dragE.y0+Math.round(p.y-dragE.sy);if(nx!==rc.x0||ny!==rc.y0){rc.x0=nx;rc.y0=ny;clampRect(rc);r.mf=true;rigChanged()}return}if(!dragG&&gCand&&gCand.k){const p=posF(e);if(Math.hypot(p.x-gCand.sx,p.y-gCand.sy)>.6){dragG=gCand.k;pushRig()}}if(dragG){const p=posF(e);setGuide(dragG,['neck','hip','armT','armB','ear'].includes(dragG)?p.y:p.x)}return}
+ if(selDrag){const q=posF(e),x=Math.floor(q.x),y=Math.floor(q.y);
+  if(selDrag.move){const nx=selDrag.ox+x-selDrag.sx,ny=selDrag.oy+y-selDrag.sy;if(flt&&(nx!==flt.x||ny!==flt.y)){flt.x=nx;flt.y=ny;stamp()}}
+  else{const cx=clamp(x,0,N-1),cy=clamp(y,0,N-1);if(cx!==selDrag.ax||cy!==selDrag.ay)selDrag.moved=true;sel={x:Math.min(cx,selDrag.ax),y:Math.min(cy,selDrag.ay),w:Math.abs(cx-selDrag.ax)+1,h:Math.abs(cy-selDrag.ay)+1};render()}
+  return}
  if(!drawing)return;const p=cellAt(e);if(!p||(p.x===last.x&&p.y===last.y))return;line(last,p);last=p;commit()});
-const stop=()=>{drawing=false;gCand=null;if(paintA){paintA=null;saveA();refreshAnim()}if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
+const stop=()=>{drawing=false;gCand=null;if(selDrag){if(!selDrag.move&&!selDrag.moved)sel=null;selDrag=null;render()}if(paintA){paintA=null;saveA();refreshAnim()}if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
 lcd.addEventListener('pointerup',stop);lcd.addEventListener('pointercancel',stop);
 
 $('bBg').onclick=()=>{view.bg=(view.bg+1)%BGS.length;render()};
@@ -1317,14 +1570,18 @@ $('bGrid').onclick=e=>{view.grid=!view.grid;e.currentTarget.setAttribute('aria-p
 $('bBones').onclick=e=>{view.bones=!view.bones;e.currentTarget.setAttribute('aria-pressed',String(view.bones));render()};
 $('bThird').onclick=e=>{const k=mode==='rig'?'parts':mode==='anim'?'onion':'orig';view[k]=!view[k];e.currentTarget.setAttribute('aria-pressed',String(view[k]));render()};
 document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;
- if(e.key==='Escape'){$('ov').hidden=true;pending=null;rsel=null;render();return}
+ if(e.key==='Escape'){$('ov').hidden=true;pending=null;rsel=null;if(mode==='convert'){dropFloat();sel=null}render();return}
  if(mode==='anim'){const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(d){e.preventDefault();nudge(...d);return}
   if(e.key==='['){$('prevF').click();return}if(e.key===']'){$('nextF').click();return}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('aUndo').click()}return}
  if(mode==='rig'){const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(d&&rsel){e.preventDefault();adjustSel(...d);return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undoRig()}return}
  if(mode!=='convert')return;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').click();return}
- const m={v:'view',b:'pen',e:'erase',g:'fill',i:'pick'}[e.key.toLowerCase()];if(m&&!e.ctrlKey&&!e.metaKey)setTool(m)});
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='c'&&sel){e.preventDefault();copySel();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='v'&&clip&&tool==='sel'){e.preventDefault();pasteClip();return}
+ if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();delSel();return}
+ {const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(d&&sel&&tool==='sel'){e.preventDefault();moveSel(...d);return}}
+ const m={v:'view',b:'pen',e:'erase',g:'fill',i:'pick',m:'sel',r:'swap'}[e.key.toLowerCase()];if(m&&!e.ctrlKey&&!e.metaKey)setTool(m)});
 
 /* ---------- input image ---------- */
 function setSrc(im,name,sample,keep){
@@ -1333,7 +1590,7 @@ function setSrc(im,name,sample,keep){
  srcCanvas.width=w;srcCanvas.height=h;const x=srcCanvas.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=!S.raw;x.imageSmoothingQuality='high';x.clearRect(0,0,w,h);x.drawImage(im,0,0,w,h);
  src={w,h,data:x.getImageData(0,0,w,h).data};srcName=name;isSample=sample;srcVer++;
  $('fname').textContent=(sample?'예시 이미지 (직접 그린 2등신 캐릭터) · ':name+' · ')+iw+'×'+ih;
- if(!keep){for(const n of SIZES){editsBy[n].clear();undoBy[n].length=0;rigBy[n]=null}R=null}
+ if(!keep){dropFloat();sel=null;for(const n of SIZES){editsBy[n].clear();undoBy[n].length=0;rigBy[n]=null;lyBy[n]=newLy()}ly=lyBy[N];R=null}
  run();saveSoon();
 }
 function loadFile(f){
@@ -1445,7 +1702,7 @@ const idbTx=fn=>idb().then(db=>new Promise((res,rej)=>{const t=db.transaction(DB
 const newWid=()=>'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const srcToBlob=()=>{if(isSample)return Promise.resolve(null);if(blobVer===srcVer)return Promise.resolve(srcBlob);const v=srcVer;return new Promise(r=>srcCanvas.toBlob(r,'image/png')).then(b=>{if(v===srcVer){srcBlob=b;blobVer=v}return b})};
 const thumb=()=>{try{const c=document.createElement('canvas');c.width=c.height=N*2;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage($('p1'),0,0,N*2,N*2);return c.toDataURL('image/png')}catch(e){return ''}};
-const snap=()=>({v:2,id:curId,wname:workName,autoName,S,N,mode:mode==='works'?editMode:mode,AN,anim,selK,...Object.fromEntries(SIZES.flatMap(n=>[['e'+n,[...editsBy[n]]],['r'+n,rigBy[n]],['u'+n,undoBy[n].map(m=>[...m])]])),
+const snap=()=>({v:2,id:curId,wname:workName,autoName,S,N,mode:mode==='works'?editMode:mode,AN,anim,selK,...Object.fromEntries(SIZES.flatMap(n=>[['e'+n,[...editsBy[n]]],['r'+n,rigBy[n]],['u'+n,undoBy[n].map(serU)],['l'+n,serLy(lyBy[n])]])),ramps,
  rU:rigUndo.slice(),aU:aUndo.slice(),name:srcName,sample:isSample,t:Date.now()});
 function upsertIndex(e){const i=works.findIndex(w=>w.id===e.id);if(i<0)works.unshift(e);else works[i]=e;works.sort((a,b)=>b.t-a.t)}
 let saving=Promise.resolve();
@@ -1472,13 +1729,14 @@ function applyWork(d,done){
  d=d||{};booted=false;clearTimeout(saveT);
  curId=d.id||curId;workName=d.wname||d.name||'새 작업';autoName=d.autoName!==undefined?!!d.autoName:!d.wname;
  S={...DEF,...(d.S||{})};
- for(const n of SIZES){editsBy[n]=new Map(d['e'+n]||[]);undoBy[n]=(d['u'+n]||[]).map(a=>new Map(a));rigBy[n]=d['r'+n]||null}
+ dropFloat();sel=null;for(const n of SIZES){editsBy[n]=new Map(d['e'+n]||[]);undoBy[n]=(d['u'+n]||[]).map(deU).filter(Boolean);rigBy[n]=d['r'+n]||null;lyBy[n]=deLy(d['l'+n])}
+ ramps=Array.isArray(d.ramps)?d.ramps.filter(r=>Array.isArray(r)):[];
  AN=Array.isArray(d.AN)&&d.AN.length?d.AN:clone(DEF_ANIMS);
  anim=d.anim&&AN.some(a=>a.id===d.anim)?d.anim:AN[0].id;
  selK=d.selK&&PNAME[d.selK]?d.selK:'head';
  aUndo=Array.isArray(d.aU)?d.aU.slice():[];rigUndo=Array.isArray(d.rU)?d.rU.slice():[];
  fi=0;acc=0;R=null;rigDirty=true;pending=null;rsel=null;
- edits=editsBy[N];undoSt=undoBy[N];
+ edits=editsBy[N];undoSt=undoBy[N];ly=lyBy[N];
  mode=d.mode||(mode==='works'?editMode:mode);
  sizeCanvases();syncUI();syncPlay();document.body.dataset.mode=mode;renderWorkBar();
  const go=()=>{if(d.N&&d.N!==N)setN(d.N);setMode(mode);booted=true;done&&done()};
