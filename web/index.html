@@ -389,6 +389,8 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
         </div>
 
         <div class="f"><span class="lab">외곽선 정리</span>
+          <label class="chk"><input type="checkbox" id="olEdge" checked>외곽에 튀는 색 정리</label>
+          <label class="chk"><input type="checkbox" id="olSpike">삐죽 튀어나온 점 지우기</label>
           <label class="chk"><input type="checkbox" id="olJag" checked>계단처럼 튀는 점 정리</label>
           <label class="chk"><input type="checkbox" id="olDbl" checked>두 겹이 된 선을 한 줄로</label>
           <div class="row tight"><select id="olWhich" style="width:auto;flex:1"><option value="dark">선 색: 가장 어두운 색</option><option value="cur">선 색: 현재 색</option></select><button class="btn pri" id="olFix" type="button">외곽선 정리하기</button></div>
@@ -551,11 +553,13 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
           </div>
         </div>
         <div class="f"><span class="lab">선 다듬기</span>
+          <label class="chk"><input type="checkbox" data-k="edgeCol">외곽에 튀는 색 정리</label>
+          <label class="chk"><input type="checkbox" data-k="spike">삐죽 튀어나온 점 지우기</label>
           <label class="chk"><input type="checkbox" data-k="olThin">두 겹이 된 선을 한 줄로</label>
           <label class="chk"><input type="checkbox" data-k="olJag">계단처럼 튀는 점 정리</label>
           <label class="chk only-raw"><input type="checkbox" data-k="rawClean">혼자 떨어진 점 지우기</label>
           <label class="chk not-raw"><input type="checkbox" id="clean" data-k="clean">혼자 떨어진 점 지우기</label>
-          <p class="hint">선 색(가장 어두운 색 또는 고른 외곽선 색)과 비슷한 칸만 다듬어요. 새로 두른 외곽선도 계단 정리에 들어가요. 두꺼운 면과 눈동자 같은 작은 덩어리는 그대로 둬요. 손으로 고친 칸과 레이어는 건드리지 않아요.</p>
+          <p class="hint">외곽에 튀는 색: 그림 둘레에서 옆 둘레 칸과 색이 동떨어진 칸(배경 지우고 남은 얼룩, 섞인 색)을 옆 둘레 색으로 맞춰요. 삐죽 튀어나온 점: 가로·세로로 한 칸에만 붙은 둘레 점을 지워요. 선 정리는 선 색(가장 어두운 색 또는 고른 외곽선 색)과 비슷한 칸만 다듬어요. 새로 두른 외곽선도 계단 정리에 들어가요. 두꺼운 면과 눈동자 같은 작은 덩어리는 그대로 둬요. 손으로 고친 칸과 레이어는 건드리지 않아요.</p>
         </div>
       </div>
     </section>
@@ -633,7 +637,7 @@ let N=32,W=512;
 const $=i=>document.getElementById(i);
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const clone=o=>JSON.parse(JSON.stringify(o));
-const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false,olW:'1',olCorner:'4',olTone:'one',olThin:false,olJag:false,rawClean:false};
+const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false,olW:'1',olCorner:'4',olTone:'one',olThin:false,olJag:false,rawClean:false,edgeCol:false,spike:false};
 let S={...DEF};
 try{Object.assign(S,JSON.parse(ls.get('dot32:set')||'{}'))}catch(e){}
 const PAL={
@@ -830,8 +834,24 @@ function tidyLines(o,M,thin,jag){
  for(const i of left)o.set(A.subarray(i*4,i*4+4),i*4);
  return rm.length-left.length}
 const lineMask=(o,lc,inS)=>{const M=new Uint8Array(N*N);for(let i=0;i<N*N;i++){const q=i*4;if(o[q+3]&&(!inS||inS(i))&&(o[q]-lc[0])**2+(o[q+1]-lc[1])**2+(o[q+2]-lc[2])**2<=2500)M[i]=1}return M};
-/* 마무리 단계: 두 겹 선 → 외곽선 넣기 → 계단 정리. */
+/* 외곽 정리(순수 계산). 그림 둘레 칸(투명과 맞닿은 칸) 중에서
+   color: 둘레를 따라 이어진 이웃 둘레 칸과 비슷한 색이 하나도 없는 칸 = 튀는 색 → 이웃 둘레 칸에 가장 많은 색으로 바꿔요(배경 지우고 남은 테두리 얼룩, 섞인 색 등).
+   spike: 가로·세로 이웃이 1칸 이하인 둘레 칸 = 삐죽 튀어나온 점 → 지워요. 바뀐 칸 수를 돌려줘요. */
+function edgeTidy(o,color,spike,inS){let n=0;const ok=i=>!inS||inS(i),opq=(a,x,y)=>x>=0&&y>=0&&x<N&&y<N&&a[(y*N+x)*4+3]>0;
+ const edge=(a,x,y)=>opq(a,x,y)&&(!opq(a,x-1,y)||!opq(a,x+1,y)||!opq(a,x,y-1)||!opq(a,x,y+1));
+ if(spike)for(let pass=0;pass<2;pass++){const A=new Uint8ClampedArray(o),rm=[];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;if(!ok(i)||!opq(A,x,y))continue;const k=opq(A,x-1,y)+opq(A,x+1,y)+opq(A,x,y-1)+opq(A,x,y+1);if(k<=1)rm.push(i)}
+  for(const i of rm)o[i*4+3]=0;n+=rm.length;if(!rm.length)break}
+ if(color){const A=new Uint8ClampedArray(o),near=(p,q)=>(A[p]-A[q])**2+(A[p+1]-A[q+1])**2+(A[p+2]-A[q+2])**2<=900;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,p=i*4;if(!ok(i)||!edge(A,x,y))continue;const nb=[];
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if((dx||dy)&&edge(A,x+dx,y+dy))nb.push(((y+dy)*N+x+dx)*4);
+   if(nb.length<2||nb.some(q=>near(p,q)))continue;
+   const cnt=new Map();let best=null,bn=0;for(const q of nb){const h=hex([A[q],A[q+1],A[q+2]]),v=(cnt.get(h)||0)+1;cnt.set(h,v);if(v>bn){bn=v;best=h}}
+   const c=unhex(best);o[p]=c[0];o[p+1]=c[1];o[p+2]=c[2];n++}}
+ return n}
+/* 마무리 단계: 외곽 정리 → 두 겹 선 → 외곽선 넣기 → 계단 정리. */
 function finishLines(o){
+ if(S.edgeCol||S.spike)edgeTidy(o,S.edgeCol,S.spike);
  const lc=()=>S.olAuto?darkest(o):unhex(S.olColor);
  if(S.olThin)tidyLines(o,lineMask(o,lc()),true,false);
  const added=outline(o);
@@ -1508,11 +1528,11 @@ lcd.addEventListener('pointerleave',()=>{if(swapHover){swapHover=null;render()}}
    1) 두 겹 선: 두께 2칸 이하인 곳을 한 줄로 가늘게(Zhang–Suen). 3×3이 꽉 찬 두꺼운 면과 작은 덩어리(눈동자 등)는 그대로.
    2) 계단: 가로·세로 이웃 하나씩만 붙은 꺾인 점(ㄱ자 모서리)을 빼서 대각선으로 매끈하게.
    뺀 칸은 바깥쪽 이웃 색(없으면 투명)으로 채워요. */
-function fixOutline(){dropFloat();const jag=$('olJag').checked,dbl=$('olDbl').checked;if(!jag&&!dbl){toast('정리할 항목을 하나 이상 켜 주세요');return}
+function fixOutline(){dropFloat();const jag=$('olJag').checked,dbl=$('olDbl').checked,eg=$('olEdge').checked,sp=$('olSpike').checked;if(!jag&&!dbl&&!eg&&!sp){toast('정리할 항목을 하나 이상 켜 주세요');return}
  const L=actL(),A=layerArr(L),out=new Uint8ClampedArray(A),inS=inSelFn();let lc=null;
  if($('olWhich').value==='cur')lc=cur;else{let bl=1e9;for(let i=0;i<N*N;i++){const q=i*4;if(!A[q+3]||!inS(i))continue;const l=luma([A[q],A[q+1],A[q+2]]);if(l<bl){bl=l;lc=[A[q],A[q+1],A[q+2]]}}}
  if(!lc){toast('고른 레이어에 그림이 없어요');return}
- tidyLines(out,lineMask(A,lc,inS),dbl,jag);
+ if(eg||sp)edgeTidy(out,eg,sp,inS);if(jag||dbl)tidyLines(out,lineMask(out,lc,inS),dbl,jag);
  pushUndo();const n=writeLayer(L,out,A);if(!n){undoSt.pop();toast('정리할 곳을 못 찾았어요');render();return}
  commit();toast(`외곽선 ${n}칸을 정리했어요 (선 색 ${hex(lc)})`)}
 $('olFix').onclick=fixOutline;
