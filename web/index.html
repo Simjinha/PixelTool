@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>32 도트 공방 R&amp;D</title>
+<title>도트 공방</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -43,7 +43,12 @@ h2{font:400 25px/1.1 "Do Hyeon",sans-serif;margin:0 0 6px}
 .stp b{display:block;font-size:16px}
 .stp em{font-style:normal;opacity:.78}
 button.stp:hover{background:color-mix(in srgb,var(--bandink) 16%,transparent)}
-.stp[aria-pressed=true]{background:var(--bandink);color:var(--band)}
+.stp[aria-pressed=true],button.stp[aria-pressed=true]:hover{background:var(--bandink);color:var(--band);cursor:default}
+h3.sub{font-size:15px;margin:18px 0 6px;padding-top:14px;border-top:1px solid var(--line)}
+.lnk{border:0;background:none;padding:0;font:inherit;color:var(--acc);font-weight:600;text-decoration:underline;cursor:pointer}
+.wname{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:4px 12px;border-radius:12px;border:0;background:color-mix(in srgb,var(--bandink) 9%,transparent);color:inherit;font:inherit;cursor:pointer}.wname:hover{background:color-mix(in srgb,var(--bandink) 16%,transparent)}.wname span{font-size:12px;opacity:.7}
+.stepnav{justify-content:space-between}.stepnav .btn.pri{margin-left:auto}
+.vb:disabled{opacity:.4;cursor:default}
 .stp.off{cursor:default;opacity:.72}
 .grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,3.5vw,48px);align-items:start}
 .res{max-width:300px;margin:0 auto}
@@ -53,7 +58,8 @@ button.stp:hover{background:color-mix(in srgb,var(--bandink) 16%,transparent)}
 .vb{min-width:36px;height:34px;padding:0 8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-weight:700;font-size:16px;cursor:pointer}.vb.wide{font-size:14px;font-weight:600}
 .vb:hover{border-color:var(--acc)}.vb[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:transparent}
 #zV{min-width:52px;text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
-.vsp{flex:1}
+.vsp{flex:1}.vb{white-space:nowrap;flex:none}.vbar{overflow-x:auto;scrollbar-width:none}
+@media(max-width:820px){.vtx{display:none}.vbar{gap:3px;flex-wrap:wrap;overflow:visible}.vbar .vb.wide{padding:0 6px}}
 .vport{position:relative;overflow:auto;border-radius:14px;background:var(--panel);border:1px solid var(--line);height:min(70vh,560px);overscroll-behavior:contain}
 .vstage{display:flex;align-items:center;justify-content:center;min-width:100%;min-height:100%;width:max-content;height:max-content;padding:12px;box-sizing:border-box}
 .vhint{margin:0;font-size:13px;color:var(--muted);text-align:center}
@@ -131,7 +137,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .prow{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}.prow select{flex:1}.prow output{margin-left:auto;font-weight:400;color:var(--muted);font-size:14px}
 .pnum{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:var(--accink);font-size:13px}
 .tools .tl{margin-top:0;padding-top:0}.tools .tl .tf canvas{width:44px;height:44px}.tools .tl{padding-bottom:4px}
-.tween{display:inline-flex;gap:4px;align-items:center}.tween select{min-height:36px;font-size:14px}
+.tween{display:inline-flex;gap:4px;align-items:center}.tween select{min-height:36px;font-size:14px;width:auto;padding-right:28px}.frow .btn{white-space:nowrap}
 .frow{gap:6px}.frow .btn{min-height:36px;padding:4px 10px;font-size:14px}.frow .chk{min-height:36px;font-size:14px;margin-left:auto}
 .posegrid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
 .pchips{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:3px}.pchips button{min-height:32px;padding:2px 3px;font-size:13px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;line-height:1.1;white-space:nowrap}.pchips small{flex-basis:100%;text-align:center}
@@ -235,16 +241,16 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
 <header class="band top">
   <div class="wrap">
     <div class="head">
-      <h1>32 도트 공방<small>R&amp;D 갈래</small></h1>
-      <p class="lede">PNG·JPG를 다마고치용 도트로 바꾸고, 2등신 골격으로 나눠 동작과 스프라이트 시트까지 만들어요.</p>
-      <div class="workbar"><span class="wlab">지금 작업</span><b id="wName"></b><button class="btn" id="wListBtn" type="button">작업 목록</button><button class="btn" id="wNewBtn" type="button">새 작업</button></div>
+      <h1>도트 공방</h1>
+      <p class="lede">PNG·JPG를 도트로 바꾸고, 2등신 골격으로 나눠 동작과 스프라이트 시트까지 만들어요.</p>
+      <div class="workbar"><span class="wlab">지금 작업</span><button class="wname" id="wListBtn" type="button" title="작업 목록 열기"><b id="wName"></b><span aria-hidden="true">▾</span></button></div>
     </div>
     <ol class="steps">
       <li><button type="button" class="stp" data-mode="works" aria-pressed="false"><b>0단계 · 작업 불러오기</b><em>저장된 작업 고르기, 새 작업, 이름 바꾸기</em></button></li>
       <li><button type="button" class="stp" data-mode="convert" aria-pressed="false"><b>1단계 · 도트 변환</b><em>배경 지우기, 칸 맞추기, 색 줄이기, 손보기</em></button></li>
       <li><button type="button" class="stp" data-mode="rig" aria-pressed="false"><b>2단계 · 2등신 골격</b><em>칸 골라 화살표로 경계 조절</em></button></li>
-      <li><button type="button" class="stp" data-mode="anim" aria-pressed="true"><b>3단계 · 동작 다듬기</b><em>자세·길이 편집, 표정·효과, 스프라이트 시트</em></button></li>
-      <li><button type="button" class="stp" data-mode="engine" aria-pressed="false"><b>4단계 · 엔진에 옮기기</b><em>저장하기, 게임 안에서 그대로 돌리기</em></button></li>
+      <li><button type="button" class="stp" data-mode="anim" aria-pressed="true"><b>3단계 · 동작 다듬기</b><em>자세 잡기, 표정·효과, 장마다 도트 고치기</em></button></li>
+      <li><button type="button" class="stp" data-mode="engine" aria-pressed="false"><b>4단계 · 저장하기</b><em>도트 그림, 골격, 스프라이트 시트</em></button></li>
     </ol>
   </div>
 </header>
@@ -269,9 +275,10 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
       <div class="viewer">
         <div class="vbar" role="toolbar" aria-label="보기">
           <button class="vb" id="zOut" type="button" aria-label="축소" title="축소">−</button>
-          <output id="zV" title="맞춤 크기 기준">100%</output>
+          <output id="zV" title="마우스 휠로 확대·축소, 확대했을 때는 Shift+휠로 옮겨요">100%</output>
           <button class="vb" id="zIn" type="button" aria-label="확대" title="확대">+</button>
           <button class="vb wide" id="zFit" type="button" title="화면에 맞추기">맞춤</button>
+          <button class="vb wide" id="gUndo" type="button" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기">↶<span class="vtx"> 되돌리기</span></button>
           <span class="vsp"></span>
           <button class="vb wide" id="bBg" type="button">배경</button>
           <button class="vb wide" id="bGrid" type="button" aria-pressed="true">격자</button>
@@ -283,7 +290,7 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
           <p class="empty" id="empty" hidden>배경을 지우니 남은 게 없어요. 허용 오차를 낮춰 보세요.</p>
         </div>
         <div class="nav" id="nav" aria-label="실제 크기 미리보기"><div class="navbar"><span>실제 크기</span><button type="button" data-z="1" aria-pressed="true">1×</button><button type="button" data-z="2" aria-pressed="false">2×</button><button type="button" id="navMin" aria-label="미리보기 접기" title="접기·펴기">–</button></div><div class="ck"><canvas id="navC" width="32" height="32"></canvas></div></div>
-        <p class="vhint">마우스 휠로 확대·축소, 확대했을 때는 스크롤 막대나 Shift+휠로 옮겨 봐요.</p>
+        
       </div>
       <p class="stat" id="stat"></p>
 
@@ -297,7 +304,7 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
           <span></span><button type="button" data-d="0,1"><b>↓</b><small></small></button><span></span>
         </div>
         <p class="note" id="selHelp"></p>
-        <div class="row"><button class="btn" id="rigUndo" type="button">되돌리기</button><button class="btn" id="rigAuto" type="button">자동으로 다시 나누기</button></div>
+        <div class="row"><button class="btn" id="rigUndo" type="button" hidden>되돌리기</button><button class="btn" id="rigAuto" type="button">자동으로 다시 나누기</button></div>
       </div>
 
       <div class="tools only-a" aria-label="자세 잡기" data-tab="자세 잡기">
@@ -305,11 +312,11 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
         <div class="prow"><span class="pnum">2</span><span class="plab">장 고르기</span><span class="note" id="poseFr"></span></div>
         <div class="tl" id="tl" aria-label="프레임 목록"></div>
         <div class="row frow">
-          <button class="btn" id="fDup" type="button">＋ 이 장 복제</button>
-          <span class="tween"><button class="btn" id="fTween" type="button" title="이 장과 다음 장의 위치·회전을 이어서 중간 장을 만들어요">↔ 다음 장과 사이 채우기</button><select id="fTweenN" aria-label="만들 중간 장 수"><option value="1">1장</option><option value="2">2장</option><option value="3">3장</option></select></span>
-          <button class="btn" id="fDel" type="button">이 장 지우기</button>
-          <button class="btn" id="fLeft" type="button" aria-label="이 장을 앞으로">◀ 앞으로</button>
-          <button class="btn" id="fRight" type="button" aria-label="이 장을 뒤로">뒤로 ▶</button>
+          <button class="btn" id="fDup" type="button">＋ 복제</button>
+          <span class="tween"><button class="btn" id="fTween" type="button" title="이 장과 다음 장의 위치·회전을 이어서 중간 장을 만들어요">↔ 사이 채우기</button><select id="fTweenN" aria-label="만들 중간 장 수"><option value="1">1장</option><option value="2">2장</option><option value="3">3장</option></select></span>
+          <button class="btn" id="fDel" type="button">지우기</button>
+          <button class="btn" id="fLeft" type="button" aria-label="이 장을 앞으로" title="이 장을 앞으로">◀</button>
+          <button class="btn" id="fRight" type="button" aria-label="이 장을 뒤로" title="이 장을 뒤로">▶</button>
         </div>
         <div class="prow"><span class="pnum">3</span><span class="plab">부위 고르고 옮기기</span><output id="selOff"></output></div>
         <div class="posegrid">
@@ -329,13 +336,13 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
           </div>
         </div>
         <div class="row frow">
-          <button class="btn" id="aUndo" type="button">되돌리기</button>
+          <button class="btn" id="aUndo" type="button" hidden>되돌리기</button>
           <button class="btn" id="fReset" type="button">이 장 처음 자세로</button>
           <button class="btn" id="jReset" type="button" title="옮긴 관절 점을 모두 처음 위치로">관절 처음 위치로</button>
           <button class="btn" id="prevF" type="button" hidden>이전 장</button><button class="btn" id="nextF" type="button" hidden>다음 장</button>
           <label class="chk" id="fineL"><input type="checkbox" id="fine">1픽셀씩</label>
         </div>
-        <p class="note">화면에서 부위를 끌어도 돼요 · 빨간 글씨 = 이 장에서 옮긴 만큼 · 키보드 화살표, [ ], Ctrl+Z</p>
+        <p class="note">화면에서 부위를 끌어도 돼요 · 빨간 글씨 = 이 장에서 옮긴 만큼 · 키보드 화살표로 옮기고 [ ]로 장 넘기기</p>
       </div>
 
       <div class="tools only-c" role="toolbar" aria-label="손보기 도구" data-tab="손보기">
@@ -350,7 +357,7 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
         </div>
         <div class="row">
           <label class="cur"><input type="color" id="curC" value="#3b2316"><span>현재 색</span></label>
-          <button class="btn" id="undo" type="button">되돌리기</button>
+          <button class="btn" id="undo" type="button" hidden>되돌리기</button>
           <button class="btn" id="clearEd" type="button">손본 칸 지우기</button>
         </div>
         <p class="note" id="lyNow"></p>
@@ -369,7 +376,8 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
           <p class="hint">현재 색을 가운데에 두고 어두운 3단계(푸른빛 쪽)와 밝은 3단계(노란빛 쪽)를 만들어요. 줄 안의 색을 눌러도 기본색은 그대로라 단계를 오가며 칠할 수 있어요.</p>
         </div>
 
-        <div class="f"><span class="lab">그림에 쓴 색</span><div class="pal" id="pal" aria-label="결과 팔레트"></div></div>
+        <div class="f"><span class="lab">그림에 쓴 색</span><div class="pal" id="pal" aria-label="결과 팔레트"></div>
+          <p class="hint">그림 전체에서 비슷한 색을 합치거나 외곽선을 다듬는 건 <button class="lnk" type="button" data-tabgo="색 정리">색 정리</button> · <button class="lnk" type="button" data-tabgo="선 다듬기">선 다듬기</button> 탭에서 해요. 막대를 움직이면 바로 바뀌어요.</p></div>
 
         <div class="f"><div class="lab"><span>선택 영역</span><output id="selInfo"></output></div>
           <div class="row tight">
@@ -383,9 +391,6 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
           <p class="hint">'선택' 도구로 끌어서 고르고, 안쪽을 끌면 옮겨요. 화살표로 1칸씩, Ctrl+C·Ctrl+V, Delete, Esc. 고른 레이어에만 적용돼요.</p>
         </div>
 
-        <div class="f"><div class="lab"><span>비슷한 색 합치기 (그림 전체, 바로 적용)</span><output class="mergeOut"></output></div><input type="range" id="merge2" data-k="merge" min="0" max="20" step="1">
-          <p class="hint">막대를 올리면 그림 전체에서 거의 같은 색들이 많이 쓴 색 하나로 바로 합쳐져요. 0으로 내리면 원래대로 돌아와요. 바탕 그림에 적용되고, 손으로 고친 칸과 추가 레이어는 그대로예요. 마무리 탭의 같은 막대와 이어져 있어요.</p>
-        </div>
 
         <div class="f"><span class="lab">한 색만 골라 바꾸기 ('색 바꾸기' 도구)</span>
           <div class="lab" style="font-weight:400"><span>누른 색과 비슷한 정도</span><output id="swTolV"></output></div><input type="range" id="swTol" min="0" max="120" step="5" value="30">
@@ -393,14 +398,6 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
           <p class="hint">이 막대만 움직여서는 아무것도 바뀌지 않아요. 위 도구 줄에서 '색 바꾸기'를 고르고 현재 색(새 색)을 정한 다음, 그림에서 바꿀 색을 눌러요. 그러면 그 색과 비슷한 칸이 모두 현재 색으로 바뀌어요. 명암 차이를 살리면 밝고 어두운 차이는 그대로 옮겨 가요. 선택 영역이 있으면 그 안만 바꿔요.</p>
         </div>
 
-        <div class="f"><span class="lab">외곽선 정리</span>
-          <label class="chk"><input type="checkbox" id="olEdge" checked>외곽에 튀는 색 정리</label>
-          <label class="chk"><input type="checkbox" id="olSpike">삐죽 튀어나온 점 지우기</label>
-          <label class="chk"><input type="checkbox" id="olJag" checked>계단처럼 튀는 점 정리</label>
-          <label class="chk"><input type="checkbox" id="olDbl" checked>두 겹이 된 선을 한 줄로</label>
-          <div class="row tight"><select id="olWhich" style="width:auto;flex:1"><option value="dark">선 색: 가장 어두운 색</option><option value="cur">선 색: 현재 색</option></select><button class="btn pri" id="olFix" type="button">외곽선 정리하기</button></div>
-          <p class="hint">고른 레이어만 고쳐요(선택 영역이 있으면 그 안만). 눈동자처럼 작은 덩어리와 두꺼운 면은 건드리지 않아요. 마음에 안 들면 되돌리기.</p>
-        </div>
       </div>
 
       <div class="panel only-c" id="lyPanel" data-tab="레이어">
@@ -417,7 +414,7 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
         </div>
       </div>
 
-      <div class="sizes only-c" data-tab="미리보기">
+      <div class="sizes" hidden>
         <figure><div class="ck"><canvas id="p1" width="32" height="32"></canvas></div><figcaption>1×</figcaption></figure>
         <figure><div class="ck"><canvas id="p2" width="32" height="32"></canvas></div><figcaption>2×</figcaption></figure>
         <figure><div class="ck"><canvas id="p4" width="32" height="32"></canvas></div><figcaption>4× · 1칸 통통 뛰기</figcaption></figure>
@@ -425,7 +422,7 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
     </section>
 
     <section class="right" aria-label="설정">
-      <div class="stagebox not-c panel">
+      <div class="stagebox only-r panel">
         <h2>움직여 보기</h2>
         <div class="seg" id="animSeg"></div>
         <div class="stagewrap"><canvas id="stage" width="44" height="44" aria-label="동작 미리보기"></canvas></div>
@@ -438,8 +435,7 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
         <p class="hint">부위를 칸 단위로만 옮겨서 도트가 뭉개지지 않아요. 64칸에서는 1칸이 2픽셀, 128칸에서는 4픽셀로 움직여요.</p>
       </div>
 
-      <div class="row only-r" style="margin-bottom:14px"><button class="btn" id="toConv" type="button">1단계로 돌아가 손보기</button><button class="btn" id="toAnim" type="button">3단계로: 동작 다듬기</button><button class="btn pri" type="button" data-go="engine">4단계로: 저장하기</button></div>
-      <div class="row only-a" style="margin-bottom:14px"><button class="btn pri" type="button" data-go="engine">4단계로: 저장하기</button></div>
+            <div class="row stepnav" id="stepNav"></div>
       <div class="panel only-a">
         <h2>동작 편집</h2>
         <div class="f"><label class="lab" for="aName">동작 이름</label><input class="txt" id="aName" maxlength="16" autocomplete="off"></div>
@@ -480,23 +476,19 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
         <p class="hint" style="margin-top:0">고른 장에만 적용돼요. 이 탭을 연 동안 화면을 누르면 부위를 옮기는 대신 칸을 고쳐요. 장은 '자세 잡기' 탭에서 고르거나 [ ]로 넘겨요.</p>
         <div class="prow" style="margin-top:10px"><span class="plab">장</span><span class="note" id="fpFr"></span><button class="btn" id="fpPrev" type="button" aria-label="이전 장">◀</button><button class="btn" id="fpNext" type="button" aria-label="다음 장">▶</button></div>
         <div class="seg" id="fpTool" style="margin-top:10px"><button type="button" data-t="pen" aria-pressed="true">연필</button><button type="button" data-t="erase" aria-pressed="false">지우개</button><button type="button" data-t="pick" aria-pressed="false">스포이드</button></div>
-        <div class="row" style="margin-top:10px"><label class="cur"><input type="color" id="fpCol" value="#333333"><span>색</span></label><button class="btn" id="fpUndo" type="button">되돌리기</button><button class="btn" id="fpClear" type="button">이 장 고친 칸 지우기</button></div>
+        <div class="row" style="margin-top:10px"><label class="cur"><input type="color" id="fpCol" value="#333333"><span>색</span></label><button class="btn" id="fpUndo" type="button" hidden>되돌리기</button><button class="btn" id="fpClear" type="button">이 장 고친 칸 지우기</button></div>
         <div class="pal" id="fpPal" style="margin-top:10px" aria-label="그림 색"></div>
         <p class="note" id="fpInfo" style="margin-top:8px"></p>
       </div>
 
-      <div class="row only-c" style="margin-bottom:14px"><button class="btn" id="toRig" type="button">2단계로: 골격 나누기</button><button class="btn pri" type="button" data-go="engine">4단계로: 저장하기</button></div>
-      <div class="panel only-c">
-        <h2>이미지 넣기</h2>
+            <div class="panel only-c">
+        <h2>이미지</h2>
         <label class="upload"><input type="file" id="file" accept="image/png,image/jpeg,image/webp"><b>PNG·JPG 고르기</b><span class="hint">끌어다 놓기, 붙여넣기도 돼요</span></label>
         <label class="chk"><input type="checkbox" id="raw" data-k="raw">이미 도트 그림이에요 (변환 없이 그대로 쓰기)</label>
         <p class="hint" id="rawHint">켜면 색을 줄이거나 섞지 않고 픽셀을 그대로 칸에 옮겨요. 크게 키워 저장한 도트도 원래 크기로 알아서 되돌려요.</p>
         <p class="fname" id="fname"></p>
         <div class="row" style="margin-top:8px"><button class="btn" id="sampleBtn" type="button">예시 이미지로 되돌리기</button><button class="btn" id="resetSet" type="button">설정 처음으로</button></div>
-      </div>
-
-      <div class="panel only-c">
-        <h2>배경 지우기</h2>
+        <h3 class="sub">배경 지우기</h3>
         <label class="chk"><input type="checkbox" id="bg" data-k="bg">배경 지우기 켜기</label>
         <p class="hint" id="bgInfo"></p>
         <div class="f"><div class="lab"><span>허용 오차</span><output id="tolV"></output></div><input type="range" id="tol" data-k="tol" min="0" max="120" step="1"></div>
@@ -504,6 +496,7 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
           <div class="seg" data-k="bgMode"><button type="button" data-v="edge">가장자리와 이어진 곳만</button><button type="button" data-v="all">같은 색 전부</button></div>
         </div>
       </div>
+
 
       <div class="panel only-c">
         <h2>칸에 맞추기</h2>
@@ -518,12 +511,21 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
         <div class="f not-raw"><div class="lab"><span>칸을 채우는 기준</span><output id="thrV"></output></div><input type="range" id="thr" data-k="thr" min="10" max="90" step="5"><p class="hint">칸 안에 그림이 이만큼 차 있어야 색을 넣어요. 낮추면 가는 선이 살아요.</p></div>
       </div>
 
-      <div class="panel only-c not-raw">
+      <div class="panel only-c">
         <h2>색 정리</h2>
+        <div class="f"><div class="lab"><span>비슷한 색 합치기</span><output id="mergeV" class="mergeOut"></output></div><input type="range" id="merge" data-k="merge" min="0" max="20" step="1">
+          <p class="hint" id="mergeHint">그림 전체에서 거의 같은 색들을 많이 쓴 색 하나로 합쳐요. 올릴수록 더 넓게 합쳐져 색 수가 줄어요. 새 색을 만들지 않고 그림에 있던 색만 남겨요.</p>
+        </div>
+        <div class="f">
+          <div class="f" style="margin-top:2px"><div class="lab"><span>가장 어두운 색 강조</span><output id="darkBoostV"></output></div><input type="range" id="darkBoost" data-k="darkBoost" min="0" max="100" step="10"><p class="hint">가장 어두운 쪽 색들(밝기 아래 20%, 보통 외곽선·눈동자·짙은 그림자)을 더 진하게 해서 선이 또렷해져요. 0이면 그대로.</p></div>
+          <label class="chk"><input type="checkbox" data-k="darkUni">어두운 쪽 색을 가장 어두운 색 하나로 맞추기</label>
+        </div>
+        <div class="not-raw">
+        <h3 class="sub">색 줄이기</h3>
         <div class="f"><label class="lab" for="palSel">팔레트</label>
           <select id="palSel" data-k="pal">
             <option value="auto">자동으로 색 줄이기</option>
-            <option value="mono">흑백 LCD (2색)</option>
+            <option value="mono">흑백 2색</option>
             <option value="gb">게임보이 4색</option>
             <option value="pico">PICO-8 16색</option>
             <option value="sweetie">Sweetie 16색</option>
@@ -534,14 +536,12 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
         <div class="f"><div class="lab"><span>채도</span><output id="satV"></output></div><input type="range" id="sat" data-k="sat" min="-50" max="80" step="5"></div>
         <div class="f"><div class="lab"><span>대비</span><output id="conV"></output></div><input type="range" id="con" data-k="con" min="-50" max="60" step="5"></div>
         <div class="f"><div class="lab"><span>밝기</span><output id="briV"></output></div><input type="range" id="bri" data-k="bri" min="-40" max="40" step="5"></div>
+        </div>
       </div>
 
       <div class="panel only-c">
-        <h2>마무리</h2>
-        <p class="hint only-raw" style="margin-top:0">도트 그림 그대로 쓰기에서도 외곽선을 넣거나 다듬을 수 있어요. 다 꺼 두면 픽셀을 하나도 바꾸지 않아요.</p>
-        <div class="f"><div class="lab"><span>비슷한 색 합치기</span><output id="mergeV" class="mergeOut"></output></div><input type="range" id="merge" data-k="merge" min="0" max="20" step="1">
-          <p class="hint" id="mergeHint">그림 전체에서 거의 같은 색들을 많이 쓴 색 하나로 합쳐요. 올릴수록 더 넓게 합쳐져 색 수가 줄어요. 새 색을 만들지 않고 그림에 있던 색만 남겨요.</p>
-        </div>
+        <h2>선 다듬기</h2>
+        <p class="hint" style="margin-top:0">그림 전체에 바로 적용돼요. 다 꺼 두면 픽셀을 하나도 바꾸지 않아요. 손으로 고친 칸과 레이어는 건드리지 않아요.</p>
         <div class="f"><span class="lab">외곽선 넣기</span>
           <div class="seg" data-k="outline"><button type="button" data-v="none">없음</button><button type="button" data-v="outer">바깥에 두르기</button><button type="button" data-v="inner">안쪽 테두리</button></div>
         </div>
@@ -560,16 +560,14 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
             <label class="cur" id="olWrap"><input type="color" id="olColor" data-k="olColor"><span>외곽선 색</span></label>
           </div>
         </div>
-        <div class="f"><span class="lab">선 다듬기</span>
-          <label class="chk"><input type="checkbox" data-k="darkUni">어두운 쪽 색을 가장 어두운 색 하나로 맞추기</label>
-          <div class="f" style="margin-top:2px"><div class="lab"><span>가장 어두운 색 강조</span><output id="darkBoostV"></output></div><input type="range" id="darkBoost" data-k="darkBoost" min="0" max="100" step="10"><p class="hint">가장 어두운 쪽 색들(밝기 아래 20%, 보통 외곽선·눈동자·짙은 그림자)을 더 진하게 해서 선이 또렷해져요. 0이면 그대로.</p></div>
+        <div class="f"><span class="lab">정리하기</span>
           <label class="chk"><input type="checkbox" data-k="edgeCol">외곽에 튀는 색 정리</label>
           <label class="chk"><input type="checkbox" data-k="spike">삐죽 튀어나온 점 지우기</label>
           <label class="chk"><input type="checkbox" data-k="olThin">두 겹이 된 선을 한 줄로</label>
           <label class="chk"><input type="checkbox" data-k="olJag">계단처럼 튀는 점 정리</label>
           <label class="chk only-raw"><input type="checkbox" data-k="rawClean">혼자 떨어진 점 지우기</label>
           <label class="chk not-raw"><input type="checkbox" id="clean" data-k="clean">혼자 떨어진 점 지우기</label>
-          <p class="hint">외곽에 튀는 색: 그림 둘레에서 옆 둘레 칸과 색이 동떨어진 칸(배경 지우고 남은 얼룩, 섞인 색)을 옆 둘레 색으로 맞춰요. 삐죽 튀어나온 점: 가로·세로로 한 칸에만 붙은 둘레 점을 지워요. 선 정리는 선 색(가장 어두운 색 또는 고른 외곽선 색)과 비슷한 칸만 다듬어요. 새로 두른 외곽선도 계단 정리에 들어가요. 두꺼운 면과 눈동자 같은 작은 덩어리는 그대로 둬요. 손으로 고친 칸과 레이어는 건드리지 않아요.</p>
+          <p class="hint">외곽에 튀는 색: 그림 둘레에서 옆 둘레 칸과 색이 동떨어진 칸(배경 지우고 남은 얼룩, 섞인 색)을 옆 둘레 색으로 맞춰요. 삐죽 튀어나온 점: 가로·세로로 한 칸에만 붙은 둘레 점을 지워요. 선 정리는 선 색(가장 어두운 색 또는 고른 외곽선 색)과 비슷한 칸만 다듬어요. 새로 두른 외곽선도 계단 정리에 들어가요. 두꺼운 면과 눈동자 같은 작은 덩어리는 그대로 둬요.</p>
         </div>
       </div>
     </section>
@@ -583,7 +581,7 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
     <div class="savegrid">
       <div class="panel">
         <h2>도트 그림</h2>
-        <p class="hint" style="margin-top:0">엔진에는 원래 크기 PNG를 넣어요. 결과는 이 브라우저에도 보관돼요.</p>
+        <p class="hint" style="margin-top:0">게임에는 원래 크기 PNG를 써요. 크게 PNG는 보여 주기용이에요.</p>
         <div class="row" style="margin-top:12px">
           <button class="btn pri" id="sv1" type="button">PNG 내려받기 (원래 크기)</button>
           <button class="btn" id="sv10" type="button">크게 PNG 내려받기</button>
@@ -593,7 +591,7 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
       </div>
       <div class="panel">
         <h2>골격</h2>
-        <p class="hint" style="margin-top:0">부위 지도, 눈·입 위치, 그리는 순서, 동작 표를 한 파일에 담아요. 엔진은 도트 PNG와 이 파일만 읽으면 같은 동작을 만들어요.</p>
+        <p class="hint" style="margin-top:0">부위 지도, 눈·입 위치, 그리는 순서, 동작 표를 한 파일에 담아요. 도트 PNG와 이 파일만 있으면 같은 동작을 다시 만들 수 있어요.</p>
         <div class="row" style="margin-top:12px">
           <button class="btn pri" id="svR" type="button">골격 JSON 내려받기</button>
           <button class="btn" id="cpR" type="button">골격 JSON 복사</button>
@@ -601,7 +599,7 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
       </div>
       <div class="panel">
         <h2>스프라이트 시트</h2>
-        <p class="hint" style="margin-top:0">동작 하나가 한 줄이에요. JSON은 Aseprite 내보내기 형식이라 엔진의 Aseprite 가져오기 도구로도 읽혀요.</p>
+        <p class="hint" style="margin-top:0">동작 하나가 한 줄이에요. JSON은 Aseprite 내보내기 형식이라 Aseprite를 읽는 도구로 바로 가져갈 수 있어요.</p>
         <label class="chk"><input type="checkbox" id="bake" checked>점프·효과까지 그림에 넣기</label>
         <p class="hint" id="bakeHint"></p>
         <div class="row" style="margin-top:12px">
@@ -613,26 +611,6 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
         <div class="sheetwrap"><canvas id="sheetC" width="44" height="44" aria-label="스프라이트 시트 미리보기"></canvas></div>
         <p class="note" id="sheetInfo" style="margin-top:8px"></p>
       </div>
-    </div>
-  </div>
-  <div class="wrap two" data-tab="게임 안에서 돌리기">
-    <div>
-      <h2>게임 안에서 그대로 돌리려면</h2>
-      <p>이 페이지의 계산은 배경 지우기, 칸 축소, 색 줄이기, 골격 나누기, 프레임 합성, 시트 굽기까지 모두 픽셀 배열만 다뤄요. 그래서 C#이나 GDScript로 옮기면 빌드된 게임에서 유저가 고른 사진에도 똑같이 돌아가요.</p>
-      <p>게임 화면에서는 슬라이더 대신 자동 결과와 경계선 몇 개만 보여 주는 흐름으로 이 단계에서 정리해요. 표는 도트가 번지지 않게 하는 엔진 설정이에요.</p>
-    </div>
-    <div class="scroll">
-      <table class="stack">
-        <thead><tr><th>항목</th><th>Unity</th><th>Godot 4</th></tr></thead>
-        <tbody>
-          <tr><th>텍스처 필터</th><td data-l="Unity"><code>Filter Mode: Point</code></td><td data-l="Godot 4"><code>Default Texture Filter: Nearest</code></td></tr>
-          <tr><th>압축</th><td data-l="Unity"><code>Compression: None</code></td><td data-l="Godot 4"><code>Compress Mode: Lossless</code></td></tr>
-          <tr><th>밉맵</th><td data-l="Unity">끔</td><td data-l="Godot 4">끔</td></tr>
-          <tr><th>픽셀 단위</th><td data-l="Unity"><code>Pixels Per Unit</code> 32, 64 또는 128</td><td data-l="Godot 4">1픽셀 = 1단위, 정수배 확대</td></tr>
-          <tr><th>화면 확대</th><td data-l="Unity">Pixel Perfect Camera</td><td data-l="Godot 4"><code>Stretch Mode: viewport</code>, <code>Scale Mode: integer</code></td></tr>
-          <tr><th>빌드에서 사진 읽기</th><td data-l="Unity"><code>Texture2D.LoadImage</code> (파일 창은 별도)</td><td data-l="Godot 4"><code>Image.load_from_file</code> + FileDialog</td></tr>
-        </tbody>
-      </table>
     </div>
   </div>
 </section>
@@ -655,7 +633,7 @@ const PAL={
  pico:['#000000','#1d2b53','#7e2553','#008751','#ab5236','#5f574f','#c2c3c7','#fff1e8','#ff004d','#ffa300','#ffec27','#00e436','#29adff','#83769c','#ff77a8','#ffccaa'],
  sweetie:['#1a1c2c','#5d275d','#b13e53','#ef7d57','#ffcd75','#a7f070','#38b764','#257179','#29366f','#3b5dc9','#41a6f6','#73eff7','#f4f4f4','#94b0c2','#566c86','#333c57']};
 const INK=[41,51,31],PAPER=[194,206,163];
-const BGS=[{n:'LCD',a:'#c2cea3',b:'#c2cea3',g:'rgba(41,51,31,.14)',g8:'rgba(41,51,31,.3)'},{n:'체크',a:'#ffffff',b:'#e8e2ea',g:'rgba(0,0,0,.08)',g8:'rgba(0,0,0,.22)'},{n:'흰색',a:'#ffffff',b:'#ffffff',g:'rgba(0,0,0,.09)',g8:'rgba(0,0,0,.22)'},{n:'밤',a:'#1d1a22',b:'#1d1a22',g:'rgba(255,255,255,.08)',g8:'rgba(255,255,255,.2)'}];
+const BGS=[{n:'연두',a:'#c2cea3',b:'#c2cea3',g:'rgba(41,51,31,.14)',g8:'rgba(41,51,31,.3)'},{n:'체크',a:'#ffffff',b:'#e8e2ea',g:'rgba(0,0,0,.08)',g8:'rgba(0,0,0,.22)'},{n:'흰색',a:'#ffffff',b:'#ffffff',g:'rgba(0,0,0,.09)',g8:'rgba(0,0,0,.22)'},{n:'밤',a:'#1d1a22',b:'#1d1a22',g:'rgba(255,255,255,.08)',g8:'rgba(255,255,255,.2)'}];
 const HINTS={mode:'칸 안에서 가장 많이 쓰인 색을 골라요. 면이 깔끔해요.',edge:'칸에 어두운 선이 걸쳐 있으면 그 선을 남겨요. 그림 외곽선을 살릴 때 좋아요.',avg:'칸 색을 섞어요. 사진에 부드럽지만 흐릿해질 수 있어요.',center:'칸 한가운데 점의 색을 그대로 써요. 원본이 이미 도트일 때 좋아요.'};
 const PARTS=['head','body','armL','armR','legL','legR','earL','earR'];
 const PNAME={head:'머리',body:'몸',armL:'왼팔',armR:'오른팔',legL:'왼다리',legR:'오른다리',earL:'왼귀',earR:'오른귀',root:'전체 위치',upper:'상체',arms:'양팔',ears:'양귀'};
@@ -1169,7 +1147,7 @@ function sideConvert(cols){
  const list=[...cols.keys()].sort((a,b)=>luma(unhex(a))-luma(unhex(b))),curH=hex(cur),pal=$('pal');pal.textContent='';
  for(const h of list){const b=document.createElement('button');b.type='button';b.className='sw';b.style.background=h;b.title=h;b.setAttribute('aria-label','색 '+h);b.setAttribute('aria-pressed',String(h===curH));b.onclick=()=>{setCur(unhex(h));if(tool!=='pen'&&tool!=='fill'&&tool!=='swap')setTool('pen');else render()};pal.appendChild(b)}
  $('edNote').textContent=(tool==='view'?'연필·지우개를 고르면 화면을 눌러 칸을 고칠 수 있어요.':tool==='sel'?'끌어서 영역을 고르고, 안쪽을 끌면 옮겨요.':tool==='swap'?(swapHover&&swapHover.pl.show?`누르면 분홍으로 표시된 ${swapHover.pl.show.n}칸이 현재 색으로 바뀌어요.`:'먼저 현재 색(새 색)을 고르고, 그림에서 바꿀 색의 칸을 눌러요. 그림 위에 올리면 바뀔 칸이 분홍으로 보여요.'):'화면을 눌러 고쳐요. 스크롤하려면 보기로 바꾸세요.')+(N>32?` ${N}칸은 칸이 작아 PC에서 고치기 편해요.`:'')+(edits.size?` 손본 칸 ${edits.size}개는 설정을 바꿔도 남아요.`:'');
- $('undo').disabled=!undoSt.length;$('clearEd').disabled=!edits.size;
+ $('undo').disabled=!undoSt.length;syncUndo();$('clearEd').disabled=!edits.size;
  renderRamp();renderLayers();sideSel();
 }
 function knobPos(r){const b=N,[aT,aB]=armRows(r),k={neck:[b-1.2,r.neck],hip:[r.armL+(r.armR-r.armL)*.22,r.hip],armL:[r.armL,(aT+aB)/2],armR:[r.armR,(aT+aB)/2],split:[r.split,(r.hip+b)/2],armT:[Math.max(.8,r.armL*.4),aT],armB:[Math.max(.8,r.armL*.4),aB]};
@@ -1187,7 +1165,7 @@ function sideRig(){const r=rigBy[N];$('selCells').textContent=rsel?selName(rsel)
  for(const k of ks){const b=document.createElement('button'),c=document.createElement('i');b.type='button';c.style.background=PCOL[k]||(k==='mouth'?'#2f7bff':'#d4145a');b.append(c,selName(k));b.setAttribute('aria-pressed',String(rsel===k));b.onclick=()=>{rsel=k;render()};box.appendChild(b)}
  const lab=PAD[rsel]||['','','',''],pc=$('padC');pc.textContent=rsel?selName(rsel):'칸을 고르세요';pc.style.background=rsel?(PCOL[rsel]||'#d4145a')+'33':'';
  $('cellPad').querySelectorAll('button').forEach((b,i)=>{const t=lab[[0,2,3,1][i]];b.querySelector('small').textContent=t||'—';b.disabled=!t;b.setAttribute('aria-label',t?`${selName(rsel)} ${t}`:'쓰지 않음')});
- $('rigUndo').disabled=!rigUndo.length}
+ $('rigUndo').disabled=!rigUndo.length;syncUndo()}
 function pushRig(){const r=rigBy[N];if(!r)return;rigUndo.push({N,r:JSON.stringify(r)});if(rigUndo.length>60)rigUndo.shift()}
 function undoRig(){while(rigUndo.length&&rigUndo[rigUndo.length-1].N!==N)rigUndo.pop();const u=rigUndo.pop();if(!u)return;rigBy[N]=JSON.parse(u.r);R=prep(fin,rigBy[N]);render();drawStage()}
 /* 2단계: 고른 칸의 경계만 한 칸씩 옮겨요. 칸 구분(부위 지도)은 그대로 보여요. */
@@ -1281,7 +1259,7 @@ function syncInspector(){
  $('fineL').hidden=N===32;
  const v=fr[selK]||[0,0];$('selOff').textContent=`${PNAME[selK]} (${v[0]}, ${v[1]})`;
  {const ks=rotKeys(selK),on=ks.length>0,deg=on&&fr.rot&&fr.rot[ks[0]]||0;for(const id of ['rotL','rotR'])$(id).disabled=!on;$('rotZ').disabled=!on||!ks.some(k=>fr.rot&&fr.rot[k]);$('rotV').textContent=on?`${PNAME[selK]} ${deg>0?'+':''}${deg}°`:'(팔·다리·귀만)'}
- $('aUndo').disabled=!aUndo.length;$('fDel').disabled=a.frames.length<2;$('fLeft').disabled=fi===0;$('fRight').disabled=fi>=a.frames.length-1;$('fTween').disabled=tweenTarget()<0;
+ $('aUndo').disabled=!aUndo.length;syncUndo();$('fDel').disabled=a.frames.length<2;$('fLeft').disabled=fi===0;$('fRight').disabled=fi>=a.frames.length-1;$('fTween').disabled=tweenTarget()<0;
 }
 function editA(fn){pause();pushA();fn();saveA();refreshAnim()}
 function nudge(dx,dy){editA(()=>{const fr=curF(),v=fr[selK]||[0,0];setOff(fr,selK,dx||dy?[v[0]+dx*step(),v[1]+dy*step()]:[0,0])})}
@@ -1411,7 +1389,7 @@ $('raw').addEventListener('change',()=>{if(srcIm)setSrc(srcIm,srcName,isSample,t
 $('resetSet').onclick=()=>{S={...DEF,raw:S.raw};syncUI();schedule();toast('설정을 처음으로 돌렸어요')};
 const THIRD={convert:'원본',rig:'부위',anim:'겹쳐'};let editMode=mode;
 function setMode(m){
- mode=m;document.body.dataset.mode=m;if(m!=='works'){editMode=m;ls.set('dot32:step',m)}pending=null;dragA=null;syncTabs();
+ mode=m;document.body.dataset.mode=m;if(m!=='works'){editMode=m;ls.set('dot32:step',m)}pending=null;dragA=null;syncTabs();renderStepNav();syncUndo();
  for(const b of document.querySelectorAll('.stp[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===m));
  const act=document.querySelector(`.stp[data-mode="${m}"]`),ol=act&&act.closest('.steps');if(ol&&ol.scrollWidth>ol.clientWidth)ol.scrollTo({left:act.parentElement.offsetLeft-ol.offsetLeft-4});
  $('bThirdT').textContent=THIRD[m]||'';$('bThird').setAttribute('aria-pressed',String(m==='rig'?view.parts:m==='anim'?view.onion:view.orig));
@@ -1427,13 +1405,22 @@ const TABS=[],tabOf={};
 function makeTabs(id,host,items,before){const bar=document.createElement('div'),body=document.createElement('div');bar.className='seg tabs';bar.setAttribute('aria-label','탭');body.className='tabbody';
  for(const el of items){el.classList.add('tabp');body.appendChild(el)}if(before){host.insertBefore(body,before);host.insertBefore(bar,body)}else{host.prepend(body);host.prepend(bar)}TABS.push({id,bar,items})}
 {const right=document.querySelector('.right'),q=s=>document.querySelector(s);
- makeTabs('r',right,[q('.tools.only-r'),q('.tools.only-a'),...right.querySelectorAll(':scope>.panel'),q('.tools.only-c'),q('#lyPanel'),q('.sizes')].filter(Boolean));
- const sv=q('.engine .saves');makeTabs('e',sv,[...sv.querySelectorAll('.savegrid>.panel'),q('.engine .wrap.two')],q('.savegrid'));q('.savegrid').remove();window.__tabs=true}
+ makeTabs('r',right,[q('.tools.only-r'),q('.tools.only-a'),...right.querySelectorAll(':scope>.panel'),q('.tools.only-c'),q('#lyPanel')].filter(Boolean));
+ const sv=q('.engine .saves');makeTabs('e',sv,[...sv.querySelectorAll('.savegrid>.panel')],q('.savegrid'));q('.savegrid').remove();window.__tabs=true}
 function syncTabs(){for(const T of TABS){const avail=T.items.filter(el=>{el.classList.remove('tab-off');return getComputedStyle(el).display!=='none'}),k=mode+T.id;
  let cur=tabOf[k];if(!avail.includes(cur))cur=avail[0];tabOf[k]=cur;T.bar.textContent='';
  for(const el of avail){const b=document.createElement('button');b.type='button';b.textContent=el.dataset.tab||(el.querySelector('h2')||{}).textContent||'';b.setAttribute('aria-pressed',String(el===cur));b.onclick=()=>{tabOf[k]=el;syncTabs();if(mode==='engine')drawSheet();else if(mode==='anim'){markTimeline();render()}};T.bar.appendChild(b)}
  for(const el of T.items)el.classList.toggle('tab-off',el!==cur)}}
-$('toRig').onclick=()=>goTop('rig');for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>goTop(b.dataset.go);$('toConv').onclick=()=>goTop('convert');$('toAnim').onclick=()=>goTop('anim');
+/* 단계 이동: 탭 아래에 이전·다음 단계 버튼 하나씩만 둬요. */
+const STEPS=[['convert','1단계 · 도트 변환'],['rig','2단계 · 골격'],['anim','3단계 · 동작'],['engine','4단계 · 저장하기']];
+function renderStepNav(){const el=$('stepNav');if(!el)return;el.textContent='';const i=STEPS.findIndex(s=>s[0]===mode);if(i<0)return;
+ const mk=(j,txt,pri)=>{const b=document.createElement('button');b.type='button';b.className='btn'+(pri?' pri':'');b.textContent=txt;b.onclick=()=>goTop(STEPS[j][0]);el.appendChild(b)};
+ if(i>0)mk(i-1,'◀ '+STEPS[i-1][1]);if(i<STEPS.length-1)mk(i+1,STEPS[i+1][1]+' ▶',true)}
+/* 되돌리기는 보기 줄의 버튼 하나로: 단계마다 그 단계의 기록을 되돌려요(Ctrl+Z와 같아요). */
+function undoNow(){if(mode==='convert')$('undo').click();else if(mode==='rig')undoRig();else if(mode==='anim')$('aUndo').click();syncUndo()}
+function syncUndo(){const b=$('gUndo');if(!b)return;b.disabled=mode==='convert'?$('undo').disabled:mode==='rig'?!rigUndo.length:mode==='anim'?$('aUndo').disabled:true}
+$('gUndo').onclick=undoNow;
+for(const b of document.querySelectorAll('[data-tabgo]'))b.onclick=()=>{const t=[...document.querySelectorAll('.tabs button')].find(x=>x.offsetParent&&x.textContent===b.dataset.tabgo);if(t){t.click();t.scrollIntoView({block:'nearest'})}};
 function sizeCanvases(){[['p1',1],['p2',2],['p4',4]].forEach(([id,k])=>{const c=$(id);c.width=c.height=N;c.style.width=c.style.height=N*k+'px'});$('pm').width=$('pm').height=N}
 function setN(n){
  if(n===N)return;rsel=null;dropFloat();sel=null;N=n;edits=editsBy[N];undoSt=undoBy[N];ly=lyBy[N];R=null;rigDirty=true;acc=0;
@@ -1553,14 +1540,6 @@ lcd.addEventListener('pointerleave',()=>{if(swapHover){swapHover=null;render()}}
    1) 두 겹 선: 두께 2칸 이하인 곳을 한 줄로 가늘게(Zhang–Suen). 3×3이 꽉 찬 두꺼운 면과 작은 덩어리(눈동자 등)는 그대로.
    2) 계단: 가로·세로 이웃 하나씩만 붙은 꺾인 점(ㄱ자 모서리)을 빼서 대각선으로 매끈하게.
    뺀 칸은 바깥쪽 이웃 색(없으면 투명)으로 채워요. */
-function fixOutline(){dropFloat();const jag=$('olJag').checked,dbl=$('olDbl').checked,eg=$('olEdge').checked,sp=$('olSpike').checked;if(!jag&&!dbl&&!eg&&!sp){toast('정리할 항목을 하나 이상 켜 주세요');return}
- const L=actL(),A=layerArr(L),out=new Uint8ClampedArray(A),inS=inSelFn();let lc=null;
- if($('olWhich').value==='cur')lc=cur;else{let bl=1e9;for(let i=0;i<N*N;i++){const q=i*4;if(!A[q+3]||!inS(i))continue;const l=luma([A[q],A[q+1],A[q+2]]);if(l<bl){bl=l;lc=[A[q],A[q+1],A[q+2]]}}}
- if(!lc){toast('고른 레이어에 그림이 없어요');return}
- if(eg||sp)edgeTidy(out,eg,sp,inS);if(jag||dbl)tidyLines(out,lineMask(out,lc,inS),dbl,jag);
- pushUndo();const n=writeLayer(L,out,A);if(!n){undoSt.pop();toast('정리할 곳을 못 찾았어요');render();return}
- commit();toast(`외곽선 ${n}칸을 정리했어요 (선 색 ${hex(lc)})`)}
-$('olFix').onclick=fixOutline;
 
 /* 명암 단계: 기본색(rampBase)에서 어두운 쪽은 푸른빛(240°)으로, 밝은 쪽은 노란빛(60°)으로 색상을 조금씩 돌려요. */
 let rampBase=cur.slice(),ramps=[];
@@ -1671,7 +1650,7 @@ document.addEventListener('keydown',e=>{if(e.target.closest('select,textarea,inp
  if(mode==='anim'){const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(d){e.preventDefault();nudge(...d);return}
   if(e.key==='['){$('prevF').click();return}if(e.key===']'){$('nextF').click();return}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('aUndo').click()}return}
- if(mode==='rig'){const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(d&&rsel){e.preventDefault();adjustSel(...d);return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undoRig()}return}
+ if(mode==='rig'){const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(d&&rsel){e.preventDefault();adjustSel(...d);return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undoRig();syncUndo()}return}
  if(mode!=='convert')return;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').click();return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='c'&&sel){e.preventDefault();copySel();return}
@@ -1888,7 +1867,7 @@ function renderWorkList(){
  $('wlEmpty').hidden=works.length>0;
 }
 $('wListBtn').onclick=()=>setMode('works');
-$('wNewBtn').onclick=newWork;$('wlNew').onclick=newWork;
+$('wlNew').onclick=newWork;
 
 async function boot(){
  let d=null;
