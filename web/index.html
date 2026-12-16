@@ -131,6 +131,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .prow{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}.prow select{flex:1}.prow output{margin-left:auto;font-weight:400;color:var(--muted);font-size:14px}
 .pnum{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:var(--accink);font-size:13px}
 .tools .tl{margin-top:0;padding-top:0}.tools .tl .tf canvas{width:44px;height:44px}.tools .tl{padding-bottom:4px}
+.tween{display:inline-flex;gap:4px;align-items:center}.tween select{min-height:36px;font-size:14px}
 .frow{gap:6px}.frow .btn{min-height:36px;padding:4px 10px;font-size:14px}.frow .chk{min-height:36px;font-size:14px;margin-left:auto}
 .posegrid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
 .pchips{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:3px}.pchips button{min-height:32px;padding:2px 3px;font-size:13px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;line-height:1.1;white-space:nowrap}.pchips small{flex-basis:100%;text-align:center}
@@ -278,6 +279,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
         <div class="tl" id="tl" aria-label="프레임 목록"></div>
         <div class="row frow">
           <button class="btn" id="fDup" type="button">＋ 이 장 복제</button>
+          <span class="tween"><button class="btn" id="fTween" type="button" title="이 장과 다음 장의 위치·회전을 이어서 중간 장을 만들어요">↔ 다음 장과 사이 채우기</button><select id="fTweenN" aria-label="만들 중간 장 수"><option value="1">1장</option><option value="2">2장</option><option value="3">3장</option></select></span>
           <button class="btn" id="fDel" type="button">이 장 지우기</button>
           <button class="btn" id="fLeft" type="button" aria-label="이 장을 앞으로">◀ 앞으로</button>
           <button class="btn" id="fRight" type="button" aria-label="이 장을 뒤로">뒤로 ▶</button>
@@ -1082,7 +1084,7 @@ function syncInspector(){
  $('fineL').hidden=N!==64;
  const v=fr[selK]||[0,0];$('selOff').textContent=`${PNAME[selK]} (${v[0]}, ${v[1]})`;
  {const ks=rotKeys(selK),on=ks.length>0,deg=on&&fr.rot&&fr.rot[ks[0]]||0;for(const id of ['rotL','rotR'])$(id).disabled=!on;$('rotZ').disabled=!on||!ks.some(k=>fr.rot&&fr.rot[k]);$('rotV').textContent=on?`${PNAME[selK]} ${deg>0?'+':''}${deg}°`:'(팔·다리·귀만)'}
- $('aUndo').disabled=!aUndo.length;$('fDel').disabled=a.frames.length<2;$('fLeft').disabled=fi===0;$('fRight').disabled=fi>=a.frames.length-1;
+ $('aUndo').disabled=!aUndo.length;$('fDel').disabled=a.frames.length<2;$('fLeft').disabled=fi===0;$('fRight').disabled=fi>=a.frames.length-1;$('fTween').disabled=tweenTarget()<0;
 }
 function editA(fn){pause();pushA();fn();saveA();refreshAnim()}
 function nudge(dx,dy){editA(()=>{const fr=curF(),v=fr[selK]||[0,0];setOff(fr,selK,dx||dy?[v[0]+dx*step(),v[1]+dy*step()]:[0,0])})}
@@ -1099,6 +1101,17 @@ function newId(){let k=1;while(AN.some(a=>a.id==='anim'+k))k++;return'anim'+k}
 $('aNew').onclick=()=>editA(()=>{const id=newId();AN.push({id,name:'새 동작 '+id.slice(4),loop:true,frames:[{d:200},{d:200,upper:[0,1]}]});anim=id;fi=0});
 $('aDup').onclick=()=>editA(()=>{const a=curA(),id=newId();AN.splice(AN.indexOf(a)+1,0,{...clone(a),id,name:(a.name+' 복사').slice(0,16)});anim=id;fi=0});
 $('aDel').onclick=()=>editA(()=>{const a=curA(),d=DEF_ANIMS.find(x=>x.id===a.id);if(d){Object.assign(a,clone(d));fi=0;toast('기본 동작으로 되돌렸어요')}else{AN.splice(AN.indexOf(a),1);anim=AN[0].id;fi=0;toast('동작을 지웠어요. 되돌리기로 살릴 수 있어요')}});
+/* 장 사이 보간: 이 장(A)과 다음 장(B)의 위치 옮김·회전을 같은 간격으로 이어 중간 장 n개를 끼워 넣어요. 표정 등 나머지는 A를 따르고, 손으로 고친 칸은 가져오지 않아요. 전체 시간은 그대로(장마다 같게 나눠요). 반복 동작의 마지막 장은 첫 장으로 이어요. */
+const tweenTarget=()=>{const a=curA(),i=fi%a.frames.length;return a.frames.length<2?-1:i+1<a.frames.length?i+1:(a.loop?0:-1)};
+function tweenFrames(){const a=curA(),n=+$('fTweenN').value,i=fi%a.frames.length,j=tweenTarget();if(j<0)return;
+ editA(()=>{const A=a.frames[i],B=a.frames[j],dd=Math.max(40,Math.round(A.d/(n+1)/10)*10),ins=[];
+  for(let q=1;q<=n;q++){const t=q/(n+1),f=clone(A);delete f.px;f.d=dd;
+   for(const k of OFFKEYS){const va=A[k]||[0,0],vb=B[k]||[0,0];setOff(f,k,[va[0]+(vb[0]-va[0])*t,va[1]+(vb[1]-va[1])*t])}
+   delete f.rot;for(const part of BONE_PARTS){const ra=A.rot&&A.rot[part]||0,rb=B.rot&&B.rot[part]||0;setRot(f,part,ra+(rb-ra)*t)}
+   ins.push(f)}
+  A.d=dd;a.frames.splice(i+1,0,...ins);fi=i+1});
+ toast(`중간 장 ${n}장을 만들었어요`)}
+$('fTween').onclick=tweenFrames;
 $('fDup').onclick=()=>editA(()=>{const a=curA();a.frames.splice(fi+1,0,clone(curF()));fi++});
 $('fDel').onclick=()=>{if(curA().frames.length<2)return;editA(()=>{curA().frames.splice(fi,1);fi=Math.max(0,fi-1)})};
 $('fLeft').onclick=()=>{if(fi<1)return;editA(()=>{const f=curA().frames;[f[fi-1],f[fi]]=[f[fi],f[fi-1]];fi--})};
