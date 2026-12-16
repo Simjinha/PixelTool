@@ -248,6 +248,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
           <button class="vb wide" id="bBg" type="button">배경</button>
           <button class="vb wide" id="bGrid" type="button" aria-pressed="true">격자</button>
           <button class="vb wide" id="bThird" type="button" aria-pressed="true"><span id="bThirdT">겹쳐</span></button>
+          <button class="vb wide only-a" id="bBones" type="button" aria-pressed="true">골격 선</button>
         </div>
         <div class="vport" id="vport">
           <div class="vstage"><canvas id="lcd" width="512" height="512" aria-label="도트 결과 화면"></canvas></div>
@@ -576,7 +577,7 @@ const editsBy={32:new Map(),64:new Map()},undoBy={32:[],64:[]},rigBy={32:null,64
 const stored=ls.get('dot32:step');
 let edits=editsBy[32],undoSt=undoBy[32],tool='view',cur=[59,35,22,255],mode=['convert','rig','anim','engine'].includes(stored)?stored:'anim';
 let rigUndo=[],rsel=null,gCand=null,R=null,rigDirty=true,pending=null,dragG=null,dragE=null,dragA=null,anim=AN[0].id,selK='head',aUndo=[];
-const view={bg:0,grid:true,orig:false,parts:true,onion:true};
+const view={bg:0,grid:true,orig:false,parts:true,onion:true,bones:true};
 const lcd=$('lcd'),lx=lcd.getContext('2d');
 
 /* ---------- 1단계: 변환 (pure pixel math) ---------- */
@@ -914,6 +915,31 @@ function render(){
  $('miniT').textContent=`${N}×${N} · 색 ${cols.size}개 · 손본 칸 ${edits.size}`;
 }
 function selIds(){const g=[...(GROUP[selK]||[selK]),...(KIDS[selK]||[])];return new Set(g.map(p=>PARTS.indexOf(p)+1))}
+/* ---------- 골격 선 (팔·다리·귀): 부위 도트의 바깥 상자에서 관절(시작점)과 끝점을 뽑아요. 좌표는 칸 단위, 칸의 가운데 기준. ---------- */
+const BONE_PARTS=['armL','armR','legL','legR','earL','earR'];
+function boneDefs(){
+ const out={};if(!R)return out;
+ for(const part of BONE_PARTS){const pi=PARTS.indexOf(part)+1;let x0=N,y0=N,x1=-1,y1=-1;
+  for(let i=0;i<N*N;i++){if(R.pm[i]!==pi||!fin[i*4+3])continue;const x=i%N,y=(i/N)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<0)continue;const cx=(x0+x1+1)/2;
+  /* 팔: 위 가운데가 어깨, 아래 가운데가 끝 / 다리: 위 가운데가 엉덩이, 아래 가운데가 끝 / 귀: 머리에 붙은 아래 가운데가 뿌리, 위 가운데가 끝 */
+  if(part[0]==='a'||part[0]==='l')out[part]={j:[cx,y0],e:[cx,y1+1]};
+  else out[part]={j:[cx,y1+1],e:[cx,y0]}}
+ return out;
+}
+function drawBones(fr,m,e,lw){
+ const s=sc(),rt=fr.root||[0,0],ox=m+Math.round(rt[0]*s),oy=m+Math.round(rt[1]*s),defs=boneDefs(),sel=new Set(GROUP[selK]||[selK]);
+ const P=(part,pt)=>{const o=off(fr,part);return[e(ox+o[0]+pt[0]),e(oy+o[1]+pt[1])]};
+ lx.lineCap='round';
+ for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const a=P(part,d.j),b=P(part,d.e),on=sel.has(part)||selK==='root',col=PCOL[part];
+  lx.globalAlpha=on?1:.55;
+  lx.strokeStyle='#ffffff';lx.lineWidth=(on?7:5)*lw;lx.beginPath();lx.moveTo(a[0],a[1]);lx.lineTo(b[0],b[1]);lx.stroke();
+  lx.strokeStyle=col;lx.lineWidth=(on?4:3)*lw;lx.beginPath();lx.moveTo(a[0],a[1]);lx.lineTo(b[0],b[1]);lx.stroke();
+  lx.fillStyle=col;lx.beginPath();lx.arc(b[0],b[1],2.5*lw,0,7);lx.fill();
+  lx.fillStyle='#ffffff';lx.beginPath();lx.arc(a[0],a[1],(on?6:5)*lw,0,7);lx.fill();
+  lx.fillStyle=col;lx.beginPath();lx.arc(a[0],a[1],(on?4:3)*lw,0,7);lx.fill()}
+ lx.globalAlpha=1;lx.lineCap='butt';
+}
 function renderAnim(B,lw){
  const a=curA(),f=fi%a.frames.length,fr=a.frames[f],C=composite(fr),V=C.V,m=C.m,e=k=>Math.round(k*W/V),cell=(x,y)=>[e(x),e(y),e(x+1)-e(x),e(y+1)-e(y)];
  for(let y=0;y<V;y++)for(let x=0;x<V;x++){lx.fillStyle=(x+y)&1?B.b:B.a;lx.fillRect(...cell(x,y))}
@@ -923,6 +949,7 @@ function renderAnim(B,lw){
  const want=paintMode()?new Set():selIds();lx.globalAlpha=.4;for(let j=0;j<V*V;j++){if(!want.has(C.ids[j]))continue;lx.fillStyle=selK==='root'?'#ffffff':PCOL[PARTS[C.ids[j]-1]];lx.fillRect(...cell(j%V,(j/V)|0))}lx.globalAlpha=1;
  if(view.grid)for(let k=1;k<V;k++){lx.fillStyle=(k-m)%8?B.g:B.g8;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}
  lx.setLineDash([4*lw,3*lw]);lx.lineWidth=1.5*lw;lx.strokeStyle=view.bg===3?'rgba(255,255,255,.6)':'rgba(41,51,31,.65)';lx.strokeRect(e(m),e(m),e(m+N)-e(m),e(m+N)-e(m));lx.setLineDash([]);
+ if(view.bones&&!paintMode())drawBones(fr,m,e,lw);
 }
 function sideConvert(cols){
  const list=[...cols.keys()].sort((a,b)=>luma(unhex(a))-luma(unhex(b))),curH=hex(cur),pal=$('pal');pal.textContent='';
@@ -1243,6 +1270,7 @@ lcd.addEventListener('pointerup',stop);lcd.addEventListener('pointercancel',stop
 
 $('bBg').onclick=()=>{view.bg=(view.bg+1)%BGS.length;render()};
 $('bGrid').onclick=e=>{view.grid=!view.grid;e.currentTarget.setAttribute('aria-pressed',String(view.grid));render()};
+$('bBones').onclick=e=>{view.bones=!view.bones;e.currentTarget.setAttribute('aria-pressed',String(view.bones));render()};
 $('bThird').onclick=e=>{const k=mode==='rig'?'parts':mode==='anim'?'onion':'orig';view[k]=!view[k];e.currentTarget.setAttribute('aria-pressed',String(view[k]));render()};
 document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;
  if(e.key==='Escape'){$('ov').hidden=true;pending=null;rsel=null;render();return}
