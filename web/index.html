@@ -122,6 +122,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .ectl>span{font-size:14px;color:var(--muted)}
 .ectl .btn{padding:6px 4px;font-size:14px;white-space:nowrap}
 .pose{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
+.rotbox{grid-column:1/-1;display:grid;gap:6px}
 .dpad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px);gap:4px}
 .dpad button{border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:600;font-size:18px;cursor:pointer}
 .dpad button:hover{border-color:var(--acc)}
@@ -291,6 +292,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
               <button type="button" data-p="legL"><span><i style="background:#16b77a"></i>왼다리</span></button><button type="button" data-p="legR"><span><i style="background:#7a4dff"></i>오른다리</span></button><button type="button" data-p="earL" data-ear><span><i style="background:#e040fb"></i>왼귀</span></button><button type="button" data-p="earR" data-ear><span><i style="background:#00b8d4"></i>오른귀</span></button>
             </div>
           </div>
+          <div class="rotbox" id="rotBox"><span class="plab">회전 <output id="rotV"></output></span><div class="row"><button class="btn" id="rotL" type="button" aria-label="반시계 방향으로 15도">↺ −15°</button><button class="btn" id="rotZ" type="button" aria-label="회전 없애기">0°</button><button class="btn" id="rotR" type="button" aria-label="시계 방향으로 15도">+15° ↻</button></div><span class="note">팔·다리·귀를 골라요. 화면에서 뼈대 끝(작은 점)을 끌어도 돌아가요.</span></div>
           <div class="dpad" id="dpad">
             <span></span><button type="button" data-d="0,-1" aria-label="위로 한 칸">↑</button><span></span>
             <button type="button" data-d="-1,0" aria-label="왼쪽으로 한 칸">←</button><button type="button" data-d="0,0" aria-label="이 부위 제자리로" title="이 부위 제자리로">0</button><button type="button" data-d="1,0" aria-label="오른쪽으로 한 칸">→</button>
@@ -577,7 +579,7 @@ let base=new Uint8ClampedArray(N*N*4),fin=new Uint8ClampedArray(N*N*4);
 const editsBy={32:new Map(),64:new Map()},undoBy={32:[],64:[]},rigBy={32:null,64:null};
 const stored=ls.get('dot32:step');
 let edits=editsBy[32],undoSt=undoBy[32],tool='view',cur=[59,35,22,255],mode=['convert','rig','anim','engine'].includes(stored)?stored:'anim';
-let rigUndo=[],rsel=null,gCand=null,R=null,rigDirty=true,pending=null,dragG=null,dragE=null,dragA=null,dragJ=null,anim=AN[0].id,selK='head',aUndo=[];
+let rigUndo=[],rsel=null,gCand=null,R=null,rigDirty=true,pending=null,dragG=null,dragE=null,dragA=null,dragJ=null,dragR=null,anim=AN[0].id,selK='head',aUndo=[];
 const view={bg:0,grid:true,orig:false,parts:true,onion:true,bones:true};
 const lcd=$('lcd'),lx=lcd.getContext('2d');
 
@@ -831,7 +833,13 @@ function buildFrame(fr){
   const w=Math.max(mr.w,3*s),x0=mr.x0+((mr.w-w)>>1),cw=(w-1)/2,ym=mr.y0+((mr.h-1)>>1);for(let i=0;i<w;i++){const e=cw>0?Math.abs(i-cw)/cw:0,d=e>.6?s:0,yy=fr.mouth==='smile'?ym-d:ym-s+d;for(let t=0;t<s;t++)put(x0+i,yy+t,mdk)}}
  else if(fr.mouth&&mr){for(let y=0;y<mr.h;y++)for(let x=0;x<mr.w;x++)put(mr.x0+x,mr.y0+y,mr.w>2&&mr.h>2&&x>0&&x<mr.w-1&&y>0&&y<mr.h-1?idk:mdk)}
  const out=new Uint8ClampedArray(N*N*4),ids=new Uint8Array(N*N);
+ const rotJ=fr.rot&&Object.keys(fr.rot).length?boneDefs():null;
  for(const part of ORDER){const pi=PARTS.indexOf(part)+1,o=off(fr,part);
+  /* 회전: 관절을 축으로 돌려요. 도착 칸마다 거꾸로 돌려 원래 칸을 찾아 구멍이 안 생기게 하고, 위치 옮김(o)은 돌린 뒤에 더해요. 각도는 시계 방향이 + */
+  const rd=rotJ&&fr.rot[part],bj=rd&&rotJ[part];
+  if(rd&&bj){const th=-rd*Math.PI/180,cs=Math.cos(th),sn=Math.sin(th),[jx,jy]=bj.j;
+   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=x-o[0]+.5-jx,dy=y-o[1]+.5-jy,sx=Math.floor(jx+dx*cs-dy*sn),sy=Math.floor(jy+dx*sn+dy*cs);if(sx<0||sy<0||sx>=N||sy>=N)continue;const i=sy*N+sx;if(R.pm[i]!==pi||!srcPx[i*4+3])continue;out.set(srcPx.subarray(i*4,i*4+4),(y*N+x)*4);ids[y*N+x]=pi}
+   continue}
   if(part==='body')for(const [i,c] of R.under){const x=i%N+o[0],y=((i/N)|0)+o[1];if(x<0||y<0||x>=N||y>=N)continue;const q=(y*N+x)*4;out[q]=c[0];out[q+1]=c[1];out[q+2]=c[2];out[q+3]=255;ids[y*N+x]=pi}
   for(let i=0;i<N*N;i++){if(R.pm[i]!==pi||!srcPx[i*4+3])continue;const x=i%N+o[0],y=((i/N)|0)+o[1];if(x<0||y<0||x>=N||y>=N)continue;out.set(srcPx.subarray(i*4,i*4+4),(y*N+x)*4);ids[y*N+x]=pi}}
  /* 장마다 손본 칸(fr.px = {n: 손본 크기, d: {"x,y": "#rrggbb" 또는 "" (지움)}}). 다른 크기에서는 배율에 맞춰 늘이거나 줄여요. */
@@ -929,12 +937,16 @@ function boneDefs(){
   const jo=rigBy[N]&&rigBy[N].joints&&rigBy[N].joints[part];if(jo){out[part].j=jo.slice();out[part].moved=true}}
  return out;
 }
+const ROT_STEP=15,ROT_MAX=120;
+const rotEnd=(fr,part,d)=>{const a=(fr.rot&&fr.rot[part]||0)*Math.PI/180,c=Math.cos(a),n=Math.sin(a),dx=d.e[0]-d.j[0],dy=d.e[1]-d.j[1];return[d.j[0]+dx*c-dy*n,d.j[1]+dx*n+dy*c]};
+function setRot(fr,k,deg){deg=clamp(Math.round(deg/ROT_STEP)*ROT_STEP,-ROT_MAX,ROT_MAX);const ks=(GROUP[k]||[k]).filter(p=>BONE_PARTS.includes(p));for(const p of ks){fr.rot=fr.rot||{};if(deg)fr.rot[p]=deg;else delete fr.rot[p]}if(fr.rot&&!Object.keys(fr.rot).length)delete fr.rot}
+const rotKeys=k=>(GROUP[k]||[k]).filter(p=>BONE_PARTS.includes(p));
 const jointPos=(fr,m,part,pt)=>{const s=sc(),rt=fr.root||[0,0],o=off(fr,part);return[m+Math.round(rt[0]*s)+o[0]+pt[0],m+Math.round(rt[1]*s)+o[1]+pt[1]]};
 function drawBones(fr,m,e,lw){
  const s=sc(),rt=fr.root||[0,0],ox=m+Math.round(rt[0]*s),oy=m+Math.round(rt[1]*s),defs=boneDefs(),sel=new Set(GROUP[selK]||[selK]);
  const P=(part,pt)=>{const o=off(fr,part);return[e(ox+o[0]+pt[0]),e(oy+o[1]+pt[1])]};
  lx.lineCap='round';
- for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const a=P(part,d.j),b=P(part,d.e),on=sel.has(part)||selK==='root',col=PCOL[part];
+ for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const rr=rotEnd(fr,part,d),a=P(part,d.j),b=P(part,rr),on=sel.has(part)||selK==='root',col=PCOL[part];
   lx.globalAlpha=on?1:.55;
   lx.strokeStyle='#ffffff';lx.lineWidth=(on?7:5)*lw;lx.beginPath();lx.moveTo(a[0],a[1]);lx.lineTo(b[0],b[1]);lx.stroke();
   lx.strokeStyle=col;lx.lineWidth=(on?4:3)*lw;lx.beginPath();lx.moveTo(a[0],a[1]);lx.lineTo(b[0],b[1]);lx.stroke();
@@ -1021,7 +1033,7 @@ const syncPlay=()=>{$('playBtn').textContent=playing?'멈춤':'재생';$('posePl
 $('poseAnim').addEventListener('change',e=>{anim=e.target.value;fi=0;acc=0;refreshAnim()});
 $('posePlay').onclick=()=>$('playBtn').click();
 $('jReset').onclick=()=>{const r=rigBy[N];if(!r||!r.joints)return;pushA();delete r.joints;saveSoon();refreshAnim()};
-$('fReset').onclick=()=>{const fr=curF();if(!OFFKEYS.some(k=>fr[k]))return;editA(()=>{for(const k of OFFKEYS)delete fr[k]})};
+$('fReset').onclick=()=>{const fr=curF();if(!OFFKEYS.some(k=>fr[k])&&!fr.rot)return;editA(()=>{for(const k of OFFKEYS)delete fr[k];delete fr.rot})};
 const offTxt=v=>{if(!v)return '';const f=n=>Math.abs(n)%1?Math.abs(n).toFixed(1):Math.abs(n);return (v[0]?(v[0]<0?'←':'→')+f(v[0]):'')+(v[1]?(v[1]<0?'↑':'↓')+f(v[1]):'')};
 $('playBtn').onclick=()=>{playing=!playing;acc=0;syncPlay()};
 $('stepBtn').onclick=()=>{playing=false;syncPlay();fi=(fi+1)%curA().frames.length;drawStage()};
@@ -1066,14 +1078,17 @@ function syncInspector(){
  const hasEar=!!(R&&(R.cnt[PARTS.indexOf('earL')]||R.cnt[PARTS.indexOf('earR')]));if(!hasEar&&/^ear/.test(selK))selK='head';
  for(const b of $('partSeg').querySelectorAll('button')){b.setAttribute('aria-pressed',String(b.dataset.p===selK));if('ear' in b.dataset)b.hidden=!hasEar;let sm=b.querySelector('small');const t=offTxt(fr[b.dataset.p]);if(t&&!sm){sm=document.createElement('small');b.appendChild(sm)}if(sm)sm.textContent=t}
  {const a=curA();$('poseFr').textContent=`${fi%a.frames.length+1} / ${a.frames.length}장 · ${a.frames[fi%a.frames.length].d}ms`}
- $('fReset').disabled=!OFFKEYS.some(k=>fr[k]);$('jReset').disabled=!(rigBy[N]&&rigBy[N].joints&&Object.keys(rigBy[N].joints).length);
+ $('fReset').disabled=!OFFKEYS.some(k=>fr[k])&&!fr.rot;$('jReset').disabled=!(rigBy[N]&&rigBy[N].joints&&Object.keys(rigBy[N].joints).length);
  $('fineL').hidden=N!==64;
  const v=fr[selK]||[0,0];$('selOff').textContent=`${PNAME[selK]} (${v[0]}, ${v[1]})`;
+ {const ks=rotKeys(selK),on=ks.length>0,deg=on&&fr.rot&&fr.rot[ks[0]]||0;for(const id of ['rotL','rotR'])$(id).disabled=!on;$('rotZ').disabled=!on||!ks.some(k=>fr.rot&&fr.rot[k]);$('rotV').textContent=on?`${PNAME[selK]} ${deg>0?'+':''}${deg}°`:'(팔·다리·귀만)'}
  $('aUndo').disabled=!aUndo.length;$('fDel').disabled=a.frames.length<2;$('fLeft').disabled=fi===0;$('fRight').disabled=fi>=a.frames.length-1;
 }
 function editA(fn){pause();pushA();fn();saveA();refreshAnim()}
 function nudge(dx,dy){editA(()=>{const fr=curF(),v=fr[selK]||[0,0];setOff(fr,selK,dx||dy?[v[0]+dx*step(),v[1]+dy*step()]:[0,0])})}
 for(const b of $('dpad').querySelectorAll('button'))b.onclick=()=>{const [dx,dy]=b.dataset.d.split(',').map(Number);nudge(dx,dy)};
+function rotNudge(d){const fr=curF(),ks=rotKeys(selK);if(!ks.length)return;editA(()=>{const cur=fr.rot&&fr.rot[ks[0]]||0;setRot(fr,selK,d===0?0:cur+d)})}
+$('rotL').onclick=()=>rotNudge(-ROT_STEP);$('rotR').onclick=()=>rotNudge(ROT_STEP);$('rotZ').onclick=()=>rotNudge(0);
 $('partSeg').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;selK=b.dataset.p;render();syncInspector()});
 $('prevF').onclick=()=>{pause();const n=curA().frames.length;fi=(fi-1+n)%n;refreshAnim()};
 $('nextF').onclick=()=>{pause();fi=(fi+1)%curA().frames.length;refreshAnim()};
@@ -1249,7 +1264,9 @@ lcd.addEventListener('pointerdown',e=>{
  if(paintMode()){e.preventDefault();pause();ensureRig();if(fpTool!=='pick')pushA();paintA=true;try{lcd.setPointerCapture(e.pointerId)}catch(err){}paintAt(e);return}
  if(mode==='anim'){e.preventDefault();pause();ensureRig();const fr=curF(),C=composite(fr),p=posG(e,C.V),X=Math.floor(p.x),Y=Math.floor(p.y);
   if(view.bones){const defs=boneDefs(),rad=Math.max(1,13/p.cell);let best=null,bd=rad;for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const q=jointPos(fr,C.m,part,d.j),dd=Math.hypot(q[0]-p.x,q[1]-p.y);if(dd<=bd){bd=dd;best={part,d}}}
-   if(best){selK=best.part;const r=rigBy[N];dragJ={part:best.part,V:C.V,sx:p.x,sy:p.y,orig:best.d.j.slice(),prev:JSON.stringify(r.joints||null),pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();syncInspector();return}}
+   if(best){selK=best.part;const r=rigBy[N];dragJ={part:best.part,V:C.V,sx:p.x,sy:p.y,orig:best.d.j.slice(),prev:JSON.stringify(r.joints||null),pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();syncInspector();return}
+   bd=Math.max(.9,11/p.cell);best=null;for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const q=jointPos(fr,C.m,part,rotEnd(fr,part,d)),dd=Math.hypot(q[0]-p.x,q[1]-p.y);if(dd<=bd){bd=dd;best={part,d}}}
+   if(best){selK=best.part;const jq=jointPos(fr,C.m,best.part,best.d.j);dragR={part:best.part,V:C.V,jq,a0:Math.atan2(p.y-jq[1],p.x-jq[0])-(fr.rot&&fr.rot[best.part]||0)*Math.PI/180,orig:(fr.rot&&fr.rot[best.part])||0,pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();syncInspector();return}}
   const id=X>=0&&Y>=0&&X<C.V&&Y<C.V?C.ids[Y*C.V+X]:0;
   if(id>0&&id<=PARTS.length){const part=PARTS[id-1];if(!(GROUP[selK]&&GROUP[selK].includes(part)))selK=part}
   dragA={k:selK,sx:p.x,sy:p.y,V:C.V,orig:(fr[selK]||[0,0]).slice(),pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}
@@ -1268,6 +1285,7 @@ lcd.addEventListener('pointerdown',e=>{
 });
 lcd.addEventListener('pointermove',e=>{
  if(paintA){if(fpTool!=='pick')paintAt(e);return}
+ if(mode==='anim'&&dragR){const p=posG(e,dragR.V);let dg=(Math.atan2(p.y-dragR.jq[1],p.x-dragR.jq[0])-dragR.a0)*180/Math.PI;dg=((dg+540)%360)-180;const nv=clamp(Math.round(dg/ROT_STEP)*ROT_STEP,-ROT_MAX,ROT_MAX),fr=curF();if(nv===(fr.rot&&fr.rot[dragR.part]||0))return;if(!dragR.pushed){pushA();dragR.pushed=true}setRot(fr,dragR.part,nv);render();drawStage();syncInspector();return}
  if(mode==='anim'&&dragJ){const p=posG(e,dragJ.V),nx=clamp(Math.round((dragJ.orig[0]+p.x-dragJ.sx)*2)/2,0,N),ny=clamp(Math.round((dragJ.orig[1]+p.y-dragJ.sy)*2)/2,0,N),r=rigBy[N],cur=r.joints&&r.joints[dragJ.part];
   if(cur&&cur[0]===nx&&cur[1]===ny)return;if(!dragJ.pushed){pushA();dragJ.pushed=true}r.joints=r.joints||{};r.joints[dragJ.part]=[nx,ny];render();return}
  if(mode==='anim'){if(!dragA)return;const p=posG(e,dragA.V),s=sc(),st=step(),du=Math.round((p.x-dragA.sx)/(s*st))*st,dv=Math.round((p.y-dragA.sy)/(s*st))*st,fr=curF(),v=fr[dragA.k]||[0,0],nv=[dragA.orig[0]+du,dragA.orig[1]+dv];
@@ -1275,7 +1293,7 @@ lcd.addEventListener('pointermove',e=>{
  if(mode==='rig'){if(dragE&&dragE.size){const p=posF(e),r=rigBy[N],before=JSON.stringify([r.eyeR,r.mouthR]);if(dragE.k==='m')resizeMouthTo(r,p.x,p.y);else resizeEyeTo(r,dragE.k,p.x,p.y);if(JSON.stringify([r.eyeR,r.mouthR])!==before){r.mf=true;rigChanged()}return}
   if(dragE){const p=posF(e),r=rigBy[N],rc=faceRect(r,dragE.k),nx=dragE.x0+Math.round(p.x-dragE.sx),ny=dragE.y0+Math.round(p.y-dragE.sy);if(nx!==rc.x0||ny!==rc.y0){rc.x0=nx;rc.y0=ny;clampRect(rc);r.mf=true;rigChanged()}return}if(!dragG&&gCand&&gCand.k){const p=posF(e);if(Math.hypot(p.x-gCand.sx,p.y-gCand.sy)>.6){dragG=gCand.k;pushRig()}}if(dragG){const p=posF(e);setGuide(dragG,['neck','hip','armT','armB','ear'].includes(dragG)?p.y:p.x)}return}
  if(!drawing)return;const p=cellAt(e);if(!p||(p.x===last.x&&p.y===last.y))return;line(last,p);last=p;commit()});
-const stop=()=>{drawing=false;gCand=null;if(paintA){paintA=null;saveA();refreshAnim()}if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
+const stop=()=>{drawing=false;gCand=null;if(paintA){paintA=null;saveA();refreshAnim()}if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
 lcd.addEventListener('pointerup',stop);lcd.addEventListener('pointercancel',stop);
 
 $('bBg').onclick=()=>{view.bg=(view.bg+1)%BGS.length;render()};
