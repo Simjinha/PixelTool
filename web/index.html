@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="도트 공방">
-<meta name="claude:search" content="그림을 32×32 또는 64×64 도트로 바꾸고 2등신 골격으로 나눠 동작을 만든 뒤 스프라이트 시트 PNG와 JSON으로 내려받는 픽셀 아트 도구. 이미지 넣기, 색 줄이기, 손보기, 타임라인으로 동작 다듬기를 한 화면에서 해요.">
+<meta name="claude:search" content="그림을 32×32, 64×64 또는 128×128 도트로 바꾸고 2등신 골격으로 나눠 동작을 만든 뒤 스프라이트 시트 PNG와 JSON으로 내려받는 픽셀 아트 도구. 이미지 넣기, 색 줄이기, 손보기, 타임라인으로 동작 다듬기를 한 화면에서 해요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;600&family=Silkscreen&display=swap" rel="stylesheet">
@@ -239,6 +239,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
       <div class="seg res" id="resSeg" aria-label="해상도">
         <button type="button" data-n="32" aria-pressed="true">32×32</button>
         <button type="button" data-n="64" aria-pressed="false">64×64</button>
+        <button type="button" data-n="128" aria-pressed="false">128×128</button>
       </div>
       <div class="viewer">
         <div class="vbar" role="toolbar" aria-label="보기">
@@ -346,7 +347,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
           <label class="chk"><input type="checkbox" id="flip">왼쪽 보기</label>
           <span class="note" id="frameInfo"></span>
         </div>
-        <p class="hint">부위를 칸 단위로만 옮겨서 도트가 뭉개지지 않아요. 64칸에서는 1칸이 2픽셀로 움직여요.</p>
+        <p class="hint">부위를 칸 단위로만 옮겨서 도트가 뭉개지지 않아요. 64칸에서는 1칸이 2픽셀, 128칸에서는 4픽셀로 움직여요.</p>
       </div>
 
       <div class="row only-r" style="margin-bottom:14px"><button class="btn" id="toConv" type="button">1단계로 돌아가 손보기</button><button class="btn" id="toAnim" type="button">3단계로: 동작 다듬기</button><button class="btn pri" type="button" data-go="engine">4단계로: 저장하기</button></div>
@@ -514,7 +515,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
           <tr><th>텍스처 필터</th><td data-l="Unity"><code>Filter Mode: Point</code></td><td data-l="Godot 4"><code>Default Texture Filter: Nearest</code></td></tr>
           <tr><th>압축</th><td data-l="Unity"><code>Compression: None</code></td><td data-l="Godot 4"><code>Compress Mode: Lossless</code></td></tr>
           <tr><th>밉맵</th><td data-l="Unity">끔</td><td data-l="Godot 4">끔</td></tr>
-          <tr><th>픽셀 단위</th><td data-l="Unity"><code>Pixels Per Unit</code> 32 또는 64</td><td data-l="Godot 4">1픽셀 = 1단위, 정수배 확대</td></tr>
+          <tr><th>픽셀 단위</th><td data-l="Unity"><code>Pixels Per Unit</code> 32, 64 또는 128</td><td data-l="Godot 4">1픽셀 = 1단위, 정수배 확대</td></tr>
           <tr><th>화면 확대</th><td data-l="Unity">Pixel Perfect Camera</td><td data-l="Godot 4"><code>Stretch Mode: viewport</code>, <code>Scale Mode: integer</code></td></tr>
           <tr><th>빌드에서 사진 읽기</th><td data-l="Unity"><code>Texture2D.LoadImage</code> (파일 창은 별도)</td><td data-l="Godot 4"><code>Image.load_from_file</code> + FileDialog</td></tr>
         </tbody>
@@ -578,7 +579,7 @@ const sc=()=>N/32;
 let src=null,srcIm=null,srcName='chibi',isSample=true,bgFound=null,rawInfo=null;
 const srcCanvas=document.createElement('canvas');
 let base=new Uint8ClampedArray(N*N*4),fin=new Uint8ClampedArray(N*N*4);
-const editsBy={32:new Map(),64:new Map()},undoBy={32:[],64:[]},rigBy={32:null,64:null};
+const SIZES=[32,64,128],editsBy={32:new Map(),64:new Map(),128:new Map()},undoBy={32:[],64:[],128:[]},rigBy={32:null,64:null,128:null};
 const stored=ls.get('dot32:step');
 let edits=editsBy[32],undoSt=undoBy[32],tool='view',cur=[59,35,22,255],mode=['convert','rig','anim','engine'].includes(stored)?stored:'anim';
 let rigUndo=[],rsel=null,gCand=null,R=null,rigDirty=true,pending=null,dragG=null,dragE=null,dragA=null,dragJ=null,dragR=null,anim=AN[0].id,selK='head',aUndo=[];
@@ -645,10 +646,12 @@ function rawFit(d,w,h,bb,out){
   if(d[i+3]<128)continue;const o=((oy+ty)*N+ox+tx)*4;out[o]=d[i];out[o+1]=d[i+1];out[o+2]=d[i+2];out[o+3]=255}
  return{f,cw,ch,shrunk:k>1};
 }
+/* 지금보다 큰 크기 중 도트가 줄지 않고 들어가는 가장 작은 크기. 없으면 0. */
+const fitN=(cw,ch)=>SIZES.find(n=>n>N&&Math.max(cw,ch)<=n-2*S.pad*n/32)||0;
 function showRawInfo(){const el=$('rawHint');
  if(!S.raw||!rawInfo){el.textContent='켜면 색을 줄이거나 섞지 않고 픽셀을 그대로 칸에 옮겨요. 크게 키워 저장한 도트도 원래 크기로 알아서 되돌려요.';return}
  const {f,cw,ch,shrunk}=rawInfo;
- el.textContent=`도트 ${cw}×${ch}`+(f>1?` (${f}배로 키운 그림이라 원래 크기로 되돌렸어요)`:'')+(shrunk?(N===32&&Math.max(cw,ch)<=64-2*S.pad*2?' · 32칸보다 커서 줄였어요. 64×64로 바꾸면 그대로 들어가요.':` · ${N}칸보다 커서 가까운 점만 골라 줄였어요.`):' · 픽셀 그대로 넣었어요.');
+ el.textContent=`도트 ${cw}×${ch}`+(f>1?` (${f}배로 키운 그림이라 원래 크기로 되돌렸어요)`:'')+(shrunk?(fitN(cw,ch)?` · ${N}칸보다 커서 줄였어요. ${fitN(cw,ch)}×${fitN(cw,ch)}로 바꾸면 그대로 들어가요.`:` · ${N}칸보다 커서 가까운 점만 골라 줄였어요.`):' · 픽셀 그대로 넣었어요.');
 }
 function adjust(o){const k=1+S.con/100,s=1+S.sat/100,br=S.bri*2.55;for(let p=0;p<N*N*4;p+=4){if(!o[p+3])continue;const r=(o[p]-128)*k+128+br,g=(o[p+1]-128)*k+128+br,b=(o[p+2]-128)*k+128+br;const L=.299*r+.587*g+.114*b;o[p]=L+(r-L)*s;o[p+1]=L+(g-L)*s;o[p+2]=L+(b-L)*s}}
 function kmeans(U,k){
@@ -972,7 +975,7 @@ function renderAnim(B,lw){
 function sideConvert(cols){
  const list=[...cols.keys()].sort((a,b)=>luma(unhex(a))-luma(unhex(b))),curH=hex(cur),pal=$('pal');pal.textContent='';
  for(const h of list){const b=document.createElement('button');b.type='button';b.className='sw';b.style.background=h;b.title=h;b.setAttribute('aria-label','색 '+h);b.setAttribute('aria-pressed',String(h===curH));b.onclick=()=>{setCur(unhex(h));if(tool!=='pen'&&tool!=='fill')setTool('pen');else render()};pal.appendChild(b)}
- $('edNote').textContent=(tool==='view'?'연필·지우개를 고르면 화면을 눌러 칸을 고칠 수 있어요.':'화면을 눌러 고쳐요. 스크롤하려면 보기로 바꾸세요.')+(N===64?' 64칸은 칸이 작아 PC에서 고치기 편해요.':'')+(edits.size?` 손본 칸 ${edits.size}개는 설정을 바꿔도 남아요.`:'');
+ $('edNote').textContent=(tool==='view'?'연필·지우개를 고르면 화면을 눌러 칸을 고칠 수 있어요.':'화면을 눌러 고쳐요. 스크롤하려면 보기로 바꾸세요.')+(N>32?` ${N}칸은 칸이 작아 PC에서 고치기 편해요.`:'')+(edits.size?` 손본 칸 ${edits.size}개는 설정을 바꿔도 남아요.`:'');
  $('undo').disabled=!undoSt.length;$('clearEd').disabled=!edits.size;
 }
 function knobPos(r){const b=N,[aT,aB]=armRows(r),k={neck:[b-1.2,r.neck],hip:[r.armL+(r.armR-r.armL)*.22,r.hip],armL:[r.armL,(aT+aB)/2],armR:[r.armR,(aT+aB)/2],split:[r.split,(r.hip+b)/2],armT:[Math.max(.8,r.armL*.4),aT],armB:[Math.max(.8,r.armL*.4),aB]};
@@ -1043,10 +1046,10 @@ $('flip').addEventListener('change',drawStage);
 
 /* ---------- 3단계 편집 ---------- */
 const saveA=()=>ls.set('dot32:anims',JSON.stringify(AN));
-const jointsNow=()=>({32:rigBy[32]&&rigBy[32].joints||null,64:rigBy[64]&&rigBy[64].joints||null});
+const jointsNow=()=>Object.fromEntries(SIZES.map(n=>[n,rigBy[n]&&rigBy[n].joints||null]));
 const pushA=()=>{aUndo.push(JSON.stringify({AN,anim,fi,J:jointsNow()}));if(aUndo.length>80)aUndo.shift()};
 const curF=()=>{const a=curA();return a.frames[fi%a.frames.length]};
-const step=()=>N===64&&$('fine').checked?.5:1;
+const step=()=>N>32&&$('fine').checked?32/N:1;
 function setOff(fr,k,v){v=v.map(n=>clamp(Math.round(n*2)/2,-8,8));if(!v[0]&&!v[1])delete fr[k];else fr[k]=v}
 function pause(){if(playing){playing=false;syncPlay()}acc=0}
 function refreshAnim(){
@@ -1081,7 +1084,7 @@ function syncInspector(){
  for(const b of $('partSeg').querySelectorAll('button')){b.setAttribute('aria-pressed',String(b.dataset.p===selK));if('ear' in b.dataset)b.hidden=!hasEar;let sm=b.querySelector('small');const t=offTxt(fr[b.dataset.p]);if(t&&!sm){sm=document.createElement('small');b.appendChild(sm)}if(sm)sm.textContent=t}
  {const a=curA();$('poseFr').textContent=`${fi%a.frames.length+1} / ${a.frames.length}장 · ${a.frames[fi%a.frames.length].d}ms`}
  $('fReset').disabled=!OFFKEYS.some(k=>fr[k])&&!fr.rot;$('jReset').disabled=!(rigBy[N]&&rigBy[N].joints&&Object.keys(rigBy[N].joints).length);
- $('fineL').hidden=N!==64;
+ $('fineL').hidden=N===32;
  const v=fr[selK]||[0,0];$('selOff').textContent=`${PNAME[selK]} (${v[0]}, ${v[1]})`;
  {const ks=rotKeys(selK),on=ks.length>0,deg=on&&fr.rot&&fr.rot[ks[0]]||0;for(const id of ['rotL','rotR'])$(id).disabled=!on;$('rotZ').disabled=!on||!ks.some(k=>fr.rot&&fr.rot[k]);$('rotV').textContent=on?`${PNAME[selK]} ${deg>0?'+':''}${deg}°`:'(팔·다리·귀만)'}
  $('aUndo').disabled=!aUndo.length;$('fDel').disabled=a.frames.length<2;$('fLeft').disabled=fi===0;$('fRight').disabled=fi>=a.frames.length-1;$('fTween').disabled=tweenTarget()<0;
@@ -1094,7 +1097,7 @@ $('rotL').onclick=()=>rotNudge(-ROT_STEP);$('rotR').onclick=()=>rotNudge(ROT_STE
 $('partSeg').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;selK=b.dataset.p;render();syncInspector()});
 $('prevF').onclick=()=>{pause();const n=curA().frames.length;fi=(fi-1+n)%n;refreshAnim()};
 $('nextF').onclick=()=>{pause();fi=(fi+1)%curA().frames.length;refreshAnim()};
-$('aUndo').onclick=()=>{if(!aUndo.length)return;const s=JSON.parse(aUndo.pop());AN=s.AN;anim=s.anim;fi=s.fi;if(s.J)for(const n of [32,64])if(rigBy[n]){if(s.J[n])rigBy[n].joints=s.J[n];else delete rigBy[n].joints}saveA();saveSoon();refreshAnim()};
+$('aUndo').onclick=()=>{if(!aUndo.length)return;const s=JSON.parse(aUndo.pop());AN=s.AN;anim=s.anim;fi=s.fi;if(s.J)for(const n of SIZES)if(rigBy[n]){if(s.J[n])rigBy[n].joints=s.J[n];else delete rigBy[n].joints}saveA();saveSoon();refreshAnim()};
 $('aName').addEventListener('change',e=>{const v=e.target.value.trim().slice(0,16);if(!v){e.target.value=curA().name;return}editA(()=>{curA().name=v})});
 $('aLoop').addEventListener('change',e=>editA(()=>{curA().loop=e.target.checked}));
 function newId(){let k=1;while(AN.some(a=>a.id==='anim'+k))k++;return'anim'+k}
@@ -1330,14 +1333,14 @@ function setSrc(im,name,sample,keep){
  srcCanvas.width=w;srcCanvas.height=h;const x=srcCanvas.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=!S.raw;x.imageSmoothingQuality='high';x.clearRect(0,0,w,h);x.drawImage(im,0,0,w,h);
  src={w,h,data:x.getImageData(0,0,w,h).data};srcName=name;isSample=sample;srcVer++;
  $('fname').textContent=(sample?'예시 이미지 (직접 그린 2등신 캐릭터) · ':name+' · ')+iw+'×'+ih;
- if(!keep){for(const n of [32,64]){editsBy[n].clear();undoBy[n].length=0;rigBy[n]=null}R=null}
+ if(!keep){for(const n of SIZES){editsBy[n].clear();undoBy[n].length=0;rigBy[n]=null}R=null}
  run();saveSoon();
 }
 function loadFile(f){
  if(!f)return;if(!/^image\/(png|jpe?g|webp)$/.test(f.type)){toast('PNG나 JPG 파일을 넣어 주세요');return}
  const url=URL.createObjectURL(f),im=new Image();
  im.onload=()=>{setSrc(im,f.name.replace(/\.[^.]+$/,'')||'image',false);if(autoName){workName=srcName;renderWorkBar()}URL.revokeObjectURL(url);
-  if(S.raw&&rawInfo&&rawInfo.shrunk&&N===32&&Math.max(rawInfo.cw,rawInfo.ch)<=64-2*S.pad*2){setN(64);toast('32칸보다 커서 64×64로 바꿔 그대로 넣었어요')}else toast(S.raw?'도트 그대로 넣었어요':'변환했어요')};
+  const fn=S.raw&&rawInfo&&rawInfo.shrunk?fitN(rawInfo.cw,rawInfo.ch):0;if(fn){const o=N;setN(fn);toast(`${o}칸보다 커서 ${fn}×${fn}로 바꿔 그대로 넣었어요`)}else toast(S.raw?'도트 그대로 넣었어요':'변환했어요')};
  im.onerror=()=>{toast('이미지를 읽지 못했어요');URL.revokeObjectURL(url)};im.src=url;
 }
 $('file').addEventListener('change',e=>{loadFile(e.target.files[0]);e.target.value=''});
@@ -1404,7 +1407,7 @@ async function copy(t,name){try{await navigator.clipboard.writeText(t);toast('�
 const fileBase=()=>(srcName||'sprite').replace(/[^\w가-힣-]+/g,'_')+'_'+N;
 const toBlob=c=>new Promise(r=>c.toBlob(r,'image/png'));
 $('sv1').onclick=async()=>{const c=pngCanvas(1),n=fileBase()+'.png';offer(n,await toBlob(c),(n,b)=>showPng(c,n,b))};
-$('sv10').onclick=async()=>{const k=N===32?10:5,c=pngCanvas(k),n=fileBase()+'_x'+k+'.png';offer(n,await toBlob(c),(n,b)=>showPng(c,n,b))};
+$('sv10').onclick=async()=>{const k={32:10,64:5,128:4}[N]||4,c=pngCanvas(k),n=fileBase()+'_x'+k+'.png';offer(n,await toBlob(c),(n,b)=>showPng(c,n,b))};
 $('svJ').onclick=()=>{const t=spriteJSON(),n=fileBase()+'.json';offer(n,t,()=>showJson(t,n))};
 $('cpJ').onclick=()=>copy(spriteJSON(),fileBase()+'.json');
 $('svR').onclick=()=>{const t=rigJSON(),n=fileBase()+'_rig.json';offer(n,t,()=>showJson(t,n))};
@@ -1442,8 +1445,8 @@ const idbTx=fn=>idb().then(db=>new Promise((res,rej)=>{const t=db.transaction(DB
 const newWid=()=>'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const srcToBlob=()=>{if(isSample)return Promise.resolve(null);if(blobVer===srcVer)return Promise.resolve(srcBlob);const v=srcVer;return new Promise(r=>srcCanvas.toBlob(r,'image/png')).then(b=>{if(v===srcVer){srcBlob=b;blobVer=v}return b})};
 const thumb=()=>{try{const c=document.createElement('canvas');c.width=c.height=N*2;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage($('p1'),0,0,N*2,N*2);return c.toDataURL('image/png')}catch(e){return ''}};
-const snap=()=>({v:2,id:curId,wname:workName,autoName,S,N,mode:mode==='works'?editMode:mode,AN,anim,selK,e32:[...editsBy[32]],e64:[...editsBy[64]],r32:rigBy[32],r64:rigBy[64],
- u32:undoBy[32].map(m=>[...m]),u64:undoBy[64].map(m=>[...m]),rU:rigUndo.slice(),aU:aUndo.slice(),name:srcName,sample:isSample,t:Date.now()});
+const snap=()=>({v:2,id:curId,wname:workName,autoName,S,N,mode:mode==='works'?editMode:mode,AN,anim,selK,...Object.fromEntries(SIZES.flatMap(n=>[['e'+n,[...editsBy[n]]],['r'+n,rigBy[n]],['u'+n,undoBy[n].map(m=>[...m])]])),
+ rU:rigUndo.slice(),aU:aUndo.slice(),name:srcName,sample:isSample,t:Date.now()});
 function upsertIndex(e){const i=works.findIndex(w=>w.id===e.id);if(i<0)works.unshift(e);else works[i]=e;works.sort((a,b)=>b.t-a.t)}
 let saving=Promise.resolve();
 /* 상태는 부른 순간에 찍어 두고(작업을 바꿔도 섞이지 않게) 저장만 차례로 해요. */
@@ -1459,7 +1462,7 @@ window.addEventListener('pagehide',saveNow);
 
 function prepWork(d){
  if(!d||(d.v!==1&&d.v!==2))return null;
- if(![32,64].includes(d.N))delete d.N;
+ if(!SIZES.includes(d.N))delete d.N;
  if(!['convert','rig','anim','engine'].includes(d.mode))delete d.mode;
  if(d.src instanceof Blob&&!d.sample){d.name=d.name||'image';d.src=URL.createObjectURL(d.src)}else delete d.src;
  return d;
@@ -1469,7 +1472,7 @@ function applyWork(d,done){
  d=d||{};booted=false;clearTimeout(saveT);
  curId=d.id||curId;workName=d.wname||d.name||'새 작업';autoName=d.autoName!==undefined?!!d.autoName:!d.wname;
  S={...DEF,...(d.S||{})};
- for(const n of [32,64]){editsBy[n]=new Map(d['e'+n]||[]);undoBy[n]=(d['u'+n]||[]).map(a=>new Map(a));rigBy[n]=d['r'+n]||null}
+ for(const n of SIZES){editsBy[n]=new Map(d['e'+n]||[]);undoBy[n]=(d['u'+n]||[]).map(a=>new Map(a));rigBy[n]=d['r'+n]||null}
  AN=Array.isArray(d.AN)&&d.AN.length?d.AN:clone(DEF_ANIMS);
  anim=d.anim&&AN.some(a=>a.id===d.anim)?d.anim:AN[0].id;
  selK=d.selK&&PNAME[d.selK]?d.selK:'head';
