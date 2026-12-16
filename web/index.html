@@ -534,6 +534,9 @@ body:not([data-mode=convert]):not([data-mode=rig]) .nav{display:none!important}
       <div class="panel only-c">
         <h2>마무리</h2>
         <p class="hint only-raw" style="margin-top:0">도트 그림 그대로 쓰기에서도 외곽선을 넣거나 다듬을 수 있어요. 다 꺼 두면 픽셀을 하나도 바꾸지 않아요.</p>
+        <div class="f"><div class="lab"><span>비슷한 색 합치기</span><output id="mergeV"></output></div><input type="range" id="merge" data-k="merge" min="0" max="20" step="1">
+          <p class="hint" id="mergeHint">그림 전체에서 거의 같은 색들을 많이 쓴 색 하나로 합쳐요. 올릴수록 더 넓게 합쳐져 색 수가 줄어요. 새 색을 만들지 않고 그림에 있던 색만 남겨요.</p>
+        </div>
         <div class="f"><span class="lab">외곽선 넣기</span>
           <div class="seg" data-k="outline"><button type="button" data-v="none">없음</button><button type="button" data-v="outer">바깥에 두르기</button><button type="button" data-v="inner">안쪽 테두리</button></div>
         </div>
@@ -639,7 +642,7 @@ let N=32,W=512;
 const $=i=>document.getElementById(i);
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const clone=o=>JSON.parse(JSON.stringify(o));
-const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false,olW:'1',olCorner:'4',olTone:'one',olThin:false,olJag:false,rawClean:false,edgeCol:false,spike:false,darkUni:false,darkBoost:0};
+const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false,olW:'1',olCorner:'4',olTone:'one',olThin:false,olJag:false,rawClean:false,edgeCol:false,spike:false,darkUni:false,darkBoost:0,merge:0};
 let S={...DEF};
 try{Object.assign(S,JSON.parse(ls.get('dot32:set')||'{}'))}catch(e){}
 const PAL={
@@ -857,7 +860,15 @@ function edgeTidy(o,color,spike,inS){let n=0;const ok=i=>!inS||inS(i),opq=(a,x,y
 function darkEmph(o){let lo=1e9,hi=-1;const L=new Float32Array(N*N);for(let i=0;i<N*N;i++){if(!o[i*4+3])continue;L[i]=luma([o[i*4],o[i*4+1],o[i*4+2]]);lo=Math.min(lo,L[i]);hi=Math.max(hi,L[i])}if(hi<0)return;
  const th=lo+(hi-lo)*.2,k=S.darkBoost/100,dk=c=>{if(!k)return c;const [h,s,l]=rgb2hsl(c);return hsl2rgb(h,clamp(s+.1*k,0,1),l*(1-.85*k)).map(Math.round)},one=dk(darkest(o));
  for(let i=0;i<N*N;i++){if(!o[i*4+3]||L[i]>th)continue;const q=i*4,c=S.darkUni?one:dk([o[q],o[q+1],o[q+2]]);o[q]=c[0];o[q+1]=c[1];o[q+2]=c[2]}}
+/* 비슷한 색 합치기: 많이 쓴 색부터 대표로 삼고, 대표와 OKLab 거리 S.merge/100 안의 색을 모두 그 대표색으로 바꿔요(평균을 내지 않아서 그림에 있던 색만 남아요). */
+let mergeInfo=null;
+function mergeColors(o){const cnt=new Map();for(let p=0;p<N*N*4;p+=4){if(!o[p+3])continue;const k=o[p]<<16|o[p+1]<<8|o[p+2];cnt.set(k,(cnt.get(k)||0)+1)}
+ const cs=[...cnt].sort((a,b)=>b[1]-a[1]).map(([k])=>({k,L:lab([k>>16&255,k>>8&255,k&255])})),th=(S.merge/100)**2,reps=[],to=new Map();
+ for(const c of cs){let best=null,bd=th;for(const r of reps){const d=dist(c.L,r.L);if(d<=bd){bd=d;best=r}}if(best)to.set(c.k,best.k);else reps.push(c)}
+ for(let p=0;p<N*N*4;p+=4){if(!o[p+3])continue;const t=to.get(o[p]<<16|o[p+1]<<8|o[p+2]);if(t!==undefined){o[p]=t>>16&255;o[p+1]=t>>8&255;o[p+2]=t&255}}
+ mergeInfo={from:cs.length,to:reps.length}}
 function finishLines(o){
+ mergeInfo=null;if(S.merge>0)mergeColors(o);
  if(S.darkUni||S.darkBoost>0)darkEmph(o);
  if(S.edgeCol||S.spike)edgeTidy(o,S.edgeCol,S.spike);
  const lc=()=>S.olAuto?darkest(o):unhex(S.olColor);
@@ -1053,7 +1064,7 @@ function run(){
  rawInfo=null;
  if(bb){if(S.raw){rawInfo=rawFit(d,src.w,src.h,bb,base);if(S.rawClean)cleanUp(base)}else{downscale(d,src.w,src.h,bb,base);adjust(base);quantize(base);if(S.clean)cleanUp(base)}finishLines(base)}
  $('empty').hidden=!!bb;
- showBgInfo();showRawInfo();commit();
+ showBgInfo();showRawInfo();$('mergeV').textContent=S.merge?S.merge+(mergeInfo?` · 색 ${mergeInfo.from}개 → ${mergeInfo.to}개`:''):'끔';commit();
  ls.set('dot32:set',JSON.stringify(S));
 }
 let raf=0;const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(run)};
@@ -1382,7 +1393,7 @@ function syncUI(){
  for(const el of document.querySelectorAll('[data-k]')){const k=el.dataset.k;
   if(el.classList.contains('seg'))for(const b of el.children)b.setAttribute('aria-pressed',String(b.dataset.v===S[k]));
   else if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k]}
- $('tolV').textContent=S.tol;$('darkBoostV').textContent=S.darkBoost?S.darkBoost+'%':'끔';$('padV').textContent=S.pad*sc()+'칸';$('thrV').textContent=S.thr+'%';$('kV').textContent=S.k+'색';
+ $('tolV').textContent=S.tol;$('mergeV').textContent=S.merge?S.merge+(mergeInfo?` · 색 ${mergeInfo.from}개 → ${mergeInfo.to}개`:''):'끔';$('darkBoostV').textContent=S.darkBoost?S.darkBoost+'%':'끔';$('padV').textContent=S.pad*sc()+'칸';$('thrV').textContent=S.thr+'%';$('kV').textContent=S.k+'색';
  const sg=v=>(v>0?'+':'')+v;$('satV').textContent=sg(S.sat);$('conV').textContent=sg(S.con);$('briV').textContent=sg(S.bri);
  document.body.classList.toggle('raw',!!S.raw);if(window.__tabs)syncTabs();$('kRow').hidden=S.pal!=='auto';$('olWrap').hidden=S.olAuto;$('olOneRow').hidden=S.olTone==='shade';for(const el of document.querySelectorAll('.olx'))el.hidden=S.outline==='none';$('olToneHint').textContent=S.olTone==='shade'?'닿은 칸의 색을 어둡고 푸른빛 쪽으로 돌려 써요. 머리는 짙은 갈색, 옷은 짙은 파랑처럼 부분마다 선 색이 달라져 부드러워 보여요.':'외곽선을 한 색으로 둘러요.';$('methodHint').textContent=HINTS[S.method];
 }
