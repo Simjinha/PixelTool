@@ -1,0 +1,61 @@
+let N=32,W=512;
+const $=i=>document.getElementById(i);
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false,olW:'1',olCorner:'4',olTone:'one',olThin:false,olJag:false,rawClean:false,edgeCol:false,spike:false,darkUni:false,darkBoost:0,merge:0};
+let S={...DEF};
+try{Object.assign(S,JSON.parse(ls.get('dot32:set')||'{}'))}catch(e){}
+const PAL={
+ gb:['#0f380f','#306230','#8bac0f','#9bbc0f'],
+ pico:['#000000','#1d2b53','#7e2553','#008751','#ab5236','#5f574f','#c2c3c7','#fff1e8','#ff004d','#ffa300','#ffec27','#00e436','#29adff','#83769c','#ff77a8','#ffccaa'],
+ sweetie:['#1a1c2c','#5d275d','#b13e53','#ef7d57','#ffcd75','#a7f070','#38b764','#257179','#29366f','#3b5dc9','#41a6f6','#73eff7','#f4f4f4','#94b0c2','#566c86','#333c57']};
+const INK=[41,51,31],PAPER=[194,206,163];
+const BGS=[{n:'연두',a:'#c2cea3',b:'#c2cea3',g:'rgba(41,51,31,.14)',g8:'rgba(41,51,31,.3)'},{n:'체크',a:'#ffffff',b:'#e8e2ea',g:'rgba(0,0,0,.08)',g8:'rgba(0,0,0,.22)'},{n:'흰색',a:'#ffffff',b:'#ffffff',g:'rgba(0,0,0,.09)',g8:'rgba(0,0,0,.22)'},{n:'밤',a:'#1d1a22',b:'#1d1a22',g:'rgba(255,255,255,.08)',g8:'rgba(255,255,255,.2)'}];
+const HINTS={mode:'칸 안에서 가장 많이 쓰인 색을 골라요. 면이 깔끔해요.',edge:'칸에 어두운 선이 걸쳐 있으면 그 선을 남겨요. 그림 외곽선을 살릴 때 좋아요.',avg:'칸 색을 섞어요. 사진에 부드럽지만 흐릿해질 수 있어요.',center:'칸 한가운데 점의 색을 그대로 써요. 원본이 이미 도트일 때 좋아요.'};
+const PARTS=['head','body','armL','armR','legL','legR','earL','earR'];
+const PNAME={head:'머리',body:'몸',armL:'왼팔',armR:'오른팔',legL:'왼다리',legR:'오른다리',earL:'왼귀',earR:'오른귀',root:'전체 위치',upper:'상체',arms:'양팔',ears:'양귀'};
+const PCOL={head:'#ff3d7f',body:'#2f7bff',armL:'#ffb000',armR:'#ff6a00',legL:'#16b77a',legR:'#7a4dff',earL:'#e040fb',earR:'#00b8d4'};
+/* 귀는 머리 뒤에 그려서 귀를 내리면 머리 뒤로 숨어요. 귀는 머리를 따라 움직여요(KIDS). */
+const ORDER=['legL','legR','body','earL','earR','head','armL','armR'];
+const UPPER=new Set(['head','body','armL','armR','earL','earR']);
+const GROUP={root:PARTS,upper:['head','body','armL','armR','earL','earR'],arms:['armL','armR'],ears:['earL','earR']};
+const KIDS={head:['earL','earR']};
+const FXID=PARTS.length+1;
+const OFFKEYS=['root','upper','arms','ears','head','body','armL','armR','legL','legR','earL','earR'];
+/* Effects: pixel glyphs in 32-scale cells, placed from the head's top-right corner. */
+const FX={z1:{c:'#29331f',p:['XXXX','..X.','.X..','XXXX'],at:[1,1],k:1},z2:{c:'#29331f',p:['XXXX','..X.','.X..','XXXX'],at:[3,-2],k:2},
+ heart:{c:'#ff4f7a',p:['.X.X.','XXXXX','XXXXX','.XXX.','..X..'],at:[1,-4],k:1},sweat:{c:'#4aa8ff',p:['.X.','XXX','XXX','.X.'],at:[0,2],k:1},
+ note:{c:'#3b2a4a',p:['..XX','..X.','..X.','XXX.','XX..'],at:[2,-4],k:1},bang:{c:'#ff3b30',p:['X','X','X','.','X'],at:[1,-5],k:1}};
+/* Motion table. Offsets are in 32-scale cells (multiply by size/32). root = whole-sprite position, kept outside the frame unless baked. */
+const DEF_ANIMS=[
+ {id:'idle',name:'대기',loop:true,frames:[{d:450},{d:450,head:[0,1],arms:[0,1]},{d:450},{d:450,head:[0,1],arms:[0,1]},{d:350,earR:[0,1]},{d:130,eyes:'closed'},{d:350}]},
+ {id:'walk',name:'걷기',loop:true,frames:[{d:170,legL:[0,-1],armR:[0,-1]},{d:170,upper:[0,1],earL:[0,1]},{d:170,legR:[0,-1],armL:[0,-1]},{d:170,upper:[0,1],earR:[0,1]}]},
+ {id:'joy',name:'기쁨',loop:false,frames:[{d:150,upper:[0,1],eyes:'happy'},{d:110,root:[0,-2],arms:[0,-2],ears:[0,1],eyes:'happy',mouth:'open'},{d:170,root:[0,-4],arms:[0,-2],ears:[0,1],eyes:'happy',mouth:'open'},{d:110,root:[0,-2],arms:[0,-1],eyes:'happy',fx:'heart'},{d:150,upper:[0,1],eyes:'happy',fx:'heart'},{d:320,eyes:'happy'}]},
+ {id:'eat',name:'먹기',loop:false,frames:[{d:220,head:[0,1],mouth:'open'},{d:220},{d:220,head:[0,1],mouth:'open'},{d:220},{d:420,eyes:'happy',fx:'note'}]},
+ {id:'sleep',name:'잠',loop:true,frames:[{d:650,upper:[0,1],ears:[0,1],eyes:'closed',fx:'z1'},{d:650,upper:[0,1],head:[0,1],ears:[0,1],eyes:'closed',fx:'z2'}]}];
+let AN=clone(DEF_ANIMS);
+try{const v=JSON.parse(ls.get('dot32:anims')||'null');if(Array.isArray(v)&&v.length&&v.every(a=>a&&typeof a.id==='string'&&Array.isArray(a.frames)&&a.frames.length))AN=v}catch(e){}
+const hex=c=>'#'+[0,1,2].map(i=>Math.round(c[i]).toString(16).padStart(2,'0')).join('');
+const unhex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16),255];
+const luma=c=>.299*c[0]+.587*c[1]+.114*c[2];
+const lin=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4};
+const lab=c=>{const r=lin(c[0]),g=lin(c[1]),b=lin(c[2]);const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);return[.2104542553*l+.793617785*m-.0040720468*s,1.9779984951*l-2.428592205*m+.4505937099*s,.0259040371*l+.7827717662*m-.808675766*s]};
+const dist=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const sc=()=>N/32;
+
+let src=null,srcIm=null,srcName='chibi',isSample=true,bgFound=null,rawInfo=null;
+const srcCanvas=document.createElement('canvas');
+let base=new Uint8ClampedArray(N*N*4),fin=new Uint8ClampedArray(N*N*4);
+const SIZES=[32,64,128],editsBy={32:new Map(),64:new Map(),128:new Map()},undoBy={32:[],64:[],128:[]},rigBy={32:null,64:null,128:null};
+/* 레이어: 바탕(변환 결과 + 손본 칸) 위에 크기마다 따로 쌓는 레이어. L[0]이 바탕 바로 위. act = 지금 그리는 레이어('base' 또는 id). */
+const newLy=()=>({bv:true,act:'base',L:[]}),lyBy={32:newLy(),64:newLy(),128:newLy()};let ly=lyBy[32];
+const stored=ls.get('dot32:step');
+let edits=editsBy[32],undoSt=undoBy[32],tool='pen',cur=[59,35,22,255],cur2=[255,255,255,255],mode=['convert','rig','anim'].includes(stored)?stored:'convert';
+/* 다시 실행 기록: 단계(그리기·골격·동작)마다 따로. 새로 고치면 비워요. */
+let redoSt=[],rigRedo=[],aRedo=[];
+/* 애니메이션 공간의 도구: pose = 부위 옮기기, pen·erase·pick = 이 장 칸 고치기 */
+let aTool='pose';
+let rigUndo=[],rsel=null,gCand=null,R=null,rigDirty=true,pending=null,dragG=null,dragE=null,dragA=null,dragJ=null,dragR=null,anim=AN[0].id,selK='head',aUndo=[];
+const view={bg:1,grid:true,orig:false,parts:true,onion:true,bones:true};
+const lcd=$('lcd'),lx=lcd.getContext('2d');
