@@ -300,6 +300,7 @@ td code{font-size:14px;background:var(--panel);padding:2px 6px;border-radius:6px
         <div class="row frow">
           <button class="btn" id="aUndo" type="button">되돌리기</button>
           <button class="btn" id="fReset" type="button">이 장 처음 자세로</button>
+          <button class="btn" id="jReset" type="button" title="옮긴 관절 점을 모두 처음 위치로">관절 처음 위치로</button>
           <button class="btn" id="prevF" type="button" hidden>이전 장</button><button class="btn" id="nextF" type="button" hidden>다음 장</button>
           <label class="chk" id="fineL"><input type="checkbox" id="fine">1픽셀씩</label>
         </div>
@@ -576,7 +577,7 @@ let base=new Uint8ClampedArray(N*N*4),fin=new Uint8ClampedArray(N*N*4);
 const editsBy={32:new Map(),64:new Map()},undoBy={32:[],64:[]},rigBy={32:null,64:null};
 const stored=ls.get('dot32:step');
 let edits=editsBy[32],undoSt=undoBy[32],tool='view',cur=[59,35,22,255],mode=['convert','rig','anim','engine'].includes(stored)?stored:'anim';
-let rigUndo=[],rsel=null,gCand=null,R=null,rigDirty=true,pending=null,dragG=null,dragE=null,dragA=null,anim=AN[0].id,selK='head',aUndo=[];
+let rigUndo=[],rsel=null,gCand=null,R=null,rigDirty=true,pending=null,dragG=null,dragE=null,dragA=null,dragJ=null,anim=AN[0].id,selK='head',aUndo=[];
 const view={bg:0,grid:true,orig:false,parts:true,onion:true,bones:true};
 const lcd=$('lcd'),lx=lcd.getContext('2d');
 
@@ -924,9 +925,11 @@ function boneDefs(){
   if(x1<0)continue;const cx=(x0+x1+1)/2;
   /* 팔: 위 가운데가 어깨, 아래 가운데가 끝 / 다리: 위 가운데가 엉덩이, 아래 가운데가 끝 / 귀: 머리에 붙은 아래 가운데가 뿌리, 위 가운데가 끝 */
   if(part[0]==='a'||part[0]==='l')out[part]={j:[cx,y0],e:[cx,y1+1]};
-  else out[part]={j:[cx,y1+1],e:[cx,y0]}}
+  else out[part]={j:[cx,y1+1],e:[cx,y0]};
+  const jo=rigBy[N]&&rigBy[N].joints&&rigBy[N].joints[part];if(jo){out[part].j=jo.slice();out[part].moved=true}}
  return out;
 }
+const jointPos=(fr,m,part,pt)=>{const s=sc(),rt=fr.root||[0,0],o=off(fr,part);return[m+Math.round(rt[0]*s)+o[0]+pt[0],m+Math.round(rt[1]*s)+o[1]+pt[1]]};
 function drawBones(fr,m,e,lw){
  const s=sc(),rt=fr.root||[0,0],ox=m+Math.round(rt[0]*s),oy=m+Math.round(rt[1]*s),defs=boneDefs(),sel=new Set(GROUP[selK]||[selK]);
  const P=(part,pt)=>{const o=off(fr,part);return[e(ox+o[0]+pt[0]),e(oy+o[1]+pt[1])]};
@@ -937,7 +940,8 @@ function drawBones(fr,m,e,lw){
   lx.strokeStyle=col;lx.lineWidth=(on?4:3)*lw;lx.beginPath();lx.moveTo(a[0],a[1]);lx.lineTo(b[0],b[1]);lx.stroke();
   lx.fillStyle=col;lx.beginPath();lx.arc(b[0],b[1],2.5*lw,0,7);lx.fill();
   lx.fillStyle='#ffffff';lx.beginPath();lx.arc(a[0],a[1],(on?6:5)*lw,0,7);lx.fill();
-  lx.fillStyle=col;lx.beginPath();lx.arc(a[0],a[1],(on?4:3)*lw,0,7);lx.fill()}
+  lx.fillStyle=col;lx.beginPath();lx.arc(a[0],a[1],(on?4:3)*lw,0,7);lx.fill();
+  if(d.moved){lx.strokeStyle='#1b0f17';lx.lineWidth=1.5*lw;lx.beginPath();lx.arc(a[0],a[1],(on?8.5:7.5)*lw,0,7);lx.stroke()}}
  lx.globalAlpha=1;lx.lineCap='butt';
 }
 function renderAnim(B,lw){
@@ -1016,6 +1020,7 @@ function renderAnimSeg(){const ps=$('poseAnim');ps.textContent='';for(const a of
 const syncPlay=()=>{$('playBtn').textContent=playing?'멈춤':'재생';$('posePlay').textContent=playing?'■ 멈춤':'▶ 재생'};
 $('poseAnim').addEventListener('change',e=>{anim=e.target.value;fi=0;acc=0;refreshAnim()});
 $('posePlay').onclick=()=>$('playBtn').click();
+$('jReset').onclick=()=>{const r=rigBy[N];if(!r||!r.joints)return;pushA();delete r.joints;saveSoon();refreshAnim()};
 $('fReset').onclick=()=>{const fr=curF();if(!OFFKEYS.some(k=>fr[k]))return;editA(()=>{for(const k of OFFKEYS)delete fr[k]})};
 const offTxt=v=>{if(!v)return '';const f=n=>Math.abs(n)%1?Math.abs(n).toFixed(1):Math.abs(n);return (v[0]?(v[0]<0?'←':'→')+f(v[0]):'')+(v[1]?(v[1]<0?'↑':'↓')+f(v[1]):'')};
 $('playBtn').onclick=()=>{playing=!playing;acc=0;syncPlay()};
@@ -1024,7 +1029,8 @@ $('flip').addEventListener('change',drawStage);
 
 /* ---------- 3단계 편집 ---------- */
 const saveA=()=>ls.set('dot32:anims',JSON.stringify(AN));
-const pushA=()=>{aUndo.push(JSON.stringify({AN,anim,fi}));if(aUndo.length>80)aUndo.shift()};
+const jointsNow=()=>({32:rigBy[32]&&rigBy[32].joints||null,64:rigBy[64]&&rigBy[64].joints||null});
+const pushA=()=>{aUndo.push(JSON.stringify({AN,anim,fi,J:jointsNow()}));if(aUndo.length>80)aUndo.shift()};
 const curF=()=>{const a=curA();return a.frames[fi%a.frames.length]};
 const step=()=>N===64&&$('fine').checked?.5:1;
 function setOff(fr,k,v){v=v.map(n=>clamp(Math.round(n*2)/2,-8,8));if(!v[0]&&!v[1])delete fr[k];else fr[k]=v}
@@ -1060,7 +1066,7 @@ function syncInspector(){
  const hasEar=!!(R&&(R.cnt[PARTS.indexOf('earL')]||R.cnt[PARTS.indexOf('earR')]));if(!hasEar&&/^ear/.test(selK))selK='head';
  for(const b of $('partSeg').querySelectorAll('button')){b.setAttribute('aria-pressed',String(b.dataset.p===selK));if('ear' in b.dataset)b.hidden=!hasEar;let sm=b.querySelector('small');const t=offTxt(fr[b.dataset.p]);if(t&&!sm){sm=document.createElement('small');b.appendChild(sm)}if(sm)sm.textContent=t}
  {const a=curA();$('poseFr').textContent=`${fi%a.frames.length+1} / ${a.frames.length}장 · ${a.frames[fi%a.frames.length].d}ms`}
- $('fReset').disabled=!OFFKEYS.some(k=>fr[k]);
+ $('fReset').disabled=!OFFKEYS.some(k=>fr[k]);$('jReset').disabled=!(rigBy[N]&&rigBy[N].joints&&Object.keys(rigBy[N].joints).length);
  $('fineL').hidden=N!==64;
  const v=fr[selK]||[0,0];$('selOff').textContent=`${PNAME[selK]} (${v[0]}, ${v[1]})`;
  $('aUndo').disabled=!aUndo.length;$('fDel').disabled=a.frames.length<2;$('fLeft').disabled=fi===0;$('fRight').disabled=fi>=a.frames.length-1;
@@ -1071,7 +1077,7 @@ for(const b of $('dpad').querySelectorAll('button'))b.onclick=()=>{const [dx,dy]
 $('partSeg').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;selK=b.dataset.p;render();syncInspector()});
 $('prevF').onclick=()=>{pause();const n=curA().frames.length;fi=(fi-1+n)%n;refreshAnim()};
 $('nextF').onclick=()=>{pause();fi=(fi+1)%curA().frames.length;refreshAnim()};
-$('aUndo').onclick=()=>{if(!aUndo.length)return;const s=JSON.parse(aUndo.pop());AN=s.AN;anim=s.anim;fi=s.fi;saveA();refreshAnim()};
+$('aUndo').onclick=()=>{if(!aUndo.length)return;const s=JSON.parse(aUndo.pop());AN=s.AN;anim=s.anim;fi=s.fi;if(s.J)for(const n of [32,64])if(rigBy[n]){if(s.J[n])rigBy[n].joints=s.J[n];else delete rigBy[n].joints}saveA();saveSoon();refreshAnim()};
 $('aName').addEventListener('change',e=>{const v=e.target.value.trim().slice(0,16);if(!v){e.target.value=curA().name;return}editA(()=>{curA().name=v})});
 $('aLoop').addEventListener('change',e=>editA(()=>{curA().loop=e.target.checked}));
 function newId(){let k=1;while(AN.some(a=>a.id==='anim'+k))k++;return'anim'+k}
@@ -1242,6 +1248,8 @@ function flood(p){const i0=p.y*N+p.x,t=[...fin.slice(i0*4,i0*4+4)],same=i=>(fin[
 lcd.addEventListener('pointerdown',e=>{
  if(paintMode()){e.preventDefault();pause();ensureRig();if(fpTool!=='pick')pushA();paintA=true;try{lcd.setPointerCapture(e.pointerId)}catch(err){}paintAt(e);return}
  if(mode==='anim'){e.preventDefault();pause();ensureRig();const fr=curF(),C=composite(fr),p=posG(e,C.V),X=Math.floor(p.x),Y=Math.floor(p.y);
+  if(view.bones){const defs=boneDefs(),rad=Math.max(1,13/p.cell);let best=null,bd=rad;for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const q=jointPos(fr,C.m,part,d.j),dd=Math.hypot(q[0]-p.x,q[1]-p.y);if(dd<=bd){bd=dd;best={part,d}}}
+   if(best){selK=best.part;const r=rigBy[N];dragJ={part:best.part,V:C.V,sx:p.x,sy:p.y,orig:best.d.j.slice(),prev:JSON.stringify(r.joints||null),pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();syncInspector();return}}
   const id=X>=0&&Y>=0&&X<C.V&&Y<C.V?C.ids[Y*C.V+X]:0;
   if(id>0&&id<=PARTS.length){const part=PARTS[id-1];if(!(GROUP[selK]&&GROUP[selK].includes(part)))selK=part}
   dragA={k:selK,sx:p.x,sy:p.y,V:C.V,orig:(fr[selK]||[0,0]).slice(),pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}
@@ -1260,12 +1268,14 @@ lcd.addEventListener('pointerdown',e=>{
 });
 lcd.addEventListener('pointermove',e=>{
  if(paintA){if(fpTool!=='pick')paintAt(e);return}
+ if(mode==='anim'&&dragJ){const p=posG(e,dragJ.V),nx=clamp(Math.round((dragJ.orig[0]+p.x-dragJ.sx)*2)/2,0,N),ny=clamp(Math.round((dragJ.orig[1]+p.y-dragJ.sy)*2)/2,0,N),r=rigBy[N],cur=r.joints&&r.joints[dragJ.part];
+  if(cur&&cur[0]===nx&&cur[1]===ny)return;if(!dragJ.pushed){pushA();dragJ.pushed=true}r.joints=r.joints||{};r.joints[dragJ.part]=[nx,ny];render();return}
  if(mode==='anim'){if(!dragA)return;const p=posG(e,dragA.V),s=sc(),st=step(),du=Math.round((p.x-dragA.sx)/(s*st))*st,dv=Math.round((p.y-dragA.sy)/(s*st))*st,fr=curF(),v=fr[dragA.k]||[0,0],nv=[dragA.orig[0]+du,dragA.orig[1]+dv];
   if(clamp(nv[0],-8,8)===v[0]&&clamp(nv[1],-8,8)===v[1])return;if(!dragA.pushed){pushA();dragA.pushed=true}setOff(fr,dragA.k,nv);render();drawStage();syncInspector();return}
  if(mode==='rig'){if(dragE&&dragE.size){const p=posF(e),r=rigBy[N],before=JSON.stringify([r.eyeR,r.mouthR]);if(dragE.k==='m')resizeMouthTo(r,p.x,p.y);else resizeEyeTo(r,dragE.k,p.x,p.y);if(JSON.stringify([r.eyeR,r.mouthR])!==before){r.mf=true;rigChanged()}return}
   if(dragE){const p=posF(e),r=rigBy[N],rc=faceRect(r,dragE.k),nx=dragE.x0+Math.round(p.x-dragE.sx),ny=dragE.y0+Math.round(p.y-dragE.sy);if(nx!==rc.x0||ny!==rc.y0){rc.x0=nx;rc.y0=ny;clampRect(rc);r.mf=true;rigChanged()}return}if(!dragG&&gCand&&gCand.k){const p=posF(e);if(Math.hypot(p.x-gCand.sx,p.y-gCand.sy)>.6){dragG=gCand.k;pushRig()}}if(dragG){const p=posF(e);setGuide(dragG,['neck','hip','armT','armB','ear'].includes(dragG)?p.y:p.x)}return}
  if(!drawing)return;const p=cellAt(e);if(!p||(p.x===last.x&&p.y===last.y))return;line(last,p);last=p;commit()});
-const stop=()=>{drawing=false;gCand=null;if(paintA){paintA=null;saveA();refreshAnim()}if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}};
+const stop=()=>{drawing=false;gCand=null;if(paintA){paintA=null;saveA();refreshAnim()}if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
 lcd.addEventListener('pointerup',stop);lcd.addEventListener('pointercancel',stop);
 
 $('bBg').onclick=()=>{view.bg=(view.bg+1)%BGS.length;render()};
