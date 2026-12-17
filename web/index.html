@@ -83,17 +83,12 @@
     <button type="button" class="tb only-a" data-a="erase" title="이 장 칸 지우기 (E)" aria-label="이 장 지우개"><svg><use href="#i-erase"/></svg><kbd>E</kbd></button>
     <button type="button" class="tb only-a" data-a="pick" title="스포이드 (I)" aria-label="이 장 스포이드"><svg><use href="#i-pick"/></svg><kbd>I</kbd></button>
     <span class="tbsp"></span>
-    <div class="colors not-r" aria-label="주색과 보조색">
-      <label class="c1" title="주색 (왼쪽 버튼)"><input type="color" id="curC" value="#3b2316" aria-label="주색"></label>
-      <label class="c2" title="보조색 (오른쪽 버튼)"><input type="color" id="curC2" value="#ffffff" aria-label="보조색"></label>
-      <button type="button" class="cx" id="swapC" title="주색·보조색 바꾸기 (X)" aria-label="주색과 보조색 바꾸기"><svg><use href="#i-swap"/></svg></button>
-    </div>
   </aside>
 
   <!-- 가운데: 도구 옵션 줄 · 캔버스 · 상태 줄 -->
   <main class="center">
     <div class="ctx" id="ctx" aria-label="도구 옵션">
-      <div class="cg only-c" data-for="pen erase fill line rect">
+      <div class="cg only-c flow" data-for="pen erase fill line rect">
         <span class="cl">붓</span>
         <div class="seg mini" id="brSize"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button></div>
         <span class="cl">무늬</span>
@@ -102,6 +97,11 @@
         </div>
         <button type="button" class="tg" id="mirX" aria-pressed="false" title="좌우 대칭으로 같이 그리기">좌우 대칭</button>
         <canvas id="brPrev" class="brprev" title="지금 붓으로 그은 모습" aria-label="붓 미리보기"></canvas>
+      </div>
+      <div class="colors not-r" aria-label="주색과 보조색">
+        <label class="c1" title="주색 (왼쪽 버튼)"><input type="color" id="curC" value="#3b2316" aria-label="주색"></label>
+        <label class="c2" title="보조색 (오른쪽 버튼)"><input type="color" id="curC2" value="#ffffff" aria-label="보조색"></label>
+        <button type="button" class="cx" id="swapC" title="주색·보조색 바꾸기 (X)" aria-label="주색과 보조색 바꾸기"><svg><use href="#i-swap"/></svg></button>
       </div>
       <div class="cg only-c" data-for="sel lasso wand">
         <div class="seg mini" id="selModeSeg" aria-label="선택 방식"><button type="button" data-v="new" title="새로 고르기">새로</button><button type="button" data-v="add" title="지금 선택에 더하기 (Shift)">＋ 더하기</button><button type="button" data-v="sub" title="지금 선택에서 빼기 (Alt)">− 빼기</button></div>
