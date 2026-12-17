@@ -47,6 +47,7 @@ function render(){
  if(r&&rsel&&!/^(eye|mouth)/.test(rsel)){const pi=PARTS.indexOf(rsel)+1;lx.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<N*N;i++){if(!fin[i*4+3]||R.pm[i]===pi)continue;lx.fillRect(...cell(i%N,(i/N)|0))}}
  if(view.grid)for(let k=1;k<N;k++){lx.fillStyle=k%8?B.g:B.g8;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}
  if(mode==='convert'&&tool==='swap'&&swapHover&&swapHover.pl.show&&!view.orig){const m=swapHover.pl.show.m;lx.fillStyle='rgba(212,20,90,.5)';for(let i=0;i<N*N;i++)if(m[i])lx.fillRect(...cell(i%N,(i/N)|0));lx.strokeStyle='#d4145a';lx.lineWidth=2*lw;const [hx,hy,hw,hh]=cell(swapHover.p.x,swapHover.p.y);lx.strokeRect(hx,hy,hw,hh)}
+ {const pv=mode==='convert'&&!view.orig&&pmPreview();if(pv&&pv.size){lx.fillStyle='rgba(212,20,90,.55)';for(let i=0;i<N*N;i++){const q=i*4;if(fin[q+3]&&pv.has(hex([fin[q],fin[q+1],fin[q+2]])))lx.fillRect(...cell(i%N,(i/N)|0))}}}
  if(mode==='convert'&&sel&&!view.orig){/* 선택 테두리: 고른 칸과 안 고른 칸 사이 변만 그어요 */
   lx.beginPath();for(let y=0;y<sel.h;y++)for(let x=0;x<sel.w;x++){if(!sel.m[y*sel.w+x])continue;const X=sel.x+x,Y=sel.y+y,on=(a,b)=>a>=0&&b>=0&&a<sel.w&&b<sel.h&&sel.m[b*sel.w+a];
    if(!on(x,y-1)){lx.moveTo(e(X),e(Y));lx.lineTo(e(X+1),e(Y))}if(!on(x,y+1)){lx.moveTo(e(X),e(Y+1));lx.lineTo(e(X+1),e(Y+1))}if(!on(x-1,y)){lx.moveTo(e(X),e(Y));lx.lineTo(e(X),e(Y+1))}if(!on(x+1,y)){lx.moveTo(e(X+1),e(Y));lx.lineTo(e(X+1),e(Y+1))}}
@@ -126,7 +127,7 @@ function sideConvert(cols){
  const list=[...cols.keys()].sort((a,b)=>luma(unhex(a))-luma(unhex(b)));palButtons($('pal'),list);$('palN').textContent=list.length+'색';
  $('edNote').textContent=(tool==='view'?'끌어서 화면을 옮겨요. 다른 도구에서도 Space를 누른 채 끌면 돼요.':isSelTool(tool)?'손을 떼면 메뉴가 떠요. 고른 곳 안쪽을 끌면 옮겨요. 두 손가락으로 화면을 옮기고 확대해요. 화살표 1칸 · Ctrl+C/V · Delete · Esc.':tool==='swap'?(swapHover&&swapHover.pl.show?`누르면 분홍으로 표시된 ${swapHover.pl.show.n}칸이 주색으로 바뀌어요.`:'주색(새 색)을 고르고, 그림에서 바꿀 색을 눌러요. 올리면 바뀔 칸이 분홍으로 보여요.'):tool==='pick'?'누르면 그 색을 주색으로, 오른쪽 버튼은 보조색으로 골라요.':tool==='line'||tool==='rect'?'끌어서 그려요. 오른쪽 버튼은 보조색이에요.':'')+(edits.size?` 손본 칸 ${edits.size}개는 변환 설정을 바꿔도 남아요.`:'');
  syncUndo();$('clearEd').disabled=!edits.size;
- renderRamp();renderLayers();sideSel();
+ renderRamp();renderLayers();sideSel();renderPal(cols);
 }
 function knobPos(r){const b=N,[aT,aB]=armRows(r),k={neck:[b-1.2,r.neck],hip:[r.armL+(r.armR-r.armL)*.22,r.hip],armL:[r.armL,(aT+aB)/2],armR:[r.armR,(aT+aB)/2],split:[r.split,(r.hip+b)/2],armT:[Math.max(.8,r.armL*.4),aT],armB:[Math.max(.8,r.armL*.4),aB]};
  if(aB>=N)k.armB[1]=N-.8;if(r.ear>0){k.ear=[1.2,r.ear];k.earX=[r.earX,r.ear/2]}return k}

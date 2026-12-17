@@ -158,6 +158,7 @@
     <!-- 그리기: 색 · 레이어 · 이미지 변환 -->
     <div class="tabs only-c" data-tabs="c" role="tablist">
       <button type="button" data-tab="color" aria-pressed="true">색</button>
+      <button type="button" data-tab="pm" aria-pressed="false" title="팔레트 합치기">팔레트</button>
       <button type="button" data-tab="layers" aria-pressed="false">레이어</button>
       <button type="button" data-tab="conv" aria-pressed="false">이미지 변환</button>
     </div>
@@ -174,6 +175,25 @@
         <h3>손본 칸</h3>
         <p class="note" id="lyNow"></p>
         <div class="row"><button class="sb" id="clearEd" type="button">바탕에서 손본 칸 모두 지우기</button></div>
+      </section>
+
+      <section class="pane" data-pane="pm">
+        <h3>그림에 쓴 색 <small class="note" id="pmN"></small></h3>
+        <div class="seg mini" id="pmSort" aria-label="색 정렬"><button type="button" data-v="lum">밝기순</button><button type="button" data-v="hue">색조순</button><button type="button" data-v="cnt">많이 쓴 순</button></div>
+        <div class="pal pmgrid" id="pmGrid" aria-label="합칠 색 고르기"></div>
+        <p class="hint">합칠 색을 눌러 골라요. 다시 누르면 빠져요. 바뀔 칸은 그림에 분홍으로 보여요.</p>
+        <div id="pmSelBox" hidden>
+          <h3>고른 색 <small class="note" id="pmSelN"></small></h3>
+          <div class="pal" id="pmSel"></div>
+          <p class="hint">굵은 테두리 색이 남는 색(대표색)이에요. 다른 색을 누르면 대표색이 바뀌어요.</p>
+          <div class="row"><button class="btn pri" id="pmGo" type="button">합치기</button><button class="sb" id="pmClear" type="button">고르기 풀기</button></div>
+        </div>
+        <h3>비슷한 색 추천</h3>
+        <div class="f"><div class="lab"><span>비슷한 정도</span><output id="pmTolV"></output></div><input type="range" id="pmTol" min="1" max="20" step="1" value="6"></div>
+        <p class="note" id="pmGroupN"></p>
+        <div id="pmGroups" class="pmgroups"></div>
+        <div class="row"><button class="sb" id="pmAll" type="button">추천 묶음 모두 합치기</button></div>
+        <p class="hint">줄마다 맨 앞(굵은 테두리)이 많이 쓴 색이라 남는 색이에요. 줄의 색을 누르면 위 '고른 색'으로 옮겨져 대표색을 바꿔 합칠 수 있어요. 합치기는 모든 레이어에 적용돼요.</p>
       </section>
 
       <section class="pane" data-pane="layers" id="lyPanel">
@@ -408,6 +428,7 @@
 <script src="js/rig.js"></script>
 <script src="js/view.js"></script>
 <script src="js/edit.js"></script>
+<script src="js/palette.js"></script>
 <script src="js/input.js"></script>
 <script src="js/works.js"></script>
 </body>

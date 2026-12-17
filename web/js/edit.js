@@ -32,7 +32,7 @@ const tabSel={c:'color',a:'pose'};try{Object.assign(tabSel,JSON.parse(ls.get('do
 function showTab(g,t){const bar=document.querySelector(`[data-tabs="${g}"]`);if(!bar)return;if(!bar.querySelector(`[data-tab="${t}"]`))t=bar.querySelector('[data-tab]').dataset.tab;tabSel[g]=t;ls.set('dot32:tabs',JSON.stringify(tabSel));
  for(const b of bar.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));
  for(const p of bar.nextElementSibling.querySelectorAll('.pane[data-pane]'))p.classList.toggle('on',p.dataset.pane===t);
- if(g==='a'&&mode==='anim')syncInspector()}
+ if(g==='a'&&mode==='anim')syncInspector();if(g==='c'&&mode==='convert'&&window.renderPal!==undefined)render()}
 for(const bar of document.querySelectorAll('[data-tabs]')){bar.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)showTab(bar.dataset.tabs,b.dataset.tab)});showTab(bar.dataset.tabs,tabSel[bar.dataset.tabs])}
 /* 되돌리기·다시 실행: 작업 공간마다 그 공간의 기록을 써요(Ctrl+Z · Ctrl+Y). */
 function undoNow(){if(mode==='convert')undoEdit();else if(mode==='rig')undoRig();else if(mode==='anim')undoAnim();syncUndo()}

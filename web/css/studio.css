@@ -129,7 +129,7 @@ body.drag .drop{display:grid}
 .chips i{flex:none;display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:3px}
 .chips small{font-size:11px;font-weight:700;color:var(--acc);margin-left:3px}.chips button[aria-pressed=true] small{color:inherit}
 .tabs{display:flex;gap:0;padding:0 6px;border-bottom:1px solid var(--line)}
-.tabs button{flex:1;height:34px;border:0;border-bottom:2px solid transparent;background:none;font-weight:600;font-size:13px;color:var(--muted)}
+.tabs button{flex:1;height:34px;white-space:nowrap;border:0;border-bottom:2px solid transparent;background:none;font-weight:600;font-size:13px;color:var(--muted)}
 .tabs button:hover{color:var(--ink)}
 .tabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--acc)}
 .tabbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
@@ -232,3 +232,12 @@ details[open]{padding-bottom:10px}
 .smgrid button{min-height:40px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);font-size:13px;font-weight:600;text-align:left}
 .smgrid button:hover:not(:disabled){border-color:var(--acc)}
 body:not([data-tool=wand]) [data-wand]{display:none}
+
+/* 팔레트 합치기 */
+.pmgrid{margin-top:8px;max-height:240px;overflow-y:auto;padding:3px}
+.sw.pick{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--acc)}
+.sw.rep{box-shadow:0 0 0 2px var(--panel),0 0 0 4.5px var(--ink)}
+.pmgroups{display:grid;gap:5px;margin-top:6px;max-height:260px;overflow-y:auto;padding:3px}
+.pmrow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--panel2)}
+.pmrow .sb{margin-left:auto;min-height:26px}
+@media (max-width:900px){.tabs button{font-size:12px;padding:0 2px}}
