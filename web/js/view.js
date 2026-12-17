@@ -7,9 +7,19 @@ function run(){
  base=new Uint8ClampedArray(N*N*4);
  rawInfo=null;
  if(bb){if(S.raw){rawInfo=rawFit(d,src.w,src.h,bb,base);if(S.rawClean)cleanUp(base)}else{downscale(d,src.w,src.h,bb,base);adjust(base);quantize(base);if(S.clean)cleanUp(base)}finishLines(base)}
+ syncOutlineLayer(!!bb);
  $('empty').hidden=!!bb;
  showBgInfo();showRawInfo();showMerge();commit();
  ls.set('dot32:set',JSON.stringify(S));
+}
+/* 외곽선을 '외곽선' 레이어(auto)로 떼어 내요: 바탕에는 외곽선 넣기 전 색을 돌려 놓고, 외곽선 칸만 레이어에 담아요.
+   이 레이어는 변환할 때마다 새로 만들어져서, 직접 그린 칸은 덮여요(고치려면 다른 레이어에 그려요). 외곽선이 없으면 레이어도 빠져요. */
+function syncOutlineLayer(has){
+ const i0=ly.L.findIndex(l=>l.auto==='outline');
+ if(!has||!olAdded||!olPre){if(i0>=0){if(ly.act===ly.L[i0].id)ly.act='base';ly.L.splice(i0,1);lyKey=''}return}
+ let L=ly.L[i0];if(!L){L={id:'Lol'+N,name:'외곽선',vis:true,auto:'outline',d:new Map()};ly.L.unshift(L);lyKey=''}
+ L.d=new Map();
+ for(let i=0;i<N*N;i++){if(!olAdded[i])continue;const p=i*4;if(base[p+3])L.d.set(i,[base[p],base[p+1],base[p+2],255]);base[p]=olPre[p];base[p+1]=olPre[p+1];base[p+2]=olPre[p+2];base[p+3]=olPre[p+3]}
 }
 let raf=0;const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(run)};
 function commit(){

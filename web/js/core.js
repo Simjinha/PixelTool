@@ -2,7 +2,7 @@ let N=32,W=512;
 const $=i=>document.getElementById(i);
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const clone=o=>JSON.parse(JSON.stringify(o));
-const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false,olW:'1',olCorner:'4',olTone:'one',olThin:false,olJag:false,rawClean:false,edgeCol:false,spike:false,darkUni:false,darkBoost:0,merge:0};
+const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false,olW:'1',olCorner:'4',olTone:'one',olThin:false,olJag:false,rawClean:false,edgeCol:false,spike:false,darkUni:false,darkBoost:0,merge:0,olLayer:true};
 let S={...DEF};
 try{Object.assign(S,JSON.parse(ls.get('dot32:set')||'{}'))}catch(e){}
 const PAL={

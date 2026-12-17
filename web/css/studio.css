@@ -161,7 +161,7 @@ details[open]{padding-bottom:10px}
 .lylist{list-style:none;margin:8px 0;padding:0;display:grid;gap:3px}
 .ly{display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);cursor:pointer}
 .ly.on{border-color:var(--acc);background:var(--acc2)}
-.ly .eye{flex:none;width:30px;height:26px;border:1px solid var(--line);border-radius:5px;background:var(--panel);font-size:13px}
+.ly .eye{flex:none;padding:0 6px;height:26px;white-space:nowrap;border:1px solid var(--line);border-radius:5px;background:var(--panel);font-size:13px}
 .ly .eye[aria-pressed=false]{opacity:.4}
 .ly canvas{flex:none;width:32px;height:32px;image-rendering:pixelated;border-radius:3px;background:repeating-conic-gradient(#d9d6de 0 25%,#fff 0 50%) 0 0/8px 8px}
 .ly .txt{flex:1;height:26px}

@@ -170,12 +170,15 @@ function mergeColors(o){const cnt=new Map();for(let p=0;p<N*N*4;p+=4){if(!o[p+3]
  for(const c of cs){let best=null,bd=th;for(const r of reps){const d=dist(c.L,r.L);if(d<=bd){bd=d;best=r}}if(best)to.set(c.k,best.k);else reps.push(c)}
  for(let p=0;p<N*N*4;p+=4){if(!o[p+3])continue;const t=to.get(o[p]<<16|o[p+1]<<8|o[p+2]);if(t!==undefined){o[p]=t>>16&255;o[p+1]=t>>8&255;o[p+2]=t&255}}
  mergeInfo={from:cs.length,to:reps.length}}
+/* 외곽선 레이어: 넣은 외곽선 칸(olAdded)과 넣기 전 그림(olPre)을 남겨 두면 run()이 외곽선을 따로 레이어로 떼어 내요. */
+let olAdded=null,olPre=null;
 function finishLines(o){
- mergeInfo=null;if(S.merge>0)mergeColors(o);
+ mergeInfo=null;olAdded=null;olPre=null;if(S.merge>0)mergeColors(o);
  if(S.darkUni||S.darkBoost>0)darkEmph(o);
  if(S.edgeCol||S.spike)edgeTidy(o,S.edgeCol,S.spike);
  const lc=()=>S.olAuto?darkest(o):unhex(S.olColor);
  if(S.olThin)tidyLines(o,lineMask(o,lc()),true,false);
- const added=outline(o);
+ olPre=S.olLayer!==false&&S.outline!=='none'?new Uint8ClampedArray(o):null;
+ const added=outline(o);olAdded=added;
  if(S.olJag){const M=lineMask(o,lc());if(added)for(let i=0;i<N*N;i++)if(added[i])M[i]=1;tidyLines(o,M,false,true)}
 }

@@ -193,8 +193,8 @@ $('rampSave').onclick=()=>{const r=rampOf(rampBase);if(ramps.some(x=>x.join()===
 /* 레이어 목록 */
 let lySeq=0;const newLid=()=>'L'+Date.now().toString(36)+(lySeq++);
 const lyIdx=()=>ly.L.findIndex(l=>l.id===ly.act);
-const serLy=o=>({bv:o.bv,act:o.act,L:o.L.map(l=>({id:l.id,name:l.name,vis:l.vis,d:[...l.d]}))});
-const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,d:new Map(l.d||[])}))};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
+const serLy=o=>({bv:o.bv,act:o.act,L:o.L.map(l=>({id:l.id,name:l.name,vis:l.vis,...(l.auto?{auto:l.auto}:{}),d:[...l.d]}))});
+const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,...(l.auto?{auto:String(l.auto)}:{}),d:new Map(l.d||[])}))};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
 const serU=u=>u instanceof Map?[...u]:u.all?{all:1,e:[...u.e],ly:serLy(u.ly)}:{li:u.li,m:[...u.m]};
 const deU=u=>{try{return Array.isArray(u)?new Map(u):u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly)}:{li:u.li,m:new Map(u.m)}}catch(e){return null}};
 function selectLayer(id){if(ly.act===id)return;dropFloat();ly.act=id;render()}
@@ -213,7 +213,7 @@ function renderLayers(){const ul=$('lyList'),rows=[...ly.L.map((l,i)=>({l,i})).r
   let k=0;for(let i=3;i<A.length;i+=4)if(A[i])k++;li.querySelector('.cnt').textContent=k+'칸'}
  const i=lyIdx();$('lyUp').disabled=i<0||i>=ly.L.length-1;$('lyDown').disabled=i<0;$('lyMerge').disabled=i<0;$('lyDel').disabled=i<0;
  sideLyNow()}
-function sideLyNow(){const L=actL();$('lyNow').textContent=`그리는 레이어: ${L?L.name:'바탕'}`+(ly.L.length?` (레이어 ${ly.L.length+1}장)`:'')+((L?!L.vis:!ly.bv)?' · 숨겨져 있어요':'')}
+function sideLyNow(){const L=actL();$('lyNow').textContent=`그리는 레이어: ${L?L.name:'바탕'}`+(ly.L.length?` (레이어 ${ly.L.length+1}장)`:'')+((L?!L.vis:!ly.bv)?' · 숨겨져 있어요':'')+(L&&L.auto==='outline'?' · 자동 외곽선 레이어라 변환 설정을 바꾸면 다시 만들어져요':'')}
 const lyOp=fn=>{dropFloat();pushUndo(true);fn();lyKey='';commit();saveSoon()};
 $('lyAdd').onclick=()=>lyOp(()=>{const l={id:newLid(),name:'레이어 '+(ly.L.length+1),vis:true,d:new Map()};ly.L.splice(lyIdx()+1,0,l);ly.act=l.id});
 $('lyDup').onclick=()=>lyOp(()=>{const L=actL(),A=layerArr(L),d=new Map();for(let i=0;i<N*N;i++)if(A[i*4+3])d.set(i,[A[i*4],A[i*4+1],A[i*4+2],255]);const l={id:newLid(),name:((L?L.name:'바탕')+' 복사').slice(0,24),vis:true,d};ly.L.splice(lyIdx()+1,0,l);ly.act=l.id});
