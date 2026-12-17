@@ -29,3 +29,4 @@ $('openAdj').onclick=openAdjust;
 $('ajMove').onclick=()=>{const t=$('adj').classList.toggle('top');$('ajMove').textContent=t?'아래로 옮기기':'위로 옮기기'};
 /* 창이 열려 있는 동안 캔버스는 보기만 해요(화면 옮기기·확대는 돼요) */
 lcd.addEventListener('pointerdown',e=>{if(!$('adj').hidden&&e.button!==1&&!spaceDown){e.stopImmediatePropagation();toast('색 조정 창을 닫으면 다시 그릴 수 있어요')}},true);
+SEL_ACTS.adjust=()=>{if(!sel)return;hideSelMenu();openAdjust()};
