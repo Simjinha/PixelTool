@@ -3,9 +3,9 @@ function syncUI(){
  for(const el of document.querySelectorAll('[data-k]')){const k=el.dataset.k;
   if(el.classList.contains('seg'))for(const b of el.children)b.setAttribute('aria-pressed',String(b.dataset.v===S[k]));
   else if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k]}
- $('tolV').textContent=S.tol;showMerge();$('darkBoostV').textContent=S.darkBoost?S.darkBoost+'%':'끔';$('padV').textContent=S.pad*sc()+'칸';$('thrV').textContent=S.thr+'%';$('kV').textContent=S.k+'색';
+ $('tolV').textContent=S.tol;showMerge();$('darkBoostV').textContent=S.darkBoost?S.darkBoost+'%':'끔';$('padV').textContent=padN()+'칸';$('thrV').textContent=S.thr+'%';$('kV').textContent=S.k+'색';
  const sg=v=>(v>0?'+':'')+v;$('satV').textContent=sg(S.sat);$('conV').textContent=sg(S.con);$('briV').textContent=sg(S.bri);
- document.body.classList.toggle('raw',!!S.raw);$('kRow').hidden=S.pal!=='auto';$('olWrap').hidden=S.olAuto;$('olOneRow').hidden=S.olTone==='shade';for(const el of document.querySelectorAll('.olx'))el.hidden=S.outline==='none';$('olToneHint').textContent=S.olTone==='shade'?'닿은 칸의 색을 어둡고 푸른빛 쪽으로 돌려 써요. 머리는 짙은 갈색, 옷은 짙은 파랑처럼 부분마다 선 색이 달라져 부드러워 보여요.':'외곽선을 한 색으로 둘러요.';$('methodHint').textContent=HINTS[S.method];
+ document.body.classList.toggle('raw',!!S.raw);$('kRow').hidden=S.pal!=='auto';$('olWrap').hidden=S.olAuto;$('olOneRow').hidden=S.olTone==='shade';for(const el of document.querySelectorAll('.olx'))el.hidden=S.outline==='none';$('olToneHint').textContent=S.olTone==='shade'?'닿은 칸의 색을 어둡고 푸른빛 쪽으로 돌려 써요. 머리는 짙은 갈색, 옷은 짙은 파랑처럼 부분마다 선 색이 달라져 부드러워 보여요.':'외곽선을 한 색으로 둘러요.';$('methodHint').textContent=HINTS[S.method];for(const el of document.querySelectorAll('.lfx'))el.hidden=S.method!=='edge';
 }
 for(const el of document.querySelectorAll('[data-k]')){const k=el.dataset.k;
  if(el.classList.contains('seg'))el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[k]=b.dataset.v;syncUI();schedule()});

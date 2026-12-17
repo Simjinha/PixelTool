@@ -228,7 +228,9 @@
           <div class="f"><span class="lab">세로 위치</span><div class="seg" data-k="align"><button type="button" data-v="bottom">바닥에 붙이기</button><button type="button" data-v="center">가운데</button></div></div>
           <div class="f not-raw"><span class="lab">한 칸의 색 고르기</span>
             <div class="seg" data-k="method"><button type="button" data-v="mode">대표색</button><button type="button" data-v="edge">윤곽 우선</button><button type="button" data-v="avg">평균</button><button type="button" data-v="center">가운데 점</button></div>
-            <p class="hint" id="methodHint"></p></div>
+            <p class="hint" id="methodHint"></p>
+            <label class="ck lfx"><input type="checkbox" data-k="lineFix">선을 1칸 굵기로 끊김 없이 잇기</label>
+            <p class="hint lfx">원본의 어두운 선을 가늘게 깎은 뒤 칸에 옮겨요. 선이 점선처럼 끊기거나 1·2칸으로 들쭉날쭉한 걸 막고, 눈 하이라이트처럼 작은 밝은 점도 살려요.</p></div>
           <div class="f not-raw"><div class="lab"><span>칸을 채우는 기준</span><output id="thrV"></output></div><input type="range" id="thr" data-k="thr" min="10" max="90" step="5"><p class="hint">칸 안에 그림이 이만큼 차 있어야 색을 넣어요. 낮추면 가는 선이 살아요.</p></div>
         </details>
 

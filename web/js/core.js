@@ -2,7 +2,7 @@ let N=32,W=512;
 const $=i=>document.getElementById(i);
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const clone=o=>JSON.parse(JSON.stringify(o));
-const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false,olW:'1',olCorner:'4',olTone:'one',olThin:false,olJag:false,rawClean:false,edgeCol:false,spike:false,darkUni:false,darkBoost:0,merge:0,olLayer:true};
+const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false,olW:'1',olCorner:'4',olTone:'one',olThin:false,olJag:false,rawClean:false,edgeCol:false,spike:false,darkUni:false,darkBoost:0,merge:0,olLayer:true,lineFix:true};
 let S={...DEF};
 try{Object.assign(S,JSON.parse(ls.get('dot32:set')||'{}'))}catch(e){}
 const PAL={
@@ -43,6 +43,8 @@ const lab=c=>{const r=lin(c[0]),g=lin(c[1]),b=lin(c[2]);const l=Math.cbrt(.41222
 const dist=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const sc=()=>N/32;
+/* 여백 칸 수: 32는 1칸씩, 64·128은 2칸씩까지만 늘려요(128에서 4칸은 그림이 너무 작아져요). */
+const padN=()=>S.pad*Math.min(sc(),2);
 
 let src=null,srcIm=null,srcName='chibi',isSample=true,bgFound=null,rawInfo=null;
 const srcCanvas=document.createElement('canvas');

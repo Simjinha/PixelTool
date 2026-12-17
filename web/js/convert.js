@@ -20,7 +20,7 @@ function removeBg(d,w,h){
 }
 function bbox(d,w,h){let x0=w,y0=h,x1=-1,y1=-1;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>=128){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}return x1<0?null:{x0,y0,x1:x1+1,y1:y1+1}}
 function downscale(d,w,h,bb,out){
- const P=S.pad*sc(),inner=N-2*P,bw=bb.x1-bb.x0,bh=bb.y1-bb.y0,k=Math.max(bw,bh)/inner;
+ const P=padN(),inner=N-2*P,bw=bb.x1-bb.x0,bh=bb.y1-bb.y0,k=Math.max(bw,bh)/inner;
  const cw=bw/k,ch=bh/k,ox=Math.round((N-cw)/2),oy=S.align==='bottom'?N-P-Math.ceil(ch):Math.round((N-ch)/2);
  for(let cy=0;cy<N;cy++)for(let cx=0;cx<N;cx++){
   const sx=bb.x0+(cx-ox)*k,sy=bb.y0+(cy-oy)*k;
@@ -38,6 +38,88 @@ function downscale(d,w,h,bb,out){
   const o=(cy*N+cx)*4;out[o]=c[0];out[o+1]=c[1];out[o+2]=c[2];out[o+3]=255;
  }
 }
+/* 선 살려 줄이기(윤곽 우선 + S.lineFix): 원본의 어두운 선을 원본 크기에서 뼈대(1px)로 깎아 칸에 옮겨요.
+   그래서 줄여도 선이 끊기지 않고 굵기가 1칸으로 고르게 나와요. 2칸 넘게 두꺼운 곳(눈동자 같은 면)은 덮은 비율로 채우고,
+   어두운 면 안의 작은 밝은 구멍(눈 하이라이트)은 살려요. 선 색은 덩어리마다 한 색이고, 거의 같은 검정은 하나로 합쳐요. */
+let lineFitOn=false;
+function lineFit(d,w,h,bb,out){
+ const P=padN(),inner=N-2*P,bw=bb.x1-bb.x0,bh=bb.y1-bb.y0,k=Math.max(bw,bh)/inner;
+ const cw=bw/k,ch=bh/k,ox=Math.round((N-cw)/2),oy=S.align==='bottom'?N-P-Math.ceil(ch):Math.round((N-ch)/2);
+ const WH=w*h,DK=110,opq=i=>d[i*4+3]>=128,lu=i=>.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+ const X0=Math.max(0,bb.x0-1),Y0=Math.max(0,bb.y0-1),X1=Math.min(w,bb.x1+1),Y1=Math.min(h,bb.y1+1);
+ const M=new Uint8Array(WH);for(let y=Y0;y<Y1;y++)for(let x=X0;x<X1;x++){const i=y*w+x;if(opq(i)&&lu(i)<DK)M[i]=1}
+ /* 어두운 덩어리(8방향). 칸 넓이의 35%보다 작은 건 잡티로 봐요. */
+ const comp=new Int32Array(WH).fill(-1),cA=[],cS=[];const minA=Math.max(2,.35*k*k);
+ for(let y=Y0;y<Y1;y++)for(let x=X0;x<X1;x++){const i0=y*w+x;if(!M[i0]||comp[i0]>=0)continue;const id=cA.length,st=[i0],px=[];comp[i0]=id;
+  while(st.length){const i=st.pop();px.push(i);const ix=i%w,iy=(i-ix)/w;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=ix+dx,Y=iy+dy;if(X<0||Y<0||X>=w||Y>=h)continue;const j=Y*w+X;if(M[j]&&comp[j]<0){comp[j]=id;st.push(j)}}}
+  cA.push(px.length);if(px.length<minA)for(const i of px){M[i]=0;comp[i]=-1}}
+ /* 선 굵기 재기(어두운 칸에서 밝은 곳까지 거리) */
+ const DT=new Float32Array(WH);
+ for(let y=Y0;y<Y1;y++)for(let x=X0;x<X1;x++){const i=y*w+x;if(!M[i])continue;let v=1e9;if(x>0)v=Math.min(v,DT[i-1]+1);if(y>0){v=Math.min(v,DT[i-w]+1);if(x>0)v=Math.min(v,DT[i-w-1]+1.414);if(x<w-1)v=Math.min(v,DT[i-w+1]+1.414)}DT[i]=Math.min(v,x>0&&y>0?v:1)}
+ for(let y=Y1-1;y>=Y0;y--)for(let x=X1-1;x>=X0;x--){const i=y*w+x;if(!M[i])continue;let v=DT[i];if(x<w-1)v=Math.min(v,DT[i+1]+1);if(y<h-1){v=Math.min(v,DT[i+w]+1);if(x<w-1)v=Math.min(v,DT[i+w+1]+1.414);if(x>0)v=Math.min(v,DT[i+w-1]+1.414)}DT[i]=v}
+ /* 덩어리마다 선 색: 가장자리(번진 회색)를 빼고 속 칸만 평균 */
+ for(let c=0;c<cA.length;c++)cS.push([0,0,0,0,0,0,0,0]);
+ for(let y=Y0;y<Y1;y++)for(let x=X0;x<X1;x++){const i=y*w+x;if(!M[i])continue;const s=cS[comp[i]],q=i*4,o=DT[i]>=2?0:4;s[o]+=d[q];s[o+1]+=d[q+1];s[o+2]+=d[q+2];s[o+3]++}
+ const cCol=cS.map(s=>s[3]?[s[0]/s[3],s[1]/s[3],s[2]/s[3]]:s[7]?[s[4]/s[7],s[5]/s[7],s[6]/s[7]]:null);
+ {let big=-1;for(let c=0;c<cA.length;c++)if(cCol[c]&&(big<0||cA[c]>cA[big]))big=c;if(big>=0){const BL=lab(cCol[big]);for(let c=0;c<cA.length;c++)if(cCol[c]&&(dist(lab(cCol[c]),BL)<=.08*.08))cCol[c]=cCol[big]}}
+ /* 뼈대(Zhang–Suen) */
+ const SK=new Uint8Array(M);let pts=[];for(let y=Y0;y<Y1;y++)for(let x=X0;x<X1;x++)if(SK[y*w+x])pts.push(y*w+x);
+ const g=(x,y)=>x>=0&&y>=0&&x<w&&y<h?SK[y*w+x]:0;
+ for(let ch2=true,it=0;ch2&&it<200;it++){ch2=false;for(const pass of [0,1]){const del=[];
+  for(const i of pts){if(!SK[i])continue;const x=i%w,y=(i-x)/w,P2=g(x,y-1),P3=g(x+1,y-1),P4=g(x+1,y),P5=g(x+1,y+1),P6=g(x,y+1),P7=g(x-1,y+1),P8=g(x-1,y),P9=g(x-1,y-1),B=P2+P3+P4+P5+P6+P7+P8+P9;if(B<2||B>6)continue;
+   const sq=[P2,P3,P4,P5,P6,P7,P8,P9,P2];let a=0;for(let t=0;t<8;t++)if(!sq[t]&&sq[t+1])a++;if(a!==1)continue;
+   if(pass===0?(P2&&P4&&P6)||(P4&&P6&&P8):(P2&&P4&&P8)||(P2&&P6&&P8))continue;del.push(i)}
+  for(const i of del)SK[i]=0;if(del.length)ch2=true}pts=pts.filter(i=>SK[i])}
+ /* 뼈대 잔가지 다듬기: 끝점에서 갈림길까지가 짧은 가지만 지워요(짧은 선 자체는 남겨요). */
+ {const np=Math.max(2,Math.round(k*.6)),nb=i=>{const x=i%w,y=(i-x)/w,r=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if((dx||dy)&&g(x+dx,y+dy))r.push((y+dy)*w+x+dx);return r};
+  for(const e of pts){if(!SK[e]||nb(e).length!==1)continue;const path=[e];let cur=e,prev=-1,junc=false;
+   while(path.length<=np){const n=nb(cur).filter(j=>j!==prev&&!path.includes(j));if(nb(cur).length>=3&&cur!==e){junc=true;path.pop();break}if(n.length!==1){if(n.length>1){junc=true;path.pop()}break}prev=cur;cur=n[0];path.push(cur)}
+   if(junc)for(const i of path)SK[i]=0}
+  pts=pts.filter(i=>SK[i])}
+ /* 칸이 선 굵기보다 훨씬 크면(작은 크기로 줄일 때) 선이 그림을 뒤덮으니 원래 방식으로 돌려요. */
+ {const ws=pts.filter(i=>SK[i]).map(i=>DT[i]*2).sort((a,b)=>a-b);lineFitOn=ws.length>0&&ws[ws.length>>1]>=k*.8;if(!lineFitOn)return false}
+ /* 어두운 면 안의 작은 밝은 구멍(4방향 덩어리, 투명·바깥과 안 닿음, 칸 넓이 8배 이하) */
+ const HO=new Uint8Array(WH);{const seen=new Uint8Array(WH),maxA=8*k*k;
+  for(let y=Y0;y<Y1;y++)for(let x=X0;x<X1;x++){const i0=y*w+x;if(seen[i0]||M[i0]||!opq(i0))continue;const st=[i0],px=[];seen[i0]=1;let open=false;
+   while(st.length){const i=st.pop();px.push(i);const ix=i%w,iy=(i-ix)/w;for(const [X,Y] of [[ix-1,iy],[ix+1,iy],[ix,iy-1],[ix,iy+1]]){if(X<X0||Y<Y0||X>=X1||Y>=Y1){open=true;continue}const j=Y*w+X;if(M[j]||seen[j])continue;if(!opq(j)){open=true;continue}seen[j]=1;st.push(j)}}
+   if(!open&&px.length<=maxA)for(const i of px)HO[i]=1}}
+ /* 선 둘레 2px의 번진 회색(안티에일리어싱)은 칸 색을 고를 때 되도록 빼요. */
+ const HL=new Uint8Array(WH);for(let y=Y0;y<Y1;y++)for(let x=X0;x<X1;x++){const i=y*w+x;if(!M[i])continue;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<w&&Y<h)HL[Y*w+X]=1}}
+ /* 칸마다 셈 */
+ const C=N*N,dcol=new Array(C).fill(null),weak=new Uint8Array(C),line=new Uint8Array(C),thick=new Uint8Array(C),hole=new Uint8Array(C),lc=new Int32Array(C).fill(-1),fill=new Array(C).fill(null);
+ const cellOf=(x,y)=>{const cx=Math.floor((x-bb.x0)/k+ox+1e-6),cy=Math.floor((y-bb.y0)/k+oy+1e-6);return cx>=0&&cy>=0&&cx<N&&cy<N?cy*N+cx:-1};
+ for(let cy=0;cy<N;cy++)for(let cx=0;cx<N;cx++){
+  const sx=bb.x0+(cx-ox)*k,sy=bb.y0+(cy-oy)*k;
+  const ax0=Math.floor(sx+1e-6),ay0=Math.floor(sy+1e-6),ax1=Math.max(ax0+1,Math.ceil(sx+k-1e-6)),ay1=Math.max(ay0+1,Math.ceil(sy+k-1e-6));
+  const x0=Math.max(0,ax0),y0=Math.max(0,ay0),x1=Math.min(w,ax1),y1=Math.min(h,ay1);if(x1<=x0||y1<=y0)continue;
+  const tot=(ax1-ax0)*(ay1-ay0),DB=new Map(),B=new Map(),B2=new Map(),HB=new Map(),cv=new Map();let opc=0,dk=0,mx=0,hn=0;
+  const add=(m,i)=>{const q=i*4,r=d[q],g2=d[q+1],b=d[q+2],key=(r>>4)<<8|(g2>>4)<<4|(b>>4);let e=m.get(key);if(!e)m.set(key,e=[0,0,0,0]);e[0]++;e[1]+=r;e[2]+=g2;e[3]+=b};
+  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=y*w+x;if(!opq(i))continue;opc++;
+   if(M[i]){dk++;add(DB,i);if(DT[i]>mx)mx=DT[i];cv.set(comp[i],(cv.get(comp[i])||0)+1)}else{add(HL[i]?B2:B,i);if(HO[i]){hn++;add(HB,i)}}}
+  const ci=cy*N+cx,mode=m=>{let b=null;for(const e of m.values())if(!b||e[0]>b[0])b=e;return b?[b[1]/b[0],b[2]/b[0],b[3]/b[0]]:null};
+  let bc=-1,bn=0;for(const [c,n] of cv)if(n>bn){bn=n;bc=c}lc[ci]=bc;dcol[ci]=mode(DB);
+  if(!opc||opc/tot*100<S.thr)continue;
+  if(hn>=tot*.4){hole[ci]=1;fill[ci]=mode(HB)}else{fill[ci]=mode(B);if(!fill[ci]){fill[ci]=mode(B2);if(fill[ci])weak[ci]=1}}
+  if(!hole[ci]&&dk>=opc*.5&&mx>=k*.9)thick[ci]=1;
+  /* 짧은 획(볼 터치, 움직임 표시)은 뼈대가 짧아 점만 남기 쉬워요: 칸의 30% 이상 덮으면 채워서 길이를 살려요. */
+  if(!hole[ci]&&bc>=0&&cA[bc]<3*k*k&&bn>=tot*.3)thick[ci]=1;
+  if(!fill[ci]&&!thick[ci]){/* 어두운 것만 있는데 선도 면도 아님: 그대로 어둡게 */thick[ci]=bc>=0?1:0;if(!thick[ci])continue}
+  if(thick[ci])line[ci]=1;out[ci*4+3]=255}
+ for(const i of pts){if(!SK[i])continue;const x=i%w,y=(i-x)/w,ci=cellOf(x,y);if(ci<0||hole[ci])continue;/* 선은 칸 채움 기준(thr)과 상관없이 넣어요 */line[ci]=1;if(lc[ci]<0)lc[ci]=comp[i];out[ci*4+3]=255}
+ /* ㄱ자 계단 빼기(얇은 선만) */
+ const L=(x,y)=>x>=0&&y>=0&&x<N&&y<N?line[y*N+x]:0;
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;if(!line[i]||thick[i]||!fill[i])continue;const l=L(x-1,y),r=L(x+1,y),u=L(x,y-1),dn=L(x,y+1),n8=l+r+u+dn+L(x-1,y-1)+L(x+1,y-1)+L(x-1,y+1)+L(x+1,y+1);if(n8===2&&l+r===1&&u+dn===1)line[i]=0}
+ /* 번진 회색만 있는 칸: 선이 아니면 이웃 칸 색(선 아닌 칸 중 가장 많은 색)을 따르고, 이웃이 투명뿐이면 비워요. */
+ for(let pass=0;pass<3;pass++)for(let i=0;i<C;i++){if(!weak[i]||line[i]||!out[i*4+3])continue;const x=i%N,y=(i-x)/N,cnt=new Map();let tr=0,best=null,bn=0;
+  for(const [X,Y] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){if(X<0||Y<0||X>=N||Y>=N){tr++;continue}const j=Y*N+X;if(!out[j*4+3]){tr++;continue}if(line[j]||weak[j]||!fill[j])continue;const kk=fill[j].map(Math.round).join(),v=(cnt.get(kk)||0)+1;cnt.set(kk,v);if(v>bn){bn=v;best=fill[j]}}
+  if(best){fill[i]=best;weak[i]=0}else if(tr&&pass===2){out[i*4+3]=0;weak[i]=0}}
+ /* 선 색: 칸 안 어두운 픽셀의 대표색. 가장 많이 쓴 선 색과 거의 같은 색, 또는 둘 다 색 기운 없는 검정·짙은 회색이면 그 색 하나로 합쳐요. */
+ {const cnt=new Map();for(let i=0;i<C;i++){if(!line[i])continue;if(!dcol[i])dcol[i]=lc[i]>=0?cCol[lc[i]]:null;const c=dcol[i];if(!c)continue;const kk=c.map(v=>v>>3).join();const e=cnt.get(kk)||{n:0,c};e.n++;cnt.set(kk,e)}
+  let top=null;for(const e of cnt.values())if(!top||e.n>top.n)top=e;
+  if(top){const TL=lab(top.c),gray=L=>Math.hypot(L[1],L[2])<.04,tg=gray(TL)&&luma(top.c)<90;const memo=new Map();
+   for(let i=0;i<C;i++){const c=dcol[i];if(!line[i]||!c)continue;const kk=c.join();let r=memo.get(kk);if(r===undefined){const L=lab(c);r=dist(L,TL)<=.08*.08||tg&&gray(L)&&luma(c)<90;memo.set(kk,r)}if(r)dcol[i]=top.c}}}
+ for(let i=0;i<C;i++){if(!out[i*4+3])continue;const c=line[i]&&dcol[i]?dcol[i]:fill[i];if(!c){out[i*4+3]=0;continue}out[i*4]=c[0];out[i*4+1]=c[1];out[i*4+2]=c[2]}
+ return true}
 /* 이미 도트인 그림: 섞거나 색을 줄이지 않고 픽셀을 그대로 옮김.
    크게 키워 저장한 도트(한 점이 f×f 덩어리)는 같은 색이 이어지는 길이의 최대공약수로 f를 찾아 1/f로 되돌림. */
 const gcd=(a,b)=>{while(b){[a,b]=[b,a%b]}return a};
@@ -50,7 +132,7 @@ function pixelScale(d,w,h,bb){
 function rawFit(d,w,h,bb,out){
  const f=pixelScale(d,w,h,bb),cw=Math.ceil((bb.x1-bb.x0)/f),ch=Math.ceil((bb.y1-bb.y0)/f);
  /* 여백 때문에만 안 들어가면 줄이지 않고 여백을 줄여요(줄이면 도트가 빠져요). */
- const P0=S.pad*sc(),mx=Math.max(cw,ch),P=mx>N-2*P0&&mx<=N?Math.floor((N-mx)/2):P0,inner=Math.max(1,N-2*P),k=Math.max(1,mx/inner);
+ const P0=padN(),mx=Math.max(cw,ch),P=mx>N-2*P0&&mx<=N?Math.floor((N-mx)/2):P0,inner=Math.max(1,N-2*P),k=Math.max(1,mx/inner);
  const tw=Math.min(N,Math.round(cw/k)),th=Math.min(N,Math.round(ch/k));
  const ox=Math.floor((N-tw)/2),oy=S.align==='bottom'?Math.max(0,N-P-th):Math.floor((N-th)/2);
  for(let ty=0;ty<th;ty++)for(let tx=0;tx<tw;tx++){

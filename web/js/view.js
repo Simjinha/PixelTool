@@ -6,7 +6,7 @@ function run(){
  const bb=bbox(d,src.w,src.h);
  base=new Uint8ClampedArray(N*N*4);
  rawInfo=null;
- if(bb){if(S.raw){rawInfo=rawFit(d,src.w,src.h,bb,base);if(S.rawClean)cleanUp(base)}else{downscale(d,src.w,src.h,bb,base);adjust(base);quantize(base);if(S.clean)cleanUp(base)}finishLines(base)}
+ if(bb){if(S.raw){rawInfo=rawFit(d,src.w,src.h,bb,base);if(S.rawClean)cleanUp(base)}else{lineFitOn=false;if(!(S.method==='edge'&&S.lineFix&&lineFit(d,src.w,src.h,bb,base)))downscale(d,src.w,src.h,bb,base);adjust(base);quantize(base);if(S.clean)cleanUp(base)}finishLines(base)}
  syncOutlineLayer(!!bb);
  $('empty').hidden=!!bb;
  showBgInfo();showRawInfo();showMerge();commit();
