@@ -42,6 +42,7 @@ function render(){
  if(r&&rsel&&!/^(eye|mouth)/.test(rsel)){const pi=PARTS.indexOf(rsel)+1;lx.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<N*N;i++){if(!fin[i*4+3]||R.pm[i]===pi)continue;lx.fillRect(...cell(i%N,(i/N)|0))}}
  if(view.grid)for(let k=1;k<N;k++){lx.fillStyle=k%8?B.g:B.g8;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}
  if(mode==='convert'&&tool==='swap'&&swapHover&&swapHover.pl.show&&!view.orig){const m=swapHover.pl.show.m;lx.fillStyle='rgba(212,20,90,.5)';for(let i=0;i<N*N;i++)if(m[i])lx.fillRect(...cell(i%N,(i/N)|0));lx.strokeStyle='#d4145a';lx.lineWidth=2*lw;const [hx,hy,hw,hh]=cell(swapHover.p.x,swapHover.p.y);lx.strokeRect(hx,hy,hw,hh)}
+ if(typeof drawFoot==='function')drawFoot(lx,e,cell,lw);
  if(rdStroke&&mode==='convert'){lx.fillStyle='rgba(212,20,90,.45)';const M=rdStroke.M;for(let i=0;i<N*N;i++)if(M[i])lx.fillRect(...cell(i%N,(i/N)|0))}
  {const pv=mode==='convert'&&!view.orig&&pmPreview();if(pv&&pv.size){lx.fillStyle='rgba(212,20,90,.55)';for(let i=0;i<N*N;i++){const q=i*4;if(fin[q+3]&&pv.has(hex([fin[q],fin[q+1],fin[q+2]])))lx.fillRect(...cell(i%N,(i/N)|0))}}}
  if(mode==='convert'&&sel&&!view.orig){/* 선택 테두리: 고른 칸과 안 고른 칸 사이 변만 그어요 */

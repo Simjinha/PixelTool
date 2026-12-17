@@ -56,9 +56,9 @@ function setGuide(k,v){const r=rigBy[N];v=Math.round(v);
 /* 도구 옵션 줄: 고른 도구에 맞는 묶음만 보여요. */
 function syncCtx(){for(const g of document.querySelectorAll('.ctx [data-for]'))g.hidden=!g.dataset.for.split(' ').includes(tool);
  for(const b of document.querySelectorAll('.tb[data-t]'))b.setAttribute('aria-pressed',String(b.dataset.t===tool));
- $('edNote').hidden=mode!=='convert';$('mirX').setAttribute('aria-pressed',String(!!brush.mirror))}
+ $('edNote').hidden=mode!=='convert';$('mirX').setAttribute('aria-pressed',String(!!brush.mirror));if(typeof drawBrushPrev==='function')drawBrushPrev()}
 function setTool(t){if(!isSelTool(t))dropFloat();hideSelMenu();swapHover=null;tool=t;if(mode==='convert')document.body.dataset.tool=t;syncCtx();render()}
-function setCur(c,keepBase){cur=[c[0],c[1],c[2],255];$('curC').value=hex(cur);if(!keepBase)rampBase=cur.slice()}
+function setCur(c,keepBase){cur=[c[0],c[1],c[2],255];if(typeof drawBrushPrev==='function')drawBrushPrev();$('curC').value=hex(cur);if(!keepBase)rampBase=cur.slice()}
 function setCur2(c){cur2=[c[0],c[1],c[2],255];$('curC2').value=hex(cur2)}
 for(const b of document.querySelectorAll('.tb[data-t]'))b.onclick=()=>setTool(b.dataset.t);
 for(const b of document.querySelectorAll('.tb[data-a]'))b.onclick=()=>setATool(b.dataset.a);
@@ -113,7 +113,7 @@ function setCell(i,c){const L=actL();if(!L)edits.set(i,c);else if(c[3])L.d.set(i
 /* 붓: 크기(정사각형)와 무늬. 무늬는 그림 칸 자리로 정해져서 여러 번 칠해도 이어져요. */
 const PATS={solid:()=>true,c50:(x,y)=>!((x+y)&1),c25:(x,y)=>!(x&1)&&!(y&1),c75:(x,y)=>!((x&1)&&(y&1)),h:(x,y)=>!(y&1),v:x=>!(x&1)};
 let brush={size:1,pat:'solid',mirror:false};try{const b=JSON.parse(ls.get('dot32:brush')||'null');if(b&&[1,2,3,5].includes(b.size)&&PATS[b.pat])brush={...brush,...b}}catch(e){}
-function syncBrush(){for(const b of $('brSize').children)b.setAttribute('aria-pressed',String(+b.dataset.v===brush.size));for(const b of $('brPat').children)b.setAttribute('aria-pressed',String(b.dataset.v===brush.pat))}
+function syncBrush(){if(typeof drawBrushPrev==='function')drawBrushPrev();for(const b of $('brSize').children)b.setAttribute('aria-pressed',String(+b.dataset.v===brush.size));for(const b of $('brPat').children)b.setAttribute('aria-pressed',String(b.dataset.v===brush.pat))}
 for(const [id,k] of [['brSize','size'],['brPat','pat']])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;brush[k]=k==='size'?+b.dataset.v:b.dataset.v;ls.set('dot32:brush',JSON.stringify(brush));syncBrush()});
 $('mirX').onclick=()=>{brush.mirror=!brush.mirror;ls.set('dot32:brush',JSON.stringify(brush));syncCtx()};
 syncBrush();
