@@ -274,6 +274,12 @@
           <div class="f olx"><span class="lab">모서리</span><div class="seg" data-k="olCorner"><button type="button" data-v="4">비우기 (둥글게)</button><button type="button" data-v="8">채우기 (각지게)</button></div></div>
           <div class="f olx"><span class="lab">외곽선 색</span><div class="seg" data-k="olTone"><button type="button" data-v="one">한 가지 색</button><button type="button" data-v="shade">옆 색을 어둡게</button></div>
             <p class="hint" id="olToneHint"></p>
+            <div id="olShadeBox">
+              <div class="f"><div class="lab"><span>어둡기</span><output id="olDarkV"></output></div><input type="range" id="olDark" data-k="olDark" min="1" max="5" step="1"></div>
+              <div class="f"><div class="lab"><span>색 진하기(채도)</span><output id="olSatV"></output></div><input type="range" id="olSat" data-k="olSat" min="0" max="120" step="10"></div>
+              <div class="f"><span class="lab">색조</span><div class="seg" data-k="olHue"><button type="button" data-v="cool">푸른 쪽</button><button type="button" data-v="none">그대로</button><button type="button" data-v="warm">붉은 쪽</button></div></div>
+              <div class="tprev" id="olPrev"></div>
+            </div>
             <div class="row" id="olOneRow"><label class="ck"><input type="checkbox" id="olAuto" data-k="olAuto">가장 어두운 색</label><label class="swl" id="olWrap"><input type="color" id="olColor" data-k="olColor"><span>외곽선 색</span></label></div></div>
           <div class="f"><span class="lab">정리하기</span>
             <label class="ck"><input type="checkbox" data-k="edgeCol">외곽에 튀는 색 정리</label>

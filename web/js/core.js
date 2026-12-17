@@ -2,7 +2,7 @@ let N=32,W=512;
 const $=i=>document.getElementById(i);
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const clone=o=>JSON.parse(JSON.stringify(o));
-const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false,olW:'1',olCorner:'4',olTone:'one',olThin:false,olJag:false,rawClean:false,edgeCol:false,spike:false,darkUni:false,darkBoost:0,merge:0,lineFix:true};
+const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false,olW:'1',olCorner:'4',olTone:'one',olThin:false,olJag:false,rawClean:false,edgeCol:false,spike:false,darkUni:false,darkBoost:0,merge:0,lineFix:true,olDark:4,olSat:50,olHue:'cool'};
 let S={...DEF};
 try{Object.assign(S,JSON.parse(ls.get('dot32:set')||'{}'))}catch(e){}
 const PAL={
@@ -40,6 +40,10 @@ const unhex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.s
 const luma=c=>.299*c[0]+.587*c[1]+.114*c[2];
 const lin=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4};
 const lab=c=>{const r=lin(c[0]),g=lin(c[1]),b=lin(c[2]);const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);return[.2104542553*l+.793617785*m-.0040720468*s,1.9779984951*l-2.428592205*m+.4505937099*s,.0259040371*l+.7827717662*m-.808675766*s]};
+/* OKLab → RGB (0~255) */
+const unlin=v=>Math.round(255*clamp(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055,0,1));
+function labRgb([L,a,b]){const l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,s=(L-.0894841775*a-1.291485548*b)**3;
+ return[unlin(4.0767416621*l-3.3077115913*m+.2309699292*s),unlin(-1.2684380046*l+2.6097574011*m-.3413193965*s),unlin(-.0041960863*l-.7034186147*m+1.707614701*s)]}
 const dist=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const sc=()=>N/32;

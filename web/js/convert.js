@@ -182,7 +182,11 @@ const getC=(px,x,y)=>{const p=(y*N+x)*4;return[px[p],px[p+1],px[p+2]]};
 function cleanUp(o){const rm=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!op(o,x,y))continue;let nb=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if((dx||dy)&&op(o,x+dx,y+dy))nb++;if(!nb)rm.push(y*N+x)}rm.forEach(i=>{o[i*4+3]=0})}
 function darkest(o){let b=null,bl=1e9;for(let p=0;p<N*N*4;p+=4){if(!o[p+3])continue;const l=luma([o[p],o[p+1],o[p+2]]);if(l<bl){bl=l;b=[o[p],o[p+1],o[p+2]]}}return b||[0,0,0]}
 /* 외곽선 넣기: 바깥(outer)·안쪽(inner), 굵기 1~2칸, 모서리 4방향(둥글게)·8방향(각지게), 색은 한 가지 또는 닿은 색을 어둡게(shade). 넣은 칸 지도를 돌려줘요. */
-function shadeOf(c){const [h,s,l]=rgb2hsl(c),dh=((240-h+540)%360)-180,nh=s>.08?h+Math.sign(dh)*Math.min(Math.abs(dh),18):h;return hsl2rgb(nh,clamp(s+.12,0,1),l*.42).map(Math.round)}
+/* 옆 색을 어둡게: OKLab 밝기를 olDark 단계(1~5)만큼 낮추고, 색 진하기는 olSat %로(100 = 원래 색만큼, 0 = 회색), 색조는 olHue 쪽(cool 푸른 쪽 · warm 붉은 쪽 · none 그대로)으로 살짝 돌려요.
+   예전 HSL 방식은 채도를 더 올려서 외곽선이 쨍했어요. */
+function shadeOf(c){const [L,a,b]=lab(c),C=Math.hypot(a,b),d=S.olDark||4,nL=L*(1-.12*d);let h=Math.atan2(b,a);const nC=C*Math.sqrt(nL/Math.max(L,.05))*(S.olSat??50)/100;
+ if(S.olHue!=='none'&&C>.02){const tg=S.olHue==='warm'?.6:4.6,dh=Math.atan2(Math.sin(tg-h),Math.cos(tg-h));h+=Math.sign(dh)*Math.min(Math.abs(dh),.05*d)}
+ return labRgb([nL,nC*Math.cos(h),nC*Math.sin(h)])}
 function outline(o){
  if(S.outline==='none')return null;
  const one=S.olAuto?darkest(o):unhex(S.olColor),shade=S.olTone==='shade',d8=S.olCorner==='8',added=new Uint8Array(N*N),cache=new Map();

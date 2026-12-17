@@ -5,9 +5,6 @@
    세기 1~5(한 단계 = 밝기 0.06). pal: 그림에 이미 있는 색 중 목표와 가장 가까운 더 어두운(밝은) 색으로 바꿔요. */
 let tone={str:2,mode:'natural',pal:false};
 try{const v=JSON.parse(ls.get('dot32:tone')||'null');if(v&&v.str>=1&&v.str<=5&&['natural','keep','soft'].includes(v.mode))tone={...tone,...v}}catch(e){}
-const unlin=v=>Math.round(255*clamp(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055,0,1));
-function labRgb([L,a,b]){const l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,s=(L-.0894841775*a-1.291485548*b)**3;
- return[unlin(4.0767416621*l-3.3077115913*m+.2309699292*s),unlin(-1.2684380046*l+2.6097574011*m-.3413193965*s),unlin(-.0041960863*l-.7034186147*m+1.707614701*s)]}
 function toneColor(c,dir){const [L,a,b]=lab(c),C=Math.hypot(a,b);let h=Math.atan2(b,a);const st=tone.str,nL=clamp(L+dir*.06*st,0,1);
  let nC=C*(L>0?Math.min(1,nL/Math.max(L,.05)):1)**(dir<0?.8:0);if(dir>0)nC=C*(1-.08*st);
  if(tone.mode==='soft')nC*=1-.12*st;
