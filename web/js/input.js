@@ -33,9 +33,11 @@ lcd.addEventListener('pointerdown',e=>{
   gCand={k:nearestG(p),sx:p.x,sy:p.y};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();return}
  if(view.orig){toast("원본을 겹쳐 보는 중이에요. 아래 '원본'을 끄면 그릴 수 있어요");return}
  const p=cellAt(e);if(!p)return;e.preventDefault();drawCol=e.button===2?cur2:cur;
- if(tool==='pick'||(e.altKey&&tool!=='sel')){const i=(p.y*N+p.x)*4;if(fin[i+3]){const c=[fin[i],fin[i+1],fin[i+2]];if(e.button===2){setCur2(c);toast('보조색: '+hex(c))}else{setCur(c);if(tool==='pick')setTool('pen');toast('주색: '+hex(c))}render()}return}
- if(tool==='sel'){const inside=sel&&p.x>=sel.x&&p.x<sel.x+sel.w&&p.y>=sel.y&&p.y<sel.y+sel.h;
-  if(inside){lift();selDrag={move:true,sx:p.x,sy:p.y,ox:flt.x,oy:flt.y}}else{dropFloat();sel={x:p.x,y:p.y,w:1,h:1};selDrag={move:false,ax:p.x,ay:p.y}}
+ if(tool==='pick'||(e.altKey&&!isSelTool(tool))){const i=(p.y*N+p.x)*4;if(fin[i+3]){const c=[fin[i],fin[i+1],fin[i+2]];if(e.button===2){setCur2(c);toast('보조색: '+hex(c))}else{setCur(c);if(tool==='pick')setTool('pen');toast('주색: '+hex(c))}render()}return}
+ if(isSelTool(tool)){hideSelMenu();menuAt=[e.clientX,e.clientY];const op=e.shiftKey?'add':e.altKey?'sub':selMode;
+  if(op==='new'&&inSelAt(p.x,p.y)){lift();selDrag={kind:'move',sx:p.x,sy:p.y,ox:flt.x,oy:flt.y}}
+  else if(tool==='wand'){dropFloat();sel=combineSel(wandMask(p),op);render();sideSel();if(sel)showSelMenu(...menuAt);else toast('고른 칸이 없어요');return}
+  else{dropFloat();const q=posF(e);selDrag=tool==='lasso'?{kind:'lasso',op,base:sel,pts:[[q.x,q.y]]}:{kind:'rect',op,base:sel,ax:p.x,ay:p.y};if(op==='new'&&tool==='sel'){sel=rectSel(p.x,p.y,1,1)}}
   try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();return}
  if(tool==='swap'){swapColor(p);return}
  pushUndo();
@@ -54,12 +56,19 @@ lcd.addEventListener('pointermove',e=>{
   if(clamp(nv[0],-8,8)===v[0]&&clamp(nv[1],-8,8)===v[1])return;if(!dragA.pushed){pushA();dragA.pushed=true}setOff(fr,dragA.k,nv);render();drawStage();syncInspector();return}
  if(mode==='rig'){if(dragE&&dragE.size){const p=posF(e),r=rigBy[N],before=JSON.stringify([r.eyeR,r.mouthR]);if(dragE.k==='m')resizeMouthTo(r,p.x,p.y);else resizeEyeTo(r,dragE.k,p.x,p.y);if(JSON.stringify([r.eyeR,r.mouthR])!==before){r.mf=true;rigChanged()}return}
   if(dragE){const p=posF(e),r=rigBy[N],rc=faceRect(r,dragE.k),nx=dragE.x0+Math.round(p.x-dragE.sx),ny=dragE.y0+Math.round(p.y-dragE.sy);if(nx!==rc.x0||ny!==rc.y0){rc.x0=nx;rc.y0=ny;clampRect(rc);r.mf=true;rigChanged()}return}if(!dragG&&gCand&&gCand.k){const p=posF(e);if(Math.hypot(p.x-gCand.sx,p.y-gCand.sy)>.6){dragG=gCand.k;pushRig()}}if(dragG){const p=posF(e);setGuide(dragG,['neck','hip','armT','armB','ear'].includes(dragG)?p.y:p.x)}return}
- if(selDrag){const q=posF(e),x=Math.floor(q.x),y=Math.floor(q.y);
-  if(selDrag.move){const nx=selDrag.ox+x-selDrag.sx,ny=selDrag.oy+y-selDrag.sy;if(flt&&(nx!==flt.x||ny!==flt.y)){flt.x=nx;flt.y=ny;stamp()}}
-  else{const cx=clamp(x,0,N-1),cy=clamp(y,0,N-1);if(cx!==selDrag.ax||cy!==selDrag.ay)selDrag.moved=true;sel={x:Math.min(cx,selDrag.ax),y:Math.min(cy,selDrag.ay),w:Math.abs(cx-selDrag.ax)+1,h:Math.abs(cy-selDrag.ay)+1};render()}
+ if(selDrag){const q=posF(e),x=Math.floor(q.x),y=Math.floor(q.y);menuAt=[e.clientX,e.clientY];
+  if(selDrag.kind==='move'){const nx=selDrag.ox+x-selDrag.sx,ny=selDrag.oy+y-selDrag.sy;if(flt&&(nx!==flt.x||ny!==flt.y)){flt.x=nx;flt.y=ny;selDrag.moved=true;stamp()}}
+  else if(selDrag.kind==='lasso'){const l=selDrag.pts[selDrag.pts.length-1];if(Math.hypot(q.x-l[0],q.y-l[1])>.35){selDrag.pts.push([clamp(q.x,0,N),clamp(q.y,0,N)]);render()}}
+  else{const cx=clamp(x,0,N-1),cy=clamp(y,0,N-1);if(cx!==selDrag.ax||cy!==selDrag.ay)selDrag.moved=true;const M=new Uint8Array(N*N),x0=Math.min(cx,selDrag.ax),y0=Math.min(cy,selDrag.ay),x1=Math.max(cx,selDrag.ax),y1=Math.max(cy,selDrag.ay);
+   for(let yy=y0;yy<=y1;yy++)for(let xx=x0;xx<=x1;xx++)M[yy*N+xx]=1;sel=selDrag.base;sel=combineSel(M,selDrag.op);render()}
   return}
  if(!drawing)return;const p=cellAt(e);if(!p||(p.x===last.x&&p.y===last.y))return;line(last,p);last=p;commit()});
-const stop=()=>{drawing=false;if(shape){shape=null;render()}gCand=null;if(selDrag){if(!selDrag.move&&!selDrag.moved)sel=null;selDrag=null;render()}if(paintA){paintA=null;saveA();refreshAnim()}if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
+/* 선택을 마치면(손을 떼면) 메뉴를 띄워요. 사각형을 끌지 않고 누르기만 하면 선택을 풀어요. */
+function endSelDrag(){const d=selDrag;selDrag=null;
+ if(d.kind==='lasso'){sel=d.base;if(d.pts.length>=3){sel=combineSel(polyMask(d.pts),d.op)}else if(d.op==='new')sel=null}
+ else if(d.kind==='rect'&&!d.moved&&d.op==='new')sel=null;
+ render();sideSel();if(sel)showSelMenu(...menuAt);else hideSelMenu()}
+const stop=()=>{drawing=false;if(shape){shape=null;render()}gCand=null;if(selDrag){endSelDrag()}if(paintA){paintA=null;saveA();refreshAnim()}if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
 lcd.addEventListener('pointerup',stop);lcd.addEventListener('pointercancel',stop);
 
 $('bBg').onclick=()=>{view.bg=(view.bg+1)%BGS.length;render()};
@@ -71,7 +80,7 @@ document.addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;docum
 window.addEventListener('blur',()=>{spaceDown=false;document.body.classList.remove('space')});
 document.addEventListener('keydown',e=>{if(typing(e))return;
  const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey,openOv=[...document.querySelectorAll('.ov')].find(o=>!o.hidden);
- if(e.key==='Escape'){if(openOv){openOv.hidden=true;return}pending=null;rsel=null;if(mode==='convert'){dropFloat();sel=null}render();return}
+ if(e.key==='Escape'){if(openOv){openOv.hidden=true;return}if(!$('selMenu').hidden){hideSelMenu();return}pending=null;rsel=null;if(mode==='convert'){dropFloat();sel=null}render();return}
  if(openOv)return;
  if(e.code==='Space'&&!e.repeat){spaceDown=true;document.body.classList.add('space');e.preventDefault();return}
  if(mod&&(k==='y'||(k==='z'&&e.shiftKey))){e.preventDefault();redoNow();return}
@@ -91,10 +100,10 @@ document.addEventListener('keydown',e=>{if(typing(e))return;
  if(mode!=='convert')return;
  if(mod&&k==='c'&&sel){e.preventDefault();copySel();return}
  if(mod&&k==='v'&&clip){e.preventDefault();pasteClip();return}
- if(mod&&k==='a'){e.preventDefault();setTool('sel');dropFloat();sel={x:0,y:0,w:N,h:N};render();return}
+ if(mod&&k==='a'){e.preventDefault();if(!isSelTool(tool))setTool('sel');dropFloat();sel=rectSel(0,0,N,N);render();sideSel();return}
  if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();delSel();return}
- {const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(d&&sel&&tool==='sel'){e.preventDefault();moveSel(...d);return}}
- const m={h:'view',v:'view',b:'pen',e:'erase',g:'fill',l:'line',u:'rect',i:'pick',m:'sel',r:'swap'}[k];if(m&&!mod)setTool(m)});
+ {const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(d&&sel&&isSelTool(tool)){e.preventDefault();moveSel(...d);return}}
+ const m={h:'view',v:'view',b:'pen',e:'erase',g:'fill',l:'line',u:'rect',i:'pick',m:'sel',q:'lasso',w:'wand',r:'swap'}[k];if(m&&!mod)setTool(m)});
 
 /* ---------- input image ---------- */
 function setSrc(im,name,sample,keep){
@@ -206,3 +215,18 @@ vport.addEventListener('wheel',e=>{if(e.shiftKey)return;e.preventDefault();setZo
 $('zIn').onclick=()=>setZoom(zoom*1.25);$('zOut').onclick=()=>setZoom(zoom/1.25);$('zFit').onclick=()=>{setZoom(1);vport.scrollTo(0,0)};
 new ResizeObserver(()=>setZoom(zoom)).observe(vport);
 
+
+/* 두 손가락: 끌어서 화면 옮기기, 벌리거나 오므려 확대·축소. 두 번째 손가락이 닿으면 첫 손가락으로 시작한 그리기는 취소해요. */
+const touches=new Map();let pinch=null,pinchHold=false;
+function cancelStroke(){
+ if(drawing||shape){drawing=false;shape=null;undoEdit();redoSt.pop()}
+ if(selDrag){if(selDrag.kind==='move'&&flt){undoEdit();redoSt.pop()}else sel=selDrag.base;selDrag=null}
+ const ap=(paintA)||(dragA&&dragA.pushed)||(dragR&&dragR.pushed)||(dragJ&&dragJ.pushed);paintA=null;dragA=null;dragR=null;dragJ=null;if(ap){undoAnim();aRedo.pop()}
+ gCand=null;dragG=null;dragE=null;render()}
+const tmid=()=>{const [a,b]=[...touches.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1}};
+window.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!vport.contains(e.target))return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(touches.size===2){cancelStroke();hideSelMenu();endPan();const m=tmid();pinch={...m,z:zoom};pinchHold=true;e.stopPropagation();e.preventDefault()}else if(touches.size>2||pinchHold){e.stopPropagation();e.preventDefault()}},true);
+window.addEventListener('pointermove',e=>{if(!touches.has(e.pointerId))return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!pinchHold)return;e.stopPropagation();
+ if(pinch&&touches.size>=2){const m=tmid();setZoom(pinch.z*m.d/pinch.d,m.x,m.y);vport.scrollLeft+=pinch.x-m.x;vport.scrollTop+=pinch.y-m.y;pinch.x=m.x;pinch.y=m.y}},true);
+const touchEnd=e=>{if(!touches.has(e.pointerId))return;touches.delete(e.pointerId);if(pinchHold){e.stopPropagation();if(touches.size<2)pinch=null;if(!touches.size)pinchHold=false}};
+window.addEventListener('pointerup',touchEnd,true);window.addEventListener('pointercancel',touchEnd,true);

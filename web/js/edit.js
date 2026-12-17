@@ -22,7 +22,7 @@ function setMode(m){
  for(const b of document.querySelectorAll('.sp[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===m));
  $('bThirdT').textContent=THIRD[m]||'';$('bThird').setAttribute('aria-pressed',String(m==='rig'?view.parts:m==='anim'?view.onion:view.orig));
  $('bThird').title={convert:'원본 그림 겹쳐 보기',rig:'부위 색 보기',anim:'앞 장 겹쳐 보기(어니언 스킨)'}[m];
- if(m!=='convert'){dropFloat();swapHover=null}
+ hideSelMenu();if(m!=='convert'){dropFloat();swapHover=null}
  syncCtx();syncUndo();
  if(m==='anim'){pause();refreshAnim()}else{renderAnimSeg();render();drawStage()}
 }
@@ -57,7 +57,7 @@ function setGuide(k,v){const r=rigBy[N];v=Math.round(v);
 function syncCtx(){for(const g of document.querySelectorAll('.ctx [data-for]'))g.hidden=!g.dataset.for.split(' ').includes(tool);
  for(const b of document.querySelectorAll('.tb[data-t]'))b.setAttribute('aria-pressed',String(b.dataset.t===tool));
  $('edNote').hidden=mode!=='convert';$('mirX').setAttribute('aria-pressed',String(!!brush.mirror))}
-function setTool(t){if(t!=='sel')dropFloat();swapHover=null;tool=t;if(mode==='convert')document.body.dataset.tool=t;syncCtx();render()}
+function setTool(t){if(!isSelTool(t))dropFloat();hideSelMenu();swapHover=null;tool=t;if(mode==='convert')document.body.dataset.tool=t;syncCtx();render()}
 function setCur(c,keepBase){cur=[c[0],c[1],c[2],255];$('curC').value=hex(cur);if(!keepBase)rampBase=cur.slice()}
 function setCur2(c){cur2=[c[0],c[1],c[2],255];$('curC2').value=hex(cur2)}
 for(const b of document.querySelectorAll('.tb[data-t]'))b.onclick=()=>setTool(b.dataset.t);
@@ -109,7 +109,6 @@ function writeLayer(l,arr,prev){let n=0;
   if(!l)edits.set(i,c);else if(c[3])l.d.set(i,c);else l.d.delete(i)}
  return n}
 function setCell(i,c){const L=actL();if(!L)edits.set(i,c);else if(c[3])L.d.set(i,c);else L.d.delete(i)}
-const inSelFn=()=>{if(!sel)return()=>true;const s=sel;return i=>{const x=i%N,y=(i/N)|0;return x>=s.x&&x<s.x+s.w&&y>=s.y&&y<s.y+s.h}};
 
 /* 붓: 크기(정사각형)와 무늬. 무늬는 그림 칸 자리로 정해져서 여러 번 칠해도 이어져요. */
 const PATS={solid:()=>true,c50:(x,y)=>!((x+y)&1),c25:(x,y)=>!(x&1)&&!(y&1),c75:(x,y)=>!((x&1)&&(y&1)),h:(x,y)=>!(y&1),v:x=>!(x&1)};
@@ -119,28 +118,87 @@ for(const [id,k] of [['brSize','size'],['brPat','pat']])$(id).addEventListener('
 $('mirX').onclick=()=>{brush.mirror=!brush.mirror;ls.set('dot32:brush',JSON.stringify(brush));syncCtx()};
 syncBrush();
 
-/* 선택 영역: sel = {x,y,w,h}. 옮기거나 뒤집을 때는 그 칸을 들어 올려(flt) 아래(under) 위에 다시 찍어요. */
-let sel=null,flt=null,clip=null,selDrag=null;
-function clipSel(s){const x0=Math.max(0,s.x),y0=Math.max(0,s.y),x1=Math.min(N,s.x+s.w),y1=Math.min(N,s.y+s.h);return x1>x0&&y1>y0?{x:x0,y:y0,w:x1-x0,h:y1-y0}:null}
-function dropFloat(){flt=null;if(sel)sel=clipSel(sel)}
+/* ---------- 선택: 사각 선택 · 올가미 · 마술봉 ----------
+   sel = {x,y,w,h,m}: 바깥 상자와 그 안의 선택 지도(m[w*h], 1 = 고름). 사각 선택도 지도로 다뤄요.
+   옮기거나 뒤집을 때는 고른 칸을 들어 올려(flt) 아래(under) 위에 다시 찍어요. */
+let sel=null,flt=null,clip=null,selDrag=null,selMode='new',wandCont=true;
+const isSelTool=t=>t==='sel'||t==='lasso'||t==='wand';
+const rectSel=(x,y,w,h)=>({x,y,w,h,m:new Uint8Array(w*h).fill(1)});
+/* 선택 지도 ↔ 캔버스 전체 지도(N*N) */
+function fullMask(s){const M=new Uint8Array(N*N);if(!s)return M;for(let y=0;y<s.h;y++)for(let x=0;x<s.w;x++){const X=s.x+x,Y=s.y+y;if(X<0||Y<0||X>=N||Y>=N||!s.m[y*s.w+x])continue;M[Y*N+X]=1}return M}
+function fromMask(M){let x0=N,y0=N,x1=-1,y1=-1;for(let i=0;i<N*N;i++)if(M[i]){const x=i%N,y=(i/N)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+ if(x1<0)return null;const w=x1-x0+1,h=y1-y0+1,m=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)m[y*w+x]=M[(y0+y)*N+x0+x];return{x:x0,y:y0,w,h,m}}
+/* 새로 고른 지도(M)를 지금 선택과 합쳐요: 새로 · 더하기 · 빼기 */
+function combineSel(M,op){if(op==='new')return fromMask(M);const B=fullMask(sel);for(let i=0;i<N*N;i++)B[i]=op==='add'?(B[i]|M[i]):(B[i]&&!M[i]?1:0);return fromMask(B)}
+const inSelAt=(x,y)=>!!sel&&x>=sel.x&&y>=sel.y&&x<sel.x+sel.w&&y<sel.y+sel.h&&!!sel.m[(y-sel.y)*sel.w+x-sel.x];
+const inSelFn=()=>{if(!sel)return()=>true;const M=fullMask(sel);return i=>!!M[i]};
+function dropFloat(){flt=null;if(sel)sel=fromMask(fullMask(sel))}
 function lift(){if(flt||!sel)return;const L=actL(),A=layerArr(L),px=new Uint8ClampedArray(sel.w*sel.h*4),under=new Uint8ClampedArray(A);
- for(let y=0;y<sel.h;y++)for(let x=0;x<sel.w;x++){const i=((sel.y+y)*N+sel.x+x)*4,j=(y*sel.w+x)*4;px.set(A.subarray(i,i+4),j);under[i]=under[i+1]=under[i+2]=under[i+3]=0}
- pushUndo();flt={px,w:sel.w,h:sel.h,x:sel.x,y:sel.y,under,L,shown:A}}
+ for(let y=0;y<sel.h;y++)for(let x=0;x<sel.w;x++){if(!sel.m[y*sel.w+x])continue;const X=sel.x+x,Y=sel.y+y;if(X<0||Y<0||X>=N||Y>=N)continue;const i=(Y*N+X)*4,j=(y*sel.w+x)*4;px.set(A.subarray(i,i+4),j);under[i]=under[i+1]=under[i+2]=under[i+3]=0}
+ pushUndo();flt={px,m:sel.m.slice(),w:sel.w,h:sel.h,x:sel.x,y:sel.y,under,L,shown:A}}
 function stamp(){const out=new Uint8ClampedArray(flt.under);
- for(let y=0;y<flt.h;y++)for(let x=0;x<flt.w;x++){const X=flt.x+x,Y=flt.y+y,j=(y*flt.w+x)*4;if(X<0||Y<0||X>=N||Y>=N||!flt.px[j+3])continue;out.set(flt.px.subarray(j,j+4),(Y*N+X)*4)}
- writeLayer(flt.L,out,flt.shown);flt.shown=out;sel={x:flt.x,y:flt.y,w:flt.w,h:flt.h};commit()}
-function flipSel(h){if(!sel)return;lift();const {w,h:hh,px}=flt,o=new Uint8ClampedArray(px.length);
- for(let y=0;y<hh;y++)for(let x=0;x<w;x++){const sx=h?w-1-x:x,sy=h?y:hh-1-y;o.set(px.subarray((sy*w+sx)*4,(sy*w+sx)*4+4),(y*w+x)*4)}
- flt.px=o;stamp()}
-function copySel(){if(!sel)return;if(flt)clip={w:flt.w,h:flt.h,px:flt.px.slice()};else{const A=layerArr(actL()),px=new Uint8ClampedArray(sel.w*sel.h*4);for(let y=0;y<sel.h;y++)for(let x=0;x<sel.w;x++){const i=((sel.y+y)*N+sel.x+x)*4;px.set(A.subarray(i,i+4),(y*sel.w+x)*4)}clip={w:sel.w,h:sel.h,px}}
- toast(`${clip.w}×${clip.h}칸을 복사했어요`);sideSel()}
-function pasteClip(){if(!clip)return;if(tool!=='sel')setTool('sel');dropFloat();pushUndo();const L=actL(),A=layerArr(L),x=sel?sel.x:Math.max(0,(N-clip.w)>>1),y=sel?sel.y:Math.max(0,(N-clip.h)>>1);
- flt={px:clip.px.slice(),w:clip.w,h:clip.h,x,y,under:A,L,shown:A};stamp();toast('붙여넣었어요. 끌거나 화살표로 옮겨요')}
+ for(let y=0;y<flt.h;y++)for(let x=0;x<flt.w;x++){const X=flt.x+x,Y=flt.y+y,j=(y*flt.w+x)*4;if(X<0||Y<0||X>=N||Y>=N||!flt.m[y*flt.w+x]||!flt.px[j+3])continue;out.set(flt.px.subarray(j,j+4),(Y*N+X)*4)}
+ writeLayer(flt.L,out,flt.shown);flt.shown=out;sel={x:flt.x,y:flt.y,w:flt.w,h:flt.h,m:flt.m};commit()}
+function flipSel(h){if(!sel)return;lift();const {w,h:hh,px,m}=flt,o=new Uint8ClampedArray(px.length),om=new Uint8Array(m.length);
+ for(let y=0;y<hh;y++)for(let x=0;x<w;x++){const sx=h?w-1-x:x,sy=h?y:hh-1-y;o.set(px.subarray((sy*w+sx)*4,(sy*w+sx)*4+4),(y*w+x)*4);om[y*w+x]=m[sy*w+sx]}
+ flt.px=o;flt.m=om;stamp()}
+function copySel(quiet){if(!sel)return;if(flt)clip={w:flt.w,h:flt.h,px:flt.px.slice(),m:flt.m.slice()};else{const A=layerArr(actL()),px=new Uint8ClampedArray(sel.w*sel.h*4);for(let y=0;y<sel.h;y++)for(let x=0;x<sel.w;x++){if(!sel.m[y*sel.w+x])continue;const X=sel.x+x,Y=sel.y+y;if(X<0||Y<0||X>=N||Y>=N)continue;const i=(Y*N+X)*4;px.set(A.subarray(i,i+4),(y*sel.w+x)*4)}clip={w:sel.w,h:sel.h,px,m:sel.m.slice()}}
+ if(!quiet)toast(`${clip.m.reduce((a,b)=>a+b,0)}칸을 복사했어요`);sideSel()}
+function pasteClip(){if(!clip)return;if(!isSelTool(tool))setTool('sel');dropFloat();pushUndo();const L=actL(),A=layerArr(L),x=sel?sel.x:Math.max(0,(N-clip.w)>>1),y=sel?sel.y:Math.max(0,(N-clip.h)>>1);
+ flt={px:clip.px.slice(),m:clip.m.slice(),w:clip.w,h:clip.h,x,y,under:A,L,shown:A};stamp();toast('붙여넣었어요. 안쪽을 끌거나 화살표로 옮겨요')}
 function delSel(){if(!sel)return;lift();flt.px=new Uint8ClampedArray(flt.px.length);stamp();dropFloat();render()}
 function moveSel(dx,dy){if(!sel)return;lift();flt.x+=dx;flt.y+=dy;stamp()}
-function sideSel(){const has=!!sel;$('selInfo').textContent=has?`${sel.w}×${sel.h}칸`+(flt?' · 옮기는 중':''):(tool==='sel'?'화면에서 끌어 고르세요':'');
- for(const id of ['selFlipH','selFlipV','selCopy','selDel','selNone'])$(id).disabled=!has;$('selPaste').disabled=!clip}
-$('selFlipH').onclick=()=>flipSel(true);$('selFlipV').onclick=()=>flipSel(false);$('selCopy').onclick=copySel;$('selPaste').onclick=pasteClip;$('selDel').onclick=delSel;$('selNone').onclick=()=>{dropFloat();sel=null;render()};
+const selCount=()=>sel?sel.m.reduce((a,b)=>a+b,0):0;
+function sideSel(){$('selInfo').textContent=sel?`${selCount()}칸 고름`+(flt?' · 옮기는 중':''):({sel:'끌어서 사각형으로 골라요',lasso:'모양을 따라 그리고 손을 떼요',wand:'같은 색 칸을 눌러요'}[tool]||'');
+ for(const b of $('selModeSeg').children)b.setAttribute('aria-pressed',String(b.dataset.v===selMode));$('wandCont').checked=wandCont;$('selMenuBtn').disabled=!sel&&!clip}
+/* 고른 칸에 한꺼번에 적용: fn(A,i) 가 A(고른 레이어 픽셀)를 고쳐요. */
+function applySel(fn,msg){if(!sel)return;dropFloat();const L=actL(),A=layerArr(L),B=new Uint8ClampedArray(A),M=fullMask(sel);for(let i=0;i<N*N;i++)if(M[i])fn(B,i,M);
+ pushUndo();const n=writeLayer(L,B,A);if(!n){undoSt.pop();toast('바뀐 칸이 없어요');return}commit();if(msg)toast(msg)}
+const shadeCell=(k)=>(B,i)=>{const q=i*4;if(!B[q+3])return;const c=unhex(rampOf([B[q],B[q+1],B[q+2]])[3+k]);B[q]=c[0];B[q+1]=c[1];B[q+2]=c[2]};
+const SEL_ACTS={
+ move:()=>{hideSelMenu();toast('고른 곳 안쪽을 끌거나 화살표로 옮겨요')},
+ copy:()=>copySel(),
+ cut:()=>{copySel(true);delSel();toast('잘라 냈어요. 붙여넣기로 다시 넣어요')},
+ paste:()=>pasteClip(),
+ del:()=>{delSel();toast('지웠어요')},
+ fill:()=>applySel((B,i)=>{B.set(cur,i*4)},'주색으로 채웠어요'),
+ flipH:()=>flipSel(true),flipV:()=>flipSel(false),
+ light:()=>applySel(shadeCell(1)),dark:()=>applySel(shadeCell(-1)),
+ /* 외곽선 두르기: 고른 칸 중 색이 있는 칸 둘레의 빈 칸을 주색으로 */
+ outline:()=>{if(!sel)return;dropFloat();const L=actL(),A=layerArr(L),B=new Uint8ClampedArray(A),M=fullMask(sel),src=i=>M[i]&&A[i*4+3];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;if(A[i*4+3])continue;if((x>0&&src(i-1))||(x<N-1&&src(i+1))||(y>0&&src(i-N))||(y<N-1&&src(i+N)))B.set(cur,i*4)}
+  pushUndo();if(!writeLayer(L,B,A)){undoSt.pop();toast('두를 자리가 없어요');return}commit();toast('주색으로 외곽선을 둘렀어요')},
+ /* 새 레이어로 떼어 내기: 고른 칸을 지금 레이어에서 빼서 바로 위 새 레이어로 */
+ layer:()=>{if(!sel)return;dropFloat();const L=actL(),A=layerArr(L),B=new Uint8ClampedArray(A),M=fullMask(sel),d=new Map();
+  for(let i=0;i<N*N;i++)if(M[i]&&A[i*4+3]){d.set(i,[A[i*4],A[i*4+1],A[i*4+2],255]);B[i*4+3]=0}
+  if(!d.size){toast('고른 곳에 색이 있는 칸이 없어요');return}
+  pushUndo(true);writeLayer(L,B,A);const l={id:newLid(),name:'떼어 낸 '+(ly.L.length+1),vis:true,d};ly.L.splice(lyIdx()+1,0,l);ly.act=l.id;lyKey='';commit();saveSoon();hideSelMenu();toast(`${d.size}칸을 새 레이어로 떼어 냈어요`)},
+ invert:()=>{if(!sel)return;dropFloat();const M=fullMask(sel);for(let i=0;i<N*N;i++)M[i]=M[i]?0:1;sel=fromMask(M);render();if(!sel)hideSelMenu()},
+ none:()=>{dropFloat();sel=null;hideSelMenu();render()}};
+/* 손을 떼면 뜨는 선택 메뉴 */
+function showSelMenu(cx,cy){const m=$('selMenu');if(!sel&&!clip)return;m.hidden=false;
+ for(const b of m.querySelectorAll('[data-act]'))b.disabled=b.dataset.act==='paste'?!clip:!sel;
+ /* 고른 곳을 가리지 않게 고른 곳 상자 바깥(오른쪽 → 왼쪽 → 아래 → 위)에 둬요. */
+ const r=m.getBoundingClientRect(),vw=innerWidth,vh=innerHeight,lr=lcd.getBoundingClientRect(),k=lr.width/N,s=sel||{x:cx,y:cy,w:0,h:0},
+  b=sel?{l:lr.left+s.x*k,t:lr.top+s.y*k,r:lr.left+(s.x+s.w)*k,b:lr.top+(s.y+s.h)*k}:{l:cx,t:cy,r:cx,b:cy},g=10;let x,y;
+ if(b.r+g+r.width<=vw-8){x=b.r+g;y=b.t}else if(b.l-g-r.width>=8){x=b.l-g-r.width;y=b.t}else if(b.b+g+r.height<=vh-8){x=b.l;y=b.b+g}else if(b.t-g-r.height>=8){x=b.l;y=b.t-g-r.height}else{x=vw-8-r.width;y=vh-8-r.height}
+ m.style.left=clamp(x,8,vw-8-r.width)+'px';m.style.top=clamp(y,8,Math.max(8,vh-8-r.height))+'px'}
+function hideSelMenu(){$('selMenu').hidden=true}
+$('selMenu').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled){SEL_ACTS[b.dataset.act]();if(!$('selMenu').hidden)showSelMenu(...menuAt)}if(e.target.closest('[data-close]'))hideSelMenu()});
+let menuAt=[0,0];
+$('selMenuBtn').onclick=()=>{const r=$('selMenuBtn').getBoundingClientRect();menuAt=[r.left,r.bottom];showSelMenu(...menuAt)};
+$('selModeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){selMode=b.dataset.v;sideSel()}});
+$('wandCont').addEventListener('change',e=>{wandCont=e.target.checked});
+/* 올가미: 그린 모양 안에 칸 가운데가 들어간 칸(짝홀 규칙) */
+function polyMask(pts){const M=new Uint8Array(N*N);let x0=N,y0=N,x1=0,y1=0;for(const [x,y] of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ for(let y=Math.max(0,Math.floor(y0));y<=Math.min(N-1,Math.ceil(y1));y++)for(let x=Math.max(0,Math.floor(x0));x<=Math.min(N-1,Math.ceil(x1));x++){const px=x+.5,py=y+.5;let ins=false;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [xi,yi]=pts[i],[xj,yj]=pts[j];if((yi>py)!==(yj>py)&&px<(xj-xi)*(py-yi)/(yj-yi)+xi)ins=!ins}if(ins)M[y*N+x]=1}
+ return M}
+/* 마술봉: 누른 칸과 같은 색(빈 칸이면 빈 칸)을, 이어진 곳만 또는 그림 전체에서 */
+function wandMask(p){const A=layerArr(actL()),i0=p.y*N+p.x,t=A.slice(i0*4,i0*4+4),same=i=>t[3]?(A[i*4+3]&&A[i*4]===t[0]&&A[i*4+1]===t[1]&&A[i*4+2]===t[2]):!A[i*4+3],M=new Uint8Array(N*N);
+ if(!wandCont){for(let i=0;i<N*N;i++)if(same(i))M[i]=1;return M}
+ const st=[i0];M[i0]=1;while(st.length){const i=st.pop(),x=i%N,y=(i-x)/N;for(const [X,Y] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){if(X<0||Y<0||X>=N||Y>=N)continue;const j=Y*N+X;if(!M[j]&&same(j)){M[j]=1;st.push(j)}}}
+ return M}
 
 /* 비슷한 색 한꺼번에 바꾸기 */
 for(const id of ['swAll','swKeep'])$(id).addEventListener('change',()=>{swapHover=null;render()});

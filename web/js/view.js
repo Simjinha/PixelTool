@@ -47,7 +47,11 @@ function render(){
  if(r&&rsel&&!/^(eye|mouth)/.test(rsel)){const pi=PARTS.indexOf(rsel)+1;lx.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<N*N;i++){if(!fin[i*4+3]||R.pm[i]===pi)continue;lx.fillRect(...cell(i%N,(i/N)|0))}}
  if(view.grid)for(let k=1;k<N;k++){lx.fillStyle=k%8?B.g:B.g8;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}
  if(mode==='convert'&&tool==='swap'&&swapHover&&swapHover.pl.show&&!view.orig){const m=swapHover.pl.show.m;lx.fillStyle='rgba(212,20,90,.5)';for(let i=0;i<N*N;i++)if(m[i])lx.fillRect(...cell(i%N,(i/N)|0));lx.strokeStyle='#d4145a';lx.lineWidth=2*lw;const [hx,hy,hw,hh]=cell(swapHover.p.x,swapHover.p.y);lx.strokeRect(hx,hy,hw,hh)}
- if(mode==='convert'&&sel&&!view.orig){const x0=e(sel.x),y0=e(sel.y),w=e(sel.x+sel.w)-x0,h=e(sel.y+sel.h)-y0;lx.lineWidth=2*lw;lx.strokeStyle='#ffffff';lx.strokeRect(x0,y0,w,h);lx.strokeStyle=flt?'#d4145a':'#1b0f17';lx.setLineDash([5*lw,4*lw]);lx.strokeRect(x0,y0,w,h);lx.setLineDash([])}
+ if(mode==='convert'&&sel&&!view.orig){/* 선택 테두리: 고른 칸과 안 고른 칸 사이 변만 그어요 */
+  lx.beginPath();for(let y=0;y<sel.h;y++)for(let x=0;x<sel.w;x++){if(!sel.m[y*sel.w+x])continue;const X=sel.x+x,Y=sel.y+y,on=(a,b)=>a>=0&&b>=0&&a<sel.w&&b<sel.h&&sel.m[b*sel.w+a];
+   if(!on(x,y-1)){lx.moveTo(e(X),e(Y));lx.lineTo(e(X+1),e(Y))}if(!on(x,y+1)){lx.moveTo(e(X),e(Y+1));lx.lineTo(e(X+1),e(Y+1))}if(!on(x-1,y)){lx.moveTo(e(X),e(Y));lx.lineTo(e(X),e(Y+1))}if(!on(x+1,y)){lx.moveTo(e(X+1),e(Y));lx.lineTo(e(X+1),e(Y+1))}}
+  lx.lineWidth=2*lw;lx.strokeStyle='#ffffff';lx.stroke();lx.strokeStyle=flt?'#d4145a':'#1b0f17';lx.setLineDash([4*lw,3*lw]);lx.stroke();lx.setLineDash([])}
+ if(mode==='convert'&&selDrag&&selDrag.kind==='lasso'&&selDrag.pts.length>1){const k=W/N;lx.beginPath();selDrag.pts.forEach(([x,y],i)=>i?lx.lineTo(x*k,y*k):lx.moveTo(x*k,y*k));lx.closePath();lx.lineWidth=2*lw;lx.strokeStyle='#ffffff';lx.stroke();lx.strokeStyle='#d4145a';lx.setLineDash([5*lw,4*lw]);lx.stroke();lx.setLineDash([]);lx.fillStyle='rgba(212,20,90,.12)';lx.fill()}
  if(r){
   const G=(x0,y0,x1,y1)=>{lx.fillStyle='#ffffff';lx.fillRect(x0-2*lw,y0-2*lw,x1-x0+4*lw,y1-y0+4*lw);lx.fillStyle='#1b0f17';lx.fillRect(x0-lw,y0-lw,x1-x0+2*lw,y1-y0+2*lw)};
   const [aT,aB]=armRows(r),sh=k=>!rsel||(GUIDES_OF[rsel]||[]).includes(k)||dragG===k;
@@ -120,7 +124,7 @@ function palButtons(box,list,key){const ch=hex(cur),c2=hex(cur2),k=list.join()+c
 function pickColor(c,keepBase){setCur(c,keepBase);if(mode==='anim'){if(aTool!=='pen')setATool('pen');else syncInspector();return}if(!['pen','fill','swap','line','rect'].includes(tool))setTool('pen');else render()}
 function sideConvert(cols){
  const list=[...cols.keys()].sort((a,b)=>luma(unhex(a))-luma(unhex(b)));palButtons($('pal'),list);$('palN').textContent=list.length+'색';
- $('edNote').textContent=(tool==='view'?'끌어서 화면을 옮겨요. 다른 도구에서도 Space를 누른 채 끌면 돼요.':tool==='sel'?'끌어서 영역을 고르고, 안쪽을 끌면 옮겨요. 화살표 1칸 · Ctrl+C/V · Delete · Esc.':tool==='swap'?(swapHover&&swapHover.pl.show?`누르면 분홍으로 표시된 ${swapHover.pl.show.n}칸이 주색으로 바뀌어요.`:'주색(새 색)을 고르고, 그림에서 바꿀 색을 눌러요. 올리면 바뀔 칸이 분홍으로 보여요.'):tool==='pick'?'누르면 그 색을 주색으로, 오른쪽 버튼은 보조색으로 골라요.':tool==='line'||tool==='rect'?'끌어서 그려요. 오른쪽 버튼은 보조색이에요.':'')+(edits.size?` 손본 칸 ${edits.size}개는 변환 설정을 바꿔도 남아요.`:'');
+ $('edNote').textContent=(tool==='view'?'끌어서 화면을 옮겨요. 다른 도구에서도 Space를 누른 채 끌면 돼요.':isSelTool(tool)?'손을 떼면 메뉴가 떠요. 고른 곳 안쪽을 끌면 옮겨요. 두 손가락으로 화면을 옮기고 확대해요. 화살표 1칸 · Ctrl+C/V · Delete · Esc.':tool==='swap'?(swapHover&&swapHover.pl.show?`누르면 분홍으로 표시된 ${swapHover.pl.show.n}칸이 주색으로 바뀌어요.`:'주색(새 색)을 고르고, 그림에서 바꿀 색을 눌러요. 올리면 바뀔 칸이 분홍으로 보여요.'):tool==='pick'?'누르면 그 색을 주색으로, 오른쪽 버튼은 보조색으로 골라요.':tool==='line'||tool==='rect'?'끌어서 그려요. 오른쪽 버튼은 보조색이에요.':'')+(edits.size?` 손본 칸 ${edits.size}개는 변환 설정을 바꿔도 남아요.`:'');
  syncUndo();$('clearEd').disabled=!edits.size;
  renderRamp();renderLayers();sideSel();
 }
