@@ -35,9 +35,10 @@ lcd.addEventListener('pointerdown',e=>{
  const p=cellAt(e);if(!p)return;e.preventDefault();drawCol=e.button===2?cur2:cur;
  if(tool==='pick'||(e.altKey&&!isSelTool(tool))){const i=(p.y*N+p.x)*4;if(fin[i+3]){const c=[fin[i],fin[i+1],fin[i+2]];if(e.button===2){setCur2(c);toast('보조색: '+hex(c))}else{setCur(c);if(tool==='pick')setTool('pen');toast('주색: '+hex(c))}render()}return}
  if(isSelTool(tool)){hideSelMenu();menuAt=[e.clientX,e.clientY];const op=e.shiftKey?'add':e.altKey?'sub':selMode;
-  if(op==='new'&&inSelAt(p.x,p.y)){lift();selDrag={kind:'move',sx:p.x,sy:p.y,ox:flt.x,oy:flt.y}}
-  else if(tool==='wand'){dropFloat();sel=combineSel(wandMask(p),op);render();sideSel();if(sel)showSelMenu(...menuAt);else toast('고른 칸이 없어요');return}
+  if(op==='new'&&inSelAt(p.x,p.y)){const had=!!flt;lift();selDrag={kind:'move',sx:p.x,sy:p.y,ox:flt.x,oy:flt.y,had}}
+  else if(tool==='wand'){dropFloat();if(op==='new'&&!fin[(p.y*N+p.x)*4+3]){sel=null;render();sideSel();hideSelMenu();return}/* 빈 칸을 누르면 선택 풀기 */sel=combineSel(wandMask(p),op);render();sideSel();if(sel)showSelMenu(...menuAt);else toast('고른 칸이 없어요');return}
   else{dropFloat();const q=posF(e);selDrag=tool==='lasso'?{kind:'lasso',op,base:sel,pts:[[q.x,q.y]]}:{kind:'rect',op,base:sel,ax:p.x,ay:p.y};if(op==='new'&&tool==='sel'){sel=rectSel(p.x,p.y,1,1)}}
+  if(selDrag){selDrag.cx=e.clientX;selDrag.cy=e.clientY}
   try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();return}
  if(tool==='swap'){swapColor(p);return}
  if(tool==='smudge'){smStart(p);try{lcd.setPointerCapture(e.pointerId)}catch(err){}return}
@@ -58,7 +59,7 @@ lcd.addEventListener('pointermove',e=>{
   if(clamp(nv[0],-8,8)===v[0]&&clamp(nv[1],-8,8)===v[1])return;if(!dragA.pushed){pushA();dragA.pushed=true}setOff(fr,dragA.k,nv);render();drawStage();syncInspector();return}
  if(mode==='rig'){if(dragE&&dragE.size){const p=posF(e),r=rigBy[N],before=JSON.stringify([r.eyeR,r.mouthR]);if(dragE.k==='m')resizeMouthTo(r,p.x,p.y);else resizeEyeTo(r,dragE.k,p.x,p.y);if(JSON.stringify([r.eyeR,r.mouthR])!==before){r.mf=true;rigChanged()}return}
   if(dragE){const p=posF(e),r=rigBy[N],rc=faceRect(r,dragE.k),nx=dragE.x0+Math.round(p.x-dragE.sx),ny=dragE.y0+Math.round(p.y-dragE.sy);if(nx!==rc.x0||ny!==rc.y0){rc.x0=nx;rc.y0=ny;clampRect(rc);r.mf=true;rigChanged()}return}if(!dragG&&gCand&&gCand.k){const p=posF(e);if(Math.hypot(p.x-gCand.sx,p.y-gCand.sy)>.6){dragG=gCand.k;pushRig()}}if(dragG){const p=posF(e);setGuide(dragG,['neck','hip','armT','armB','ear'].includes(dragG)?p.y:p.x)}return}
- if(selDrag){const q=posF(e),x=Math.floor(q.x),y=Math.floor(q.y);menuAt=[e.clientX,e.clientY];
+ if(selDrag){const q=posF(e),x=Math.floor(q.x),y=Math.floor(q.y);menuAt=[e.clientX,e.clientY];if(!selDrag.far&&Math.hypot(e.clientX-selDrag.cx,e.clientY-selDrag.cy)>8)selDrag.far=true;if(!selDrag.far)return;/* 손가락이 살짝 떨린 건 누르기로 봐요 */
   if(selDrag.kind==='move'){const nx=selDrag.ox+x-selDrag.sx,ny=selDrag.oy+y-selDrag.sy;if(flt&&(nx!==flt.x||ny!==flt.y)){flt.x=nx;flt.y=ny;selDrag.moved=true;stamp()}}
   else if(selDrag.kind==='lasso'){const l=selDrag.pts[selDrag.pts.length-1];if(Math.hypot(q.x-l[0],q.y-l[1])>.35){selDrag.pts.push([clamp(q.x,0,N),clamp(q.y,0,N)]);render()}}
   else{const cx=clamp(x,0,N-1),cy=clamp(y,0,N-1);if(cx!==selDrag.ax||cy!==selDrag.ay)selDrag.moved=true;const M=new Uint8Array(N*N),x0=Math.min(cx,selDrag.ax),y0=Math.min(cy,selDrag.ay),x1=Math.max(cx,selDrag.ax),y1=Math.max(cy,selDrag.ay);
@@ -68,9 +69,11 @@ lcd.addEventListener('pointermove',e=>{
  if(smStroke){const p=cellAt(e);if(p)smMove(p);return}
  if(!drawing)return;const p=cellAt(e);if(!p||(p.x===last.x&&p.y===last.y))return;line(last,p);last=p;commit()});
 /* 선택을 마치면(손을 떼면) 메뉴를 띄워요. 사각형을 끌지 않고 누르기만 하면 선택을 풀어요. */
+/* 끌지 않고 톡 누르기만 하면(새로 고르기 방식일 때) 선택을 풀어요: 고른 곳 안이든 밖이든. */
 function endSelDrag(){const d=selDrag;selDrag=null;
- if(d.kind==='lasso'){sel=d.base;if(d.pts.length>=3){sel=combineSel(polyMask(d.pts),d.op)}else if(d.op==='new')sel=null}
- else if(d.kind==='rect'&&!d.moved&&d.op==='new')sel=null;
+ if(d.kind==='move'&&!d.moved){if(!d.had){undoSt.pop();flt=null}if(!d.far){dropFloat();sel=null;render();sideSel();hideSelMenu();return}}
+ if(d.kind==='lasso'){sel=d.base;if(d.far&&d.pts.length>=3){sel=combineSel(polyMask(d.pts),d.op)}else if(d.op==='new')sel=null}
+ else if(d.kind==='rect'&&(!d.moved||!d.far)&&d.op==='new')sel=null;
  render();sideSel();if(sel)showSelMenu(...menuAt);else hideSelMenu()}
 const stop=()=>{drawing=false;if(rdStroke)rdEnd();if(smStroke)smEnd();if(shape){shape=null;render()}gCand=null;if(selDrag){endSelDrag()}if(paintA){paintA=null;saveA();refreshAnim()}if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
 lcd.addEventListener('pointerup',stop);lcd.addEventListener('pointercancel',stop);

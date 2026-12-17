@@ -107,7 +107,7 @@
         <div class="seg mini" id="selModeSeg" aria-label="선택 방식"><button type="button" data-v="new" title="새로 고르기">새로</button><button type="button" data-v="add" title="지금 선택에 더하기 (Shift)">＋ 더하기</button><button type="button" data-v="sub" title="지금 선택에서 빼기 (Alt)">− 빼기</button></div>
         <label class="ck" data-wand><input type="checkbox" id="wandCont" checked>이어진 곳만</label>
         <output id="selInfo" class="cl"></output>
-        <button class="sb" id="selMenuBtn" type="button">선택 메뉴</button>
+        <button class="sb" id="selMenuBtn" type="button">선택 메뉴</button><button class="sb" id="selNoneBtn" type="button">선택 풀기</button>
       </div>
       <div class="cg only-c" data-for="smudge">
         <span class="cl">붓</span>
@@ -444,10 +444,12 @@
   </div>
   <div class="smtone">
     <div class="smrow"><button type="button" class="tbtn" data-act="dark">어둡게</button><button type="button" class="tbtn" data-act="light">밝게</button></div>
+    <details id="toneOpt"><summary>밝기 옵션 (세기·방식·미리보기)</summary><div class="smtone">
     <div class="smrow"><span class="cl">세기</span><div class="seg mini" id="toneStr"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5</button></div></div>
     <div class="smrow"><div class="seg mini" id="toneMode"><button type="button" data-v="natural" title="어두우면 살짝 푸른 쪽, 밝으면 살짝 노란 쪽으로">자연스럽게</button><button type="button" data-v="keep" title="색 기운은 그대로 밝기만">색 그대로</button><button type="button" data-v="soft" title="채도를 빼서 차분하게">차분하게</button></div></div>
     <label class="ck"><input type="checkbox" id="tonePal">그림에 있는 색으로만</label>
     <div class="tprev" id="tonePrev"></div>
+    </div></details>
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

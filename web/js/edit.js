@@ -155,7 +155,8 @@ function delSel(){if(!sel)return;lift();flt.px=new Uint8ClampedArray(flt.px.leng
 function moveSel(dx,dy){if(!sel)return;lift();flt.x+=dx;flt.y+=dy;stamp()}
 const selCount=()=>sel?sel.m.reduce((a,b)=>a+b,0):0;
 function sideSel(){$('selInfo').textContent=sel?`${selCount()}칸 고름`+(flt?' · 옮기는 중':''):({sel:'끌어서 사각형으로 골라요',lasso:'모양을 따라 그리고 손을 떼요',wand:'같은 색 칸을 눌러요'}[tool]||'');
- for(const b of $('selModeSeg').children)b.setAttribute('aria-pressed',String(b.dataset.v===selMode));$('wandCont').checked=wandCont;$('selMenuBtn').disabled=!sel&&!clip}
+ for(const b of $('selModeSeg').children)b.setAttribute('aria-pressed',String(b.dataset.v===selMode));$('wandCont').checked=wandCont;$('selMenuBtn').disabled=!sel&&!clip;$('selNoneBtn').disabled=!sel}
+$('selNoneBtn').onclick=()=>{dropFloat();sel=null;hideSelMenu();render();sideSel()};
 /* 고른 칸에 한꺼번에 적용: fn(A,i) 가 A(고른 레이어 픽셀)를 고쳐요. */
 function applySel(fn,msg){if(!sel)return;dropFloat();const L=actL(),A=layerArr(L),B=new Uint8ClampedArray(A),M=fullMask(sel);for(let i=0;i<N*N;i++)if(M[i])fn(B,i,M);
  pushUndo();const n=writeLayer(L,B,A);if(!n){undoSt.pop();toast('바뀐 칸이 없어요');return}commit();if(msg)toast(msg)}
@@ -185,6 +186,9 @@ function showSelMenu(cx,cy){const m=$('selMenu');if(!sel&&!clip)return;m.hidden=
  /* 고른 곳을 가리지 않게 고른 곳 상자 바깥(오른쪽 → 왼쪽 → 아래 → 위)에 둬요. */
  const r=m.getBoundingClientRect(),vw=innerWidth,vh=innerHeight,lr=lcd.getBoundingClientRect(),k=lr.width/N,s=sel||{x:cx,y:cy,w:0,h:0},
   b=sel?{l:lr.left+s.x*k,t:lr.top+s.y*k,r:lr.left+(s.x+s.w)*k,b:lr.top+(s.y+s.h)*k}:{l:cx,t:cy,r:cx,b:cy},g=10;let x,y;
+ /* 휴대폰처럼 옆에 둘 자리가 없으면 고른 곳 반대쪽 화면 끝(위나 아래)에 붙여요. 예전엔 고른 곳을 덮어서 안을 눌러도 메뉴가 눌렸어요. */
+ if(!(b.r+g+r.width<=vw-8)&&!(b.l-g-r.width>=8)){m.classList.add('sheet');const r2=m.getBoundingClientRect(),cyc=(b.t+b.b)/2;m.style.left='8px';m.style.top=(cyc>vh/2?8:Math.max(8,vh-8-r2.height))+'px';return}
+ m.classList.remove('sheet');
  if(b.r+g+r.width<=vw-8){x=b.r+g;y=b.t}else if(b.l-g-r.width>=8){x=b.l-g-r.width;y=b.t}else if(b.b+g+r.height<=vh-8){x=b.l;y=b.b+g}else if(b.t-g-r.height>=8){x=b.l;y=b.t-g-r.height}else{x=vw-8-r.width;y=vh-8-r.height}
  m.style.left=clamp(x,8,vw-8-r.width)+'px';m.style.top=clamp(y,8,Math.max(8,vh-8-r.height))+'px'}
 function hideSelMenu(){$('selMenu').hidden=true}

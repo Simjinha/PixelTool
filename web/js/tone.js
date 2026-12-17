@@ -34,3 +34,4 @@ $('toneMode').addEventListener('click',e=>{const b=e.target.closest('button');if
 $('tonePal').addEventListener('change',()=>{tone.pal=$('tonePal').checked;toneSave()});
 SEL_ACTS.dark=()=>applyTone(-1);SEL_ACTS.light=()=>applyTone(1);
 syncTone();
+$('toneOpt').open=ls.get('dot32:toneOpt')==='1';$('toneOpt').addEventListener('toggle',()=>{ls.set('dot32:toneOpt',$('toneOpt').open?'1':'0');syncTone()});
