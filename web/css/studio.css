@@ -226,11 +226,19 @@ details[open]{padding-bottom:10px}
 }
 
 /* 선택 메뉴: 손을 떼면 그 자리 근처에 떠요. 손가락으로 누르기 좋게 큼직하게. */
-.selmenu{position:fixed;z-index:15;width:min(300px,calc(100vw - 16px));padding:8px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.selmenu{position:fixed;z-index:15;width:min(320px,calc(100vw - 16px));padding:8px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .smhead{display:flex;align-items:center;justify-content:space-between;padding:0 2px 6px;font-size:13px}
-.smgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-.smgrid button{min-height:40px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);font-size:13px;font-weight:600;text-align:left}
+.smgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.smgrid button{min-height:36px;padding:3px 6px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);font-size:13px;font-weight:600;text-align:left}
 .smgrid button:hover:not(:disabled){border-color:var(--acc)}
+.smtone{margin-top:6px;padding-top:6px;border-top:1px solid var(--line);display:grid;gap:5px}
+.smrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.smrow .tbtn{flex:1;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);font-size:13px;font-weight:700}
+.smrow .tbtn:hover{border-color:var(--acc)}
+.tprev{display:grid;gap:2px}
+.tprow{display:flex;align-items:center;gap:2px;font-size:11px}
+.tprow span{width:38px;color:var(--mut,#888)}
+.tprow i{width:22px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.15)}
 body:not([data-tool=wand]) [data-wand]{display:none}
 
 /* 팔레트 합치기 */

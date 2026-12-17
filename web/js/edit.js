@@ -163,7 +163,6 @@ const SEL_ACTS={
  del:()=>{delSel();toast('지웠어요')},
  fill:()=>applySel((B,i)=>{B.set(cur,i*4)},'주색으로 채웠어요'),
  flipH:()=>flipSel(true),flipV:()=>flipSel(false),
- light:()=>applySel(shadeCell(1)),dark:()=>applySel(shadeCell(-1)),
  /* 외곽선 두르기: 고른 칸 중 색이 있는 칸 둘레의 빈 칸을 주색으로 */
  outline:()=>{if(!sel)return;dropFloat();const L=actL(),A=layerArr(L),B=new Uint8ClampedArray(A),M=fullMask(sel),src=i=>M[i]&&A[i*4+3];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;if(A[i*4+3])continue;if((x>0&&src(i-1))||(x<N-1&&src(i+1))||(y>0&&src(i-N))||(y<N-1&&src(i+N)))B.set(cur,i*4)}
@@ -176,7 +175,7 @@ const SEL_ACTS={
  invert:()=>{if(!sel)return;dropFloat();const M=fullMask(sel);for(let i=0;i<N*N;i++)M[i]=M[i]?0:1;sel=fromMask(M);render();if(!sel)hideSelMenu()},
  none:()=>{dropFloat();sel=null;hideSelMenu();render()}};
 /* 손을 떼면 뜨는 선택 메뉴 */
-function showSelMenu(cx,cy){const m=$('selMenu');if(!sel&&!clip)return;m.hidden=false;
+function showSelMenu(cx,cy){const m=$('selMenu');if(!sel&&!clip)return;m.hidden=false;if(typeof syncTone==='function')syncTone();
  for(const b of m.querySelectorAll('[data-act]'))b.disabled=b.dataset.act==='paste'?!clip:!sel;
  /* 고른 곳을 가리지 않게 고른 곳 상자 바깥(오른쪽 → 왼쪽 → 아래 → 위)에 둬요. */
  const r=m.getBoundingClientRect(),vw=innerWidth,vh=innerHeight,lr=lcd.getBoundingClientRect(),k=lr.width/N,s=sel||{x:cx,y:cy,w:0,h:0},
