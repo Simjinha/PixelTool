@@ -7,25 +7,20 @@ function run(){
  base=new Uint8ClampedArray(N*N*4);
  rawInfo=null;
  if(bb){if(S.raw){rawInfo=rawFit(d,src.w,src.h,bb,base);if(S.rawClean)cleanUp(base)}else{lineFitOn=false;if(!(S.method==='edge'&&S.lineFix&&lineFit(d,src.w,src.h,bb,base)))downscale(d,src.w,src.h,bb,base);adjust(base);quantize(base);if(S.clean)cleanUp(base)}finishLines(base)}
- syncOutlineLayer(!!bb);
  $('empty').hidden=!!bb;
  showBgInfo();showRawInfo();showMerge();commit();
  ls.set('dot32:set',JSON.stringify(S));
-}
-/* 외곽선을 '외곽선' 레이어(auto)로 떼어 내요: 바탕에는 외곽선 넣기 전 색을 돌려 놓고, 외곽선 칸만 레이어에 담아요.
-   이 레이어는 변환할 때마다 새로 만들어져서, 직접 그린 칸은 덮여요(고치려면 다른 레이어에 그려요). 외곽선이 없으면 레이어도 빠져요. */
-function syncOutlineLayer(has){
- const i0=ly.L.findIndex(l=>l.auto==='outline');
- if(!has||!olAdded||!olPre){if(i0>=0){if(ly.act===ly.L[i0].id)ly.act='base';ly.L.splice(i0,1);lyKey=''}return}
- let L=ly.L[i0];if(!L){L={id:'Lol'+N,name:'외곽선',vis:true,auto:'outline',d:new Map()};ly.L.unshift(L);lyKey=''}
- L.d=new Map();
- for(let i=0;i<N*N;i++){if(!olAdded[i])continue;const p=i*4;if(base[p+3])L.d.set(i,[base[p],base[p+1],base[p+2],255]);base[p]=olPre[p];base[p+1]=olPre[p+1];base[p+2]=olPre[p+2];base[p+3]=olPre[p+3]}
 }
 let raf=0;const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(run)};
 function commit(){
  fin=new Uint8ClampedArray(N*N*4);
  if(ly.bv){if(base.length===fin.length)fin.set(base);for(const [i,c] of edits){if(i>=N*N)continue;fin[i*4]=c[0];fin[i*4+1]=c[1];fin[i*4+2]=c[2];fin[i*4+3]=c[3]}}
- for(const l of ly.L){if(!l.vis)continue;for(const [i,c] of l.d){if(i>=N*N||!c[3])continue;fin[i*4]=c[0];fin[i*4+1]=c[1];fin[i*4+2]=c[2];fin[i*4+3]=255}}
+ /* 외곽선 레이어는 늘 맨 위. 나머지를 다 합친 뒤 그 그림을 기준으로 다시 만들어요. */
+ let oi=ly.L.findIndex(l=>l.auto==='outline');
+ if(S.outline==='none'||!src){if(oi>=0){if(ly.act===ly.L[oi].id)ly.act='base';ly.L.splice(oi,1);lyKey=''}}
+ else{if(oi<0){ly.L.push({id:'Lol'+N,name:'외곽선',vis:true,auto:'outline',d:new Map()});lyKey=''}else if(oi!==ly.L.length-1){ly.L.push(ly.L.splice(oi,1)[0]);lyKey=''}
+  if(ly.act===ly.L[ly.L.length-1].id)ly.act='base'}
+ for(const l of ly.L){if(l.auto==='outline'){l.d=outlineCells(fin);if(!l.vis)continue}else if(!l.vis)continue;for(const [i,c] of l.d){if(i>=N*N||!c[3])continue;fin[i*4]=c[0];fin[i*4+1]=c[1];fin[i*4+2]=c[2];fin[i*4+3]=255}}
  rigDirty=true;
  if(mode==='anim')refreshAnim();else{render();if(mode==='rig')drawStage()}
  ls.set('dot32:sprite'+N,spriteJSON());

@@ -70,9 +70,9 @@ $('swapC').onclick=swapColors;
 const lyClone=o=>({bv:o.bv,act:o.act,L:o.L.map(l=>({...l,d:new Map(l.d)}))});
 const pushUndo=all=>{const L=actL();redoSt.length=0;undoSt.push(all===true?{all:true,e:new Map(edits),ly:lyClone(ly)}:L?{li:L.id,m:new Map(L.d)}:{li:'base',m:new Map(edits)});if(undoSt.length>80)undoSt.shift()};
 /* 지금 상태를 u와 같은 모양으로 찍어요(되돌리기 ↔ 다시 실행). */
-function snapLike(u){if(u instanceof Map||u.li==='base')return{li:'base',m:new Map(edits)};if(u.all)return{all:true,e:new Map(edits),ly:lyClone(ly)};const l=ly.L.find(x=>x.id===u.li);return l?{li:l.id,m:new Map(l.d)}:{all:true,e:new Map(edits),ly:lyClone(ly)}}
+function snapLike(u){if(u instanceof Map||u.li==='base')return{li:'base',m:new Map(edits)};if(u.all)return{all:true,e:new Map(edits),ly:lyClone(ly),...(u.ol!==undefined?{ol:S.outline}:{})};const l=ly.L.find(x=>x.id===u.li);return l?{li:l.id,m:new Map(l.d)}:{all:true,e:new Map(edits),ly:lyClone(ly)}}
 function undoEdit(redo){dropFloat();const from=redo?redoSt:undoSt,to=redo?undoSt:redoSt;if(!from.length)return;const u=from.pop();to.push(snapLike(u));
- if(u instanceof Map)edits=editsBy[N]=u;else if(u.all){edits=editsBy[N]=u.e;ly=lyBy[N]=u.ly}else if(u.li==='base')edits=editsBy[N]=u.m;else{const l=ly.L.find(x=>x.id===u.li);if(l)l.d=u.m}
+ if(u instanceof Map)edits=editsBy[N]=u;else if(u.all){edits=editsBy[N]=u.e;ly=lyBy[N]=u.ly;if(u.ol!==undefined){S.outline=u.ol;ls.set('dot32:set',JSON.stringify(S));syncUI()}}else if(u.li==='base')edits=editsBy[N]=u.m;else{const l=ly.L.find(x=>x.id===u.li);if(l)l.d=u.m}
  lyKey='';commit()}
 $('clearEd').onclick=()=>{if(!edits.size)return;dropFloat();redoSt.length=0;undoSt.push({li:'base',m:new Map(edits)});edits.clear();commit();toast('손본 칸을 지웠어요. 되돌리기로 살릴 수 있어요')};
 
@@ -253,9 +253,9 @@ let lySeq=0;const newLid=()=>'L'+Date.now().toString(36)+(lySeq++);
 const lyIdx=()=>ly.L.findIndex(l=>l.id===ly.act);
 const serLy=o=>({bv:o.bv,act:o.act,L:o.L.map(l=>({id:l.id,name:l.name,vis:l.vis,...(l.auto?{auto:l.auto}:{}),d:[...l.d]}))});
 const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,...(l.auto?{auto:String(l.auto)}:{}),d:new Map(l.d||[])}))};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
-const serU=u=>u instanceof Map?[...u]:u.all?{all:1,e:[...u.e],ly:serLy(u.ly)}:{li:u.li,m:[...u.m]};
-const deU=u=>{try{return Array.isArray(u)?new Map(u):u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly)}:{li:u.li,m:new Map(u.m)}}catch(e){return null}};
-function selectLayer(id){if(ly.act===id)return;dropFloat();ly.act=id;render()}
+const serU=u=>u instanceof Map?[...u]:u.all?{all:1,e:[...u.e],ly:serLy(u.ly),...(u.ol!==undefined?{ol:u.ol}:{})}:{li:u.li,m:[...u.m]};
+const deU=u=>{try{return Array.isArray(u)?new Map(u):u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly),...(u.ol!==undefined?{ol:String(u.ol)}:{})}:{li:u.li,m:new Map(u.m)}}catch(e){return null}};
+function selectLayer(id){if(ly.act===id)return;const t=ly.L.find(l=>l.id===id);if(t&&t.auto){toast("외곽선 레이어는 지금 그림을 따라 자동으로 그려져서 직접 고칠 수 없어요. '그림에 합치기'로 합칠 수 있어요");return}dropFloat();ly.act=id;render()}
 let lyKey='';
 function renderLayers(){const ul=$('lyList'),rows=[...ly.L.map((l,i)=>({l,i})).reverse(),{l:null}],key=N+'|'+ly.act+'|'+ly.bv+'|'+ly.L.map(l=>l.id+l.vis).join();
  if(key!==lyKey){lyKey=key;ul.textContent='';
@@ -263,21 +263,30 @@ function renderLayers(){const ul=$('lyList'),rows=[...ly.L.map((l,i)=>({l,i})).r
    const eye=document.createElement('button');eye.type='button';eye.className='eye';const vis=l?l.vis:ly.bv;eye.textContent=vis?'보임':'숨김';eye.setAttribute('aria-pressed',String(vis));eye.setAttribute('aria-label',(l?l.name:'바탕')+(vis?' 숨기기':' 보이기'));
    eye.onclick=ev=>{ev.stopPropagation();dropFloat();if(l)l.vis=!l.vis;else ly.bv=!ly.bv;commit();saveSoon()};
    const c=document.createElement('canvas');c.width=c.height=N;
-   let nm;if(l){nm=document.createElement('input');nm.className='txt';nm.value=l.name;nm.maxLength=24;nm.setAttribute('aria-label','레이어 이름');nm.addEventListener('click',ev=>{ev.stopPropagation();selectLayer(id)});nm.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')nm.blur()});nm.addEventListener('change',()=>{l.name=nm.value.trim().slice(0,24)||l.name;nm.value=l.name;sideLyNow();saveSoon()})}
+   let nm;if(l&&l.auto){nm=document.createElement('span');nm.className='lname';nm.textContent='외곽선 (자동)';const mb=document.createElement('button');mb.type='button';mb.className='sb olmerge';mb.textContent='그림에 합치기';mb.onclick=ev=>{ev.stopPropagation();mergeOutline()};li.append(mb)}
+   else if(l){nm=document.createElement('input');nm.className='txt';nm.value=l.name;nm.maxLength=24;nm.setAttribute('aria-label','레이어 이름');nm.addEventListener('click',ev=>{ev.stopPropagation();selectLayer(id)});nm.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')nm.blur()});nm.addEventListener('change',()=>{l.name=nm.value.trim().slice(0,24)||l.name;nm.value=l.name;sideLyNow();saveSoon()})}
    else{nm=document.createElement('span');nm.className='lname';nm.textContent='바탕 (변환 결과 + 손본 칸)'}
    const cn=document.createElement('span');cn.className='cnt';
-   li.append(eye,c,nm,cn);li.onclick=()=>selectLayer(id);ul.appendChild(li)}}
+   li.prepend(eye,c,nm,cn);li.onclick=()=>selectLayer(id);ul.appendChild(li)}}
  for(const li of ul.children){const id=li.dataset.id,l=id==='base'?null:ly.L.find(x=>x.id===id),A=layerArr(l),c=li.querySelector('canvas');if(c.width!==N)c.width=c.height=N;c.getContext('2d').putImageData(new ImageData(A,N,N),0,0);
   let k=0;for(let i=3;i<A.length;i+=4)if(A[i])k++;li.querySelector('.cnt').textContent=k+'칸'}
  const i=lyIdx();$('lyUp').disabled=i<0||i>=ly.L.length-1;$('lyDown').disabled=i<0;$('lyMerge').disabled=i<0;$('lyDel').disabled=i<0;
  sideLyNow()}
-function sideLyNow(){const L=actL();$('lyNow').textContent=`그리는 레이어: ${L?L.name:'바탕'}`+(ly.L.length?` (레이어 ${ly.L.length+1}장)`:'')+((L?!L.vis:!ly.bv)?' · 숨겨져 있어요':'')+(L&&L.auto==='outline'?' · 자동 외곽선 레이어라 변환 설정을 바꾸면 다시 만들어져요':'')}
+function sideLyNow(){const L=actL();$('lyNow').textContent=`그리는 레이어: ${L?L.name:'바탕'}`+(ly.L.length?` (레이어 ${ly.L.length+1}장)`:'')+((L?!L.vis:!ly.bv)?' · 숨겨져 있어요':'')}
 const lyOp=fn=>{dropFloat();pushUndo(true);fn();lyKey='';commit();saveSoon()};
 $('lyAdd').onclick=()=>lyOp(()=>{const l={id:newLid(),name:'레이어 '+(ly.L.length+1),vis:true,d:new Map()};ly.L.splice(lyIdx()+1,0,l);ly.act=l.id});
 $('lyDup').onclick=()=>lyOp(()=>{const L=actL(),A=layerArr(L),d=new Map();for(let i=0;i<N*N;i++)if(A[i*4+3])d.set(i,[A[i*4],A[i*4+1],A[i*4+2],255]);const l={id:newLid(),name:((L?L.name:'바탕')+' 복사').slice(0,24),vis:true,d};ly.L.splice(lyIdx()+1,0,l);ly.act=l.id});
 $('lyUp').onclick=()=>{const i=lyIdx();if(i<0||i>=ly.L.length-1)return;lyOp(()=>{[ly.L[i],ly.L[i+1]]=[ly.L[i+1],ly.L[i]]})};
 $('lyDown').onclick=()=>{const i=lyIdx();if(i<0)return;if(i===0){toast('바탕은 맨 아래에 있어요');return}lyOp(()=>{[ly.L[i],ly.L[i-1]]=[ly.L[i-1],ly.L[i]]})};
 $('lyMerge').onclick=()=>{const i=lyIdx();if(i<0)return;lyOp(()=>{const l=ly.L[i],below=i?ly.L[i-1]:null;for(const [k,c] of l.d){if(!c[3])continue;if(below)below.d.set(k,c.slice());else edits.set(k,c.slice())}ly.L.splice(i,1);ly.act=below?below.id:'base'});toast('아래 레이어로 합쳤어요')};
+/* 외곽선 합치기: 지금 외곽선 칸을 맨 위 일반 레이어(없으면 바탕)에 찍고, 외곽선 설정을 '없음'으로 바꿔요(안 그러면 합친 선 둘레에 또 외곽선이 생겨요).
+   되돌리기하면 레이어와 외곽선 설정이 같이 돌아와요. */
+function mergeOutline(){const ol=ly.L.find(l=>l.auto==='outline');if(!ol||!ol.d.size){toast('합칠 외곽선이 없어요');return}dropFloat();
+ undoSt.push({all:true,e:new Map(edits),ly:lyClone(ly),ol:S.outline});redoSt.length=0;
+ let tgt=null;for(let i=ly.L.length-1;i>=0;i--)if(!ly.L[i].auto){tgt=ly.L[i];break}
+ for(const [k,c] of ol.d){if(tgt)tgt.d.set(k,c.slice());else edits.set(k,c.slice())}
+ S.outline='none';ls.set('dot32:set',JSON.stringify(S));syncUI();lyKey='';commit();saveSoon();syncUndo&&syncUndo();
+ toast(`외곽선을 '${tgt?tgt.name:'바탕'}'에 합쳤어요. 외곽선 설정은 '없음'이 됐어요`)}
 $('lyDel').onclick=()=>{const i=lyIdx();if(i<0)return;lyOp(()=>{ly.L.splice(i,1);ly.act=i?ly.L[i-1].id:'base'});toast('레이어를 지웠어요. 되돌리기로 살릴 수 있어요')};
 
 /* 실제 크기 창: 확대해서 찍는 동안 1배·2배 크기 그림을 늘 옆에 띄워요. */
