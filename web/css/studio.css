@@ -273,3 +273,10 @@ input.num{width:64px;height:30px;border:1px solid var(--line);border-radius:6px;
 #vset select{height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink)}
 #vset .ck{white-space:normal;align-items:flex-start}
 .pickb{width:34px;height:34px;padding:0;display:grid;place-items:center;flex:none}.pickb svg{width:18px;height:18px}
+/* 색 조정: 캔버스를 가리지 않는 작은 창(어둡게 덮지 않음) */
+.ov.dock{background:none;pointer-events:none;place-items:end end;padding:8px}
+.ov.dock.top{place-items:start end}
+.ov.dock .sheet{pointer-events:auto;width:min(100%,360px);max-height:min(44vh,560px);padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.ov.dock .shead{position:sticky;top:-10px;z-index:1;background:var(--panel);display:flex;align-items:center;gap:6px;padding:4px 0}
+.ov.dock .shead .sp{flex:1}.ov.dock h3{margin:8px 0 2px;font-size:13px}.ov.dock .f{margin:2px 0}
+@media (max-width:700px){.ov.dock{padding:6px}.ov.dock .sheet{width:100%;max-height:40vh}}

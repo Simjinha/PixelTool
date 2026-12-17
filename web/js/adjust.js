@@ -10,7 +10,7 @@ function adjColor(c,v){let [r,g,b]=c;r=clamp(r+v.cr*.6,0,255);g=clamp(g+v.cg*.6,
  L+=v.cs/100*.25*(1-L)**2*2+v.cm/100*.25*4*L*(1-L)*.5+v.ch/100*.25*L*L*2;
  return labFit(clamp(L,0,1),Math.max(0,C),h)}
 function adjTargets(){const all=$('aj_all').checked;return all?[null,...ly.L.filter(l=>!l.auto)]:[actL()]}
-function openAdjust(){if(mode!=='convert')setMode('convert');dropFloat();for(const k of ADJ_KEYS)$('aj_'+k).value=0;$('aj_all').checked=false;adjStart();$('adj').hidden=false;adjOut()}
+function openAdjust(){if(mode!=='convert')setMode('convert');dropFloat();for(const k of ADJ_KEYS)$('aj_'+k).value=0;$('aj_all').checked=false;adjStart();$('adj').hidden=false;adjOut();if(innerWidth<=700){$('adj').classList.remove('top');lcd.scrollIntoView({block:'start',behavior:'smooth'})}}
 function adjStart(){const M=sel?fullMask(sel):null;adj={snap:adjTargets().map(l=>({l,A:layerArr(l)})),M,pushed:false};$('ajTarget').textContent=(sel?`고른 곳 ${selCount()}칸`:'전체')+' · '+($('aj_all').checked?'모든 레이어':(actL()?actL().name:'바탕'))}
 function adjPreview(){if(!adj)return;const v=adjVals(),memo=new Map(),nz=ADJ_KEYS.some(k=>v[k]);
  for(const {l,A} of adj.snap){const B=new Uint8ClampedArray(A);if(nz)for(let i=0;i<N*N;i++){if(adj.M&&!adj.M[i])continue;const q=i*4;if(!B[q+3])continue;const k=B[q]<<16|B[q+1]<<8|B[q+2];let r=memo.get(k);if(!r){r=adjColor([B[q],B[q+1],B[q+2]],v);memo.set(k,r)}B[q]=r[0];B[q+1]=r[1];B[q+2]=r[2]}
@@ -25,3 +25,7 @@ $('ajCancel').onclick=()=>adjCancel();
 $('ajReset').onclick=()=>{for(const k of ADJ_KEYS)$('aj_'+k).value=0;adjOut();adjPreview()};
 $('adj').addEventListener('click',e=>{if(e.target===$('adj')||e.target.closest('[data-close]')){e.stopPropagation();adjCancel()}},true);
 $('openAdj').onclick=openAdjust;
+
+$('ajMove').onclick=()=>{const t=$('adj').classList.toggle('top');$('ajMove').textContent=t?'아래로 옮기기':'위로 옮기기'};
+/* 창이 열려 있는 동안 캔버스는 보기만 해요(화면 옮기기·확대는 돼요) */
+lcd.addEventListener('pointerdown',e=>{if(!$('adj').hidden&&e.button!==1&&!spaceDown){e.stopImmediatePropagation();toast('색 조정 창을 닫으면 다시 그릴 수 있어요')}},true);

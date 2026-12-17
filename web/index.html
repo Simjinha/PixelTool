@@ -436,9 +436,9 @@
 </div>
 
 <!-- 색 조정 -->
-<div class="ov" id="adj" hidden>
+<div class="ov dock" id="adj" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="adjT">
-    <div class="shead"><h2 id="adjT">색 조정</h2><button class="ib" type="button" data-close aria-label="닫기">✕</button></div>
+    <div class="shead"><h2 id="adjT">색 조정</h2><span class="sp"></span><button class="sb" type="button" id="ajMove" title="창을 위아래로 옮겨요">위로 옮기기</button><button class="ib" type="button" data-close aria-label="닫기">✕</button></div>
     <p class="hint">대상: <b id="ajTarget"></b>. 막대를 움직이면 바로 보여요.</p>
     <label class="ck"><input type="checkbox" id="aj_all">모든 레이어에 같이 적용</label>
     <h3>색조 · 채도 · 밝기</h3><div class="f"><div class="lab"><span>색조</span><output id="aj_hueV"></output></div><input type="range" id="aj_hue" min="-180" max="180" step="1" value="0"></div><div class="f"><div class="lab"><span>채도</span><output id="aj_satV"></output></div><input type="range" id="aj_sat" min="-100" max="100" step="1" value="0"></div><div class="f"><div class="lab"><span>밝기</span><output id="aj_briV"></output></div><input type="range" id="aj_bri" min="-100" max="100" step="1" value="0"></div><div class="f"><div class="lab"><span>대비</span><output id="aj_conV"></output></div><input type="range" id="aj_con" min="-100" max="100" step="1" value="0"></div>
