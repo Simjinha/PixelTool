@@ -256,3 +256,19 @@ body:not([data-tool=wand]) [data-wand]{display:none}
 .selmenu.sheet{width:calc(100vw - 16px);max-height:44vh;overflow-y:auto}
 .selmenu.sheet .smgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
 .smtone>summary{cursor:pointer;font-size:13px;font-weight:700;padding:4px 2px}
+.ly.ing{margin-left:14px}.ly.clip{margin-left:22px;border-left:3px solid var(--acc)}.ly.grp{background:var(--panel);cursor:default}
+.ly .ltags{flex:none;font-size:11px;color:var(--acc);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lyprops{display:grid;gap:6px;margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:8px}
+.lyprops select,.mvsize select{height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink)}
+.mvsize{margin:8px 0}
+.smx{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}.smx>summary{cursor:pointer;font-size:13px;font-weight:700;padding:4px 2px}
+.chips{display:inline-flex;gap:2px;flex-wrap:wrap;align-items:center}.chip{height:28px;padding:0 8px}.chipx{width:22px;height:22px;font-size:11px}
+.grprev{height:16px;width:auto;image-rendering:pixelated;border:1px solid var(--line);border-radius:3px}
+.palslist{display:grid;gap:8px;margin:6px 0}.palrow{padding:6px;border:1px solid var(--line);border-radius:8px}.palrow .txt{flex:1;height:28px}.upl{display:inline-flex;align-items:center;cursor:pointer}
+.histlist{list-style:none;margin:6px 0;padding:0;display:grid;gap:2px;max-height:50vh;overflow:auto}
+.hrow{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);cursor:pointer;font-size:13px}
+.hrow.now{border-color:var(--acc);background:var(--acc2);font-weight:700;cursor:default}.hrow.future{opacity:.55}.hrow small{color:var(--muted)}
+table.keys{width:100%;border-collapse:collapse;font-size:13px}table.keys td{padding:4px 6px;border-bottom:1px solid var(--line)}
+input.num{width:64px;height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink);padding:0 6px}
+#vset select{height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink)}
+#vset .ck{white-space:normal;align-items:flex-start}

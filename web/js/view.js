@@ -20,7 +20,7 @@ function commit(){
  if(S.outline==='none'||!src){if(oi>=0){if(ly.act===ly.L[oi].id)ly.act='base';ly.L.splice(oi,1);lyKey=''}}
  else{if(oi<0){ly.L.push({id:'Lol'+N,name:'외곽선',vis:true,auto:'outline',d:new Map()});lyKey=''}else if(oi!==ly.L.length-1){ly.L.push(ly.L.splice(oi,1)[0]);lyKey=''}
   if(ly.act===ly.L[ly.L.length-1].id)ly.act='base'}
- for(const l of ly.L){if(l.auto==='outline'){l.d=outlineCells(fin);if(!l.vis)continue}else if(!l.vis)continue;for(const [i,c] of l.d){if(i>=N*N||!c[3])continue;fin[i*4]=c[0];fin[i*4+1]=c[1];fin[i*4+2]=c[2];fin[i*4+3]=255}}
+ compositeLayers(fin);
  rigDirty=true;
  if(mode==='anim')refreshAnim();else{render();if(mode==='rig')drawStage()}
  ls.set('dot32:sprite'+N,spriteJSON());
@@ -36,12 +36,17 @@ function render(){
  else{
  const e=k=>Math.round(k*W/N),cell=(x,y)=>[e(x),e(y),e(x+1)-e(x),e(y+1)-e(y)];
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){lx.fillStyle=(x+y)&1?B.b:B.a;lx.fillRect(...cell(x,y))}
+ if(typeof drawRef==='function')drawRef(lx,'under');
  if(mode==='convert'&&view.orig&&src){const s=Math.min(W/src.w,W/src.h),w=src.w*s,h=src.h*s;lx.imageSmoothingEnabled=!S.raw;lx.drawImage(srcCanvas,(W-w)/2,(W-h)/2,w,h)}
- else for(let i=0;i<N*N;i++){const p=i*4;if(!fin[p+3])continue;lx.fillStyle=`rgb(${fin[p]},${fin[p+1]},${fin[p+2]})`;lx.fillRect(...cell(i%N,(i/N)|0))}
+ else for(let i=0;i<N*N;i++){const p=i*4;if(!fin[p+3])continue;lx.fillStyle=fin[p+3]<255?`rgba(${fin[p]},${fin[p+1]},${fin[p+2]},${fin[p+3]/255})`:`rgb(${fin[p]},${fin[p+1]},${fin[p+2]})`;lx.fillRect(...cell(i%N,(i/N)|0))}
+ if(typeof drawRef==='function')drawRef(lx,'over');
  if(r&&view.parts){lx.globalAlpha=.42;for(let i=0;i<N*N;i++){if(!fin[i*4+3])continue;lx.fillStyle=PCOL[PARTS[R.pm[i]-1]];lx.fillRect(...cell(i%N,(i/N)|0))}lx.globalAlpha=1}
  if(r&&rsel&&!/^(eye|mouth)/.test(rsel)){const pi=PARTS.indexOf(rsel)+1;lx.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<N*N;i++){if(!fin[i*4+3]||R.pm[i]===pi)continue;lx.fillRect(...cell(i%N,(i/N)|0))}}
- if(view.grid)for(let k=1;k<N;k++){lx.fillStyle=k%8?B.g:B.g8;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}
+ if(view.grid){const st=(typeof vx!=='undefined'?vx.step:8);for(let k=1;k<N;k++){lx.fillStyle=st&&k%st===0?B.g8:B.g;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}}
+ if(typeof drawGuides==='function')drawGuides(lx,e,lw);
  if(mode==='convert'&&tool==='swap'&&swapHover&&swapHover.pl.show&&!view.orig){const m=swapHover.pl.show.m;lx.fillStyle='rgba(212,20,90,.5)';for(let i=0;i<N*N;i++)if(m[i])lx.fillRect(...cell(i%N,(i/N)|0));lx.strokeStyle='#d4145a';lx.lineWidth=2*lw;const [hx,hy,hw,hh]=cell(swapHover.p.x,swapHover.p.y);lx.strokeRect(hx,hy,hw,hh)}
+ if(typeof drawMask==='function')drawMask(lx,cell,lw);
+ if(typeof drawGrad==='function'&&mode==='convert')drawGrad(lx,e,lw);
  if(typeof drawFoot==='function')drawFoot(lx,e,cell,lw);
  if(rdStroke&&mode==='convert'){lx.fillStyle='rgba(212,20,90,.45)';const M=rdStroke.M;for(let i=0;i<N*N;i++)if(M[i])lx.fillRect(...cell(i%N,(i/N)|0))}
  {const pv=mode==='convert'&&!view.orig&&pmPreview();if(pv&&pv.size){lx.fillStyle='rgba(212,20,90,.55)';for(let i=0;i<N*N;i++){const q=i*4;if(fin[q+3]&&pv.has(hex([fin[q],fin[q+1],fin[q+2]])))lx.fillRect(...cell(i%N,(i/N)|0))}}}
@@ -122,7 +127,7 @@ function palButtons(box,list,key){const ch=hex(cur),c2=hex(cur2),k=list.join()+c
 function pickColor(c,keepBase){setCur(c,keepBase);if(mode==='anim'){if(aTool!=='pen')setATool('pen');else syncInspector();return}if(!['pen','fill','swap','line','rect'].includes(tool))setTool('pen');else render()}
 function sideConvert(cols){
  const list=[...cols.keys()].sort((a,b)=>luma(unhex(a))-luma(unhex(b)));palButtons($('pal'),list);$('palN').textContent=list.length+'색';
- $('edNote').textContent=(tool==='view'?'끌어서 화면을 옮겨요. 다른 도구에서도 Space를 누른 채 끌면 돼요.':isSelTool(tool)?'손을 떼면 메뉴가 떠요. 고른 곳 안쪽을 끌면 옮겨요. 두 손가락으로 화면을 옮기고 확대해요. 화살표 1칸 · Ctrl+C/V · Delete · Esc.':tool==='swap'?(swapHover&&swapHover.pl.show?`누르면 분홍으로 표시된 ${swapHover.pl.show.n}칸이 주색으로 바뀌어요.`:'주색(새 색)을 고르고, 그림에서 바꿀 색을 눌러요. 올리면 바뀔 칸이 분홍으로 보여요.'):tool==='smudge'?`끄는 방향으로 색을 밀어 섞어요. 세기가 높을수록 멀리 밀려요.${sm.pal?' 그림에 이미 있는 색으로만 칠해서 새 색이 생기지 않아요.':''}`:tool==='reduce'?`문지른 곳이 분홍으로 보이고, 손을 떼면 그 안의 비슷한 색(비슷한 정도 ${rd.tol})을 많이 쓴 색으로 합쳐요. 선택 영역이 있으면 그 안에서만 바꿔요.`:tool==='pick'?'누르면 그 색을 주색으로, 오른쪽 버튼은 보조색으로 골라요.':tool==='line'||tool==='rect'?'끌어서 그려요. 오른쪽 버튼은 보조색이에요.':'')+(edits.size?` 손본 칸 ${edits.size}개는 변환 설정을 바꿔도 남아요.`:'');
+ $('edNote').textContent=(tool==='view'?'끌어서 화면을 옮겨요. 다른 도구에서도 Space를 누른 채 끌면 돼요.':isSelTool(tool)?'손을 떼면 메뉴가 떠요. 고른 곳 안쪽을 끌면 옮겨요. 두 손가락으로 화면을 옮기고 확대해요. 화살표 1칸 · Ctrl+C/V · Delete · Esc.':tool==='swap'?(swapHover&&swapHover.pl.show?`누르면 분홍으로 표시된 ${swapHover.pl.show.n}칸이 주색으로 바뀌어요.`:'주색(새 색)을 고르고, 그림에서 바꿀 색을 눌러요. 올리면 바뀔 칸이 분홍으로 보여요.'):tool==='grad'?`주색에서 보조색으로 끌어서 칠해요. 선택한 곳이 있으면 그 안, 없으면 누른 칸과 같은 색으로 이어진 곳을 칠해요.`:tool==='smudge'?`끄는 방향으로 색을 밀어 섞어요. 세기가 높을수록 멀리 밀려요.${sm.pal?' 그림에 이미 있는 색으로만 칠해서 새 색이 생기지 않아요.':''}`:tool==='reduce'?`문지른 곳이 분홍으로 보이고, 손을 떼면 그 안의 비슷한 색(비슷한 정도 ${rd.tol})을 많이 쓴 색으로 합쳐요. 선택 영역이 있으면 그 안에서만 바꿔요.`:tool==='pick'?'누르면 그 색을 주색으로, 오른쪽 버튼은 보조색으로 골라요.':tool==='line'||tool==='rect'?'끌어서 그려요. 오른쪽 버튼은 보조색이에요.':'')+(edits.size?` 손본 칸 ${edits.size}개는 변환 설정을 바꿔도 남아요.`:'');
  syncUndo();$('clearEd').disabled=!edits.size;
  renderRamp();renderLayers();sideSel();renderPal(cols);
 }

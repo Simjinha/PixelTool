@@ -42,7 +42,7 @@ for(const bar of document.querySelectorAll('[data-tabs]')){bar.addEventListener(
 /* 되돌리기·다시 실행: 작업 공간마다 그 공간의 기록을 써요(Ctrl+Z · Ctrl+Y). */
 function undoNow(){if(mode==='convert')undoEdit();else if(mode==='rig')undoRig();else if(mode==='anim')undoAnim();syncUndo()}
 function redoNow(){if(mode==='convert')undoEdit(true);else if(mode==='rig')undoRig(true);else if(mode==='anim')undoAnim(true);syncUndo()}
-function syncUndo(){const u=$('gUndo'),r=$('gRedo');if(!u)return;
+function syncUndo(){if(typeof renderHist==='function')renderHist();const u=$('gUndo'),r=$('gRedo');if(!u)return;
  const has=(st)=>st.some(x=>!x||x.N===undefined||x.N===N);
  u.disabled=mode==='convert'?!undoSt.length:mode==='rig'?!has(rigUndo):!aUndo.length;
  r.disabled=mode==='convert'?!redoSt.length:mode==='rig'?!has(rigRedo):!aRedo.length}
@@ -63,8 +63,8 @@ function syncCtx(){for(const g of document.querySelectorAll('.ctx [data-for]'))g
  for(const b of document.querySelectorAll('.tb[data-t]'))b.setAttribute('aria-pressed',String(b.dataset.t===tool));
  $('edNote').hidden=mode!=='convert';$('mirX').setAttribute('aria-pressed',String(!!brush.mirror));if(typeof drawBrushPrev==='function')drawBrushPrev()}
 function setTool(t){if(!isSelTool(t))dropFloat();hideSelMenu();swapHover=null;tool=t;if(mode==='convert')document.body.dataset.tool=t;syncCtx();render()}
-function setCur(c,keepBase){cur=[c[0],c[1],c[2],255];if(typeof drawBrushPrev==='function')drawBrushPrev();$('curC').value=hex(cur);if(!keepBase)rampBase=cur.slice()}
-function setCur2(c){cur2=[c[0],c[1],c[2],255];$('curC2').value=hex(cur2)}
+function setCur(c,keepBase){cur=[c[0],c[1],c[2],255];if(typeof syncGrad==='function')syncGrad();if(typeof drawBrushPrev==='function')drawBrushPrev();$('curC').value=hex(cur);if(!keepBase)rampBase=cur.slice()}
+function setCur2(c){cur2=[c[0],c[1],c[2],255];if(typeof syncGrad==='function')syncGrad();$('curC2').value=hex(cur2)}
 for(const b of document.querySelectorAll('.tb[data-t]'))b.onclick=()=>setTool(b.dataset.t);
 for(const b of document.querySelectorAll('.tb[data-a]'))b.onclick=()=>setATool(b.dataset.a);
 $('curC').addEventListener('input',e=>pickColor(unhex(e.target.value)));
@@ -72,18 +72,20 @@ $('curC2').addEventListener('input',e=>{setCur2(unhex(e.target.value));render()}
 function swapColors(){const a=cur.slice();setCur(cur2);setCur2(a);if(mode==='anim')syncInspector();else render()}
 $('swapC').onclick=swapColors;
 /* 되돌리기 기록: 바뀐 레이어 하나만 담아요({li,m}). 레이어를 더하거나 지우는 일은 전체를 담아요({all,e,ly}). 예전 기록(Map)은 바탕. */
-const lyClone=o=>({bv:o.bv,act:o.act,L:o.L.map(l=>({...l,d:new Map(l.d)}))});
-const pushUndo=all=>{const L=actL();redoSt.length=0;undoSt.push(all===true?{all:true,e:new Map(edits),ly:lyClone(ly)}:L?{li:L.id,m:new Map(L.d)}:{li:'base',m:new Map(edits)});if(undoSt.length>80)undoSt.shift()};
+const lyClone=o=>({bv:o.bv,act:o.act,bl:o.bl,gm:JSON.parse(JSON.stringify(o.gm||{})),L:o.L.map(l=>({...l,d:new Map(l.d),...(l.mask?{mask:new Set(l.mask)}:{})}))});
+/* 작업 내역에 보일 이름: 바로 앞에 uLabel을 정해 두면 그걸, 아니면 지금 도구 이름을 써요. */
+let uLabel=null;const TOOL_NAME={pen:'연필',erase:'지우개',fill:'채우기',line:'직선',rect:'사각형',sel:'선택',lasso:'올가미',wand:'마술봉',swap:'색 바꾸기',reduce:'색 줄이기 붓',smudge:'문지르기',grad:'그라데이션',pick:'스포이드',view:'손'};
+const pushUndo=all=>{const L=actL();redoSt.length=0;const lb=uLabel||TOOL_NAME[tool]||'편집';uLabel=null;undoSt.push(all===true?{all:true,e:new Map(edits),ly:lyClone(ly),lb,t:Date.now()}:L?{li:L.id,m:new Map(L.d),...(L.mask?{mk:new Set(L.mask)}:{}),lb,t:Date.now()}:{li:'base',m:new Map(edits),lb,t:Date.now()});if(undoSt.length>80)undoSt.shift();if(typeof renderHist==='function')renderHist()};
 /* 지금 상태를 u와 같은 모양으로 찍어요(되돌리기 ↔ 다시 실행). */
-function snapLike(u){if(u instanceof Map||u.li==='base')return{li:'base',m:new Map(edits)};if(u.all)return{all:true,e:new Map(edits),ly:lyClone(ly),...(u.ol!==undefined?{ol:S.outline}:{})};const l=ly.L.find(x=>x.id===u.li);return l?{li:l.id,m:new Map(l.d)}:{all:true,e:new Map(edits),ly:lyClone(ly)}}
+function snapLike(u){const lb=u.lb,t=u.t;if(u instanceof Map||u.li==='base')return{li:'base',m:new Map(edits),lb,t};if(u.all)return{all:true,e:new Map(edits),ly:lyClone(ly),...(u.ol!==undefined?{ol:S.outline}:{}),lb,t};const l=ly.L.find(x=>x.id===u.li);return l?{li:l.id,m:new Map(l.d),...(l.mask?{mk:new Set(l.mask)}:{}),lb,t}:{all:true,e:new Map(edits),ly:lyClone(ly),lb,t}}
 function undoEdit(redo){dropFloat();const from=redo?redoSt:undoSt,to=redo?undoSt:redoSt;if(!from.length)return;const u=from.pop();to.push(snapLike(u));
- if(u instanceof Map)edits=editsBy[N]=u;else if(u.all){edits=editsBy[N]=u.e;ly=lyBy[N]=u.ly;if(u.ol!==undefined){S.outline=u.ol;ls.set('dot32:set',JSON.stringify(S));syncUI()}}else if(u.li==='base')edits=editsBy[N]=u.m;else{const l=ly.L.find(x=>x.id===u.li);if(l)l.d=u.m}
- lyKey='';commit()}
+ if(u instanceof Map)edits=editsBy[N]=u;else if(u.all){edits=editsBy[N]=u.e;ly=lyBy[N]=u.ly;if(u.ol!==undefined){S.outline=u.ol;ls.set('dot32:set',JSON.stringify(S));syncUI()}}else if(u.li==='base')edits=editsBy[N]=u.m;else{const l=ly.L.find(x=>x.id===u.li);if(l){l.d=u.m;if(u.mk)l.mask=u.mk}}
+ lyKey='';commit();if(typeof renderHist==='function')renderHist()}
 $('clearEd').onclick=()=>{if(!edits.size)return;dropFloat();redoSt.length=0;undoSt.push({li:'base',m:new Map(edits)});edits.clear();commit();toast('손본 칸을 지웠어요. 되돌리기로 살릴 수 있어요')};
 
 const posG=(e,G)=>{const rc=lcd.getBoundingClientRect();return{x:(e.clientX-rc.left)/rc.width*G,y:(e.clientY-rc.top)/rc.height*G,cell:rc.width/G}};
 const posF=e=>posG(e,N);
-const cellAt=e=>{const p=posF(e),x=Math.floor(p.x),y=Math.floor(p.y);return x<0||y<0||x>=N||y>=N?null:{x,y}};
+const cellAt=e=>{const p=posF(e),x=Math.floor(p.x),y=Math.floor(p.y);return x<0||y<0||x>=N||y>=N?null:typeof snapCell==='function'?snapCell({x,y}):{x,y}};
 function nearestG(p){const r=rigBy[N],th=Math.max(1.2,18/p.cell),kp=knobPos(r);let b=null,bd=th;
  for(const k in kp){const d=Math.hypot(p.x-kp[k][0],p.y-kp[k][1]);if(d<bd*1.4&&d<bd+1){bd=d;b=k}}if(b)return b;
  const [aT,aB]=armRows(r),inA=p.y>=aT-1&&p.y<=aB+1,out=p.x<=r.armL+1||p.x>=r.armR-1;
@@ -108,12 +110,17 @@ function layerArr(l){const a=new Uint8ClampedArray(N*N*4);
  else for(const [i,c] of l.d)if(i<N*N)a.set(c,i*4);
  return a}
 /* arr가 prev와 다른 칸만 레이어에 적어요. 바탕은 손본 칸으로, 다른 레이어는 칸 지도로. */
-function writeLayer(l,arr,prev){let n=0;
- for(let i=0;i<N*N;i++){const p=i*4;if(!arr[p+3]&&!prev[p+3])continue;if(arr[p]===prev[p]&&arr[p+1]===prev[p+1]&&arr[p+2]===prev[p+2]&&arr[p+3]===prev[p+3])continue;
+function writeLayer(l,arr,prev){let n=0;const lk=l?l.lock:ly.bl;
+ for(let i=0;i<N*N;i++){const p=i*4;if(!arr[p+3]&&!prev[p+3])continue;if(arr[p]===prev[p]&&arr[p+1]===prev[p+1]&&arr[p+2]===prev[p+2]&&arr[p+3]===prev[p+3])continue;if(lk&&(!prev[p+3]||!arr[p+3]))continue;
   const c=arr[p+3]?[arr[p],arr[p+1],arr[p+2],255]:[0,0,0,0];n++;
   if(!l)edits.set(i,c);else if(c[3])l.d.set(i,c);else l.d.delete(i)}
  return n}
-function setCell(i,c){const L=actL();if(!L)edits.set(i,c);else if(c[3])L.d.set(i,c);else L.d.delete(i)}
+/* 칸 하나 칠하기. 투명 칸 잠금이면 비어 있던 칸에 칠하거나 칠한 칸을 비우지 않아요. 가리기 편집 중이면 칸 대신 가리기를 고쳐요(지우개 = 가리기, 연필 = 다시 보이기). */
+function cellOpaque(L,i){if(L)return L.d.has(i)&&L.d.get(i)[3]>0;const c=edits.get(i);return c?c[3]>0:base[i*4+3]>0}
+function setCell(i,c){const L=actL();
+ if(L&&maskEdit){if(!L.mask)L.mask=new Set();if(c[3])L.mask.delete(i);else L.mask.add(i);return}
+ if(L?L.lock:ly.bl){if(!cellOpaque(L,i)||!c[3])return}
+ if(!L)edits.set(i,c);else if(c[3])L.d.set(i,c);else L.d.delete(i)}
 
 /* 붓: 크기(정사각형)와 무늬. 무늬는 그림 칸 자리로 정해져서 여러 번 칠해도 이어져요. */
 const PATS={solid:()=>true,c50:(x,y)=>!((x+y)&1),c25:(x,y)=>!(x&1)&&!(y&1),c75:(x,y)=>!((x&1)&&(y&1)),h:(x,y)=>!(y&1),v:x=>!(x&1)};
@@ -259,10 +266,11 @@ $('rampSave').onclick=()=>{const r=rampOf(rampBase);if(ramps.some(x=>x.join()===
 /* 레이어 목록 */
 let lySeq=0;const newLid=()=>'L'+Date.now().toString(36)+(lySeq++);
 const lyIdx=()=>ly.L.findIndex(l=>l.id===ly.act);
-const serLy=o=>({bv:o.bv,act:o.act,L:o.L.map(l=>({id:l.id,name:l.name,vis:l.vis,...(l.auto?{auto:l.auto}:{}),d:[...l.d]}))});
-const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,...(l.auto?{auto:String(l.auto)}:{}),d:new Map(l.d||[])}))};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
-const serU=u=>u instanceof Map?[...u]:u.all?{all:1,e:[...u.e],ly:serLy(u.ly),...(u.ol!==undefined?{ol:u.ol}:{})}:{li:u.li,m:[...u.m]};
-const deU=u=>{try{return Array.isArray(u)?new Map(u):u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly),...(u.ol!==undefined?{ol:String(u.ol)}:{})}:{li:u.li,m:new Map(u.m)}}catch(e){return null}};
+const LPROPS=['op','blend','clip','lock','g'];
+const serLy=o=>({bv:o.bv,act:o.act,bl:!!o.bl,gm:o.gm||{},L:o.L.map(l=>{const r={id:l.id,name:l.name,vis:l.vis,...(l.auto?{auto:l.auto}:{}),d:[...l.d]};for(const k of LPROPS)if(l[k]!==undefined)r[k]=l[k];if(l.mask&&l.mask.size)r.mask=[...l.mask];return r})});
+const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,...(l.auto?{auto:String(l.auto)}:{}),d:new Map(l.d||[]),...Object.fromEntries(LPROPS.filter(k=>l[k]!==undefined).map(k=>[k,l[k]])),...(Array.isArray(l.mask)?{mask:new Set(l.mask)}:{})}))};r.bl=!!o.bl;r.gm=o.gm&&typeof o.gm==='object'?o.gm:{};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
+const serU=u=>{const x=u instanceof Map?[...u]:u.all?{all:1,e:[...u.e],ly:serLy(u.ly),...(u.ol!==undefined?{ol:u.ol}:{})}:{li:u.li,m:[...u.m],...(u.mk?{mk:[...u.mk]}:{})};if(!(u instanceof Map)&&u.lb){x.lb=u.lb;x.t=u.t}return x};
+const deU=u=>{try{if(Array.isArray(u))return new Map(u);const x=u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly),...(u.ol!==undefined?{ol:String(u.ol)}:{})}:{li:u.li,m:new Map(u.m),...(Array.isArray(u.mk)?{mk:new Set(u.mk)}:{})};if(u.lb){x.lb=String(u.lb);x.t=u.t}return x}catch(e){return null}};
 function selectLayer(id){if(ly.act===id)return;const t=ly.L.find(l=>l.id===id);if(t&&t.auto){toast("외곽선 레이어는 지금 그림을 따라 자동으로 그려져서 직접 고칠 수 없어요. '그림에 합치기'로 합칠 수 있어요");return}dropFloat();ly.act=id;render()}
 let lyKey='';
 function renderLayers(){const ul=$('lyList'),rows=[...ly.L.map((l,i)=>({l,i})).reverse(),{l:null}],key=N+'|'+ly.act+'|'+ly.bv+'|'+ly.L.map(l=>l.id+l.vis).join();

@@ -6,8 +6,7 @@ let sm={size:3,str:70,pal:true},smStroke=null;
 try{const v=JSON.parse(ls.get('dot32:smudge')||'null');if(v&&[1,3,5].includes(v.size)&&v.str>=10&&v.str<=100)sm={...sm,...v}}catch(e){}
 /* 보이는 그림 전체(자동 외곽선 레이어 빼고)에서 색을 묻혀 와서 고른 레이어에 칠해요.
    예전엔 고른 레이어 색만 봐서, 외곽선을 다른 레이어에 합쳐 두면 그 선은 문질러도 꿈쩍 안 했어요. */
-function visibleNoAuto(){const a=new Uint8ClampedArray(N*N*4);if(ly.bv){if(base.length===a.length)a.set(base);for(const [i,c] of edits)if(i<N*N)a.set(c,i*4)}
- for(const l of ly.L){if(!l.vis||l.auto)continue;for(const [i,c] of l.d)if(i<N*N&&c[3])a.set(c,i*4)}return a}
+function visibleNoAuto(){const a=new Uint8ClampedArray(N*N*4);if(ly.bv){if(base.length===a.length)a.set(base);for(const [i,c] of edits)if(i<N*N)a.set(c,i*4)}compositeLayers(a,true);return a}
 function smStart(p){dropFloat();const L=actL(),A=visibleNoAuto();
  pushUndo();smStroke={L,A,carry:new Map(),inS:inSelFn(),last:p};smStep(p,true);commit()}
 /* 묻은 색 = 원래 색들의 비율 [[색키, 비율],...]. '그림에 있는 색만'이면 비율대로 4×4 바둑 무늬(Bayer)로 원래 색 중 하나를 골라 찍어요(도트답게 섞임). 끄면 비율대로 평균 색. */
