@@ -279,11 +279,11 @@ $('lyDup').onclick=()=>lyOp(()=>{const L=actL(),A=layerArr(L),d=new Map();for(le
 $('lyUp').onclick=()=>{const i=lyIdx();if(i<0||i>=ly.L.length-1)return;lyOp(()=>{[ly.L[i],ly.L[i+1]]=[ly.L[i+1],ly.L[i]]})};
 $('lyDown').onclick=()=>{const i=lyIdx();if(i<0)return;if(i===0){toast('바탕은 맨 아래에 있어요');return}lyOp(()=>{[ly.L[i],ly.L[i-1]]=[ly.L[i-1],ly.L[i]]})};
 $('lyMerge').onclick=()=>{const i=lyIdx();if(i<0)return;lyOp(()=>{const l=ly.L[i],below=i?ly.L[i-1]:null;for(const [k,c] of l.d){if(!c[3])continue;if(below)below.d.set(k,c.slice());else edits.set(k,c.slice())}ly.L.splice(i,1);ly.act=below?below.id:'base'});toast('아래 레이어로 합쳤어요')};
-/* 외곽선 합치기: 지금 외곽선 칸을 맨 위 일반 레이어(없으면 바탕)에 찍고, 외곽선 설정을 '없음'으로 바꿔요(안 그러면 합친 선 둘레에 또 외곽선이 생겨요).
+/* 외곽선 합치기: 지금 외곽선 칸을 지금 고른 레이어(바탕이면 손본 칸)에 찍고, 외곽선 설정을 '없음'으로 바꿔요(안 그러면 합친 선 둘레에 또 외곽선이 생겨요).
    되돌리기하면 레이어와 외곽선 설정이 같이 돌아와요. */
 function mergeOutline(){const ol=ly.L.find(l=>l.auto==='outline');if(!ol||!ol.d.size){toast('합칠 외곽선이 없어요');return}dropFloat();
  undoSt.push({all:true,e:new Map(edits),ly:lyClone(ly),ol:S.outline});redoSt.length=0;
- let tgt=null;for(let i=ly.L.length-1;i>=0;i--)if(!ly.L[i].auto){tgt=ly.L[i];break}
+ const tgt=actL();/* 지금 그리는 레이어에 합쳐요(바로 이어서 문지르거나 고칠 수 있게) */
  for(const [k,c] of ol.d){if(tgt)tgt.d.set(k,c.slice());else edits.set(k,c.slice())}
  S.outline='none';ls.set('dot32:set',JSON.stringify(S));syncUI();lyKey='';commit();saveSoon();syncUndo&&syncUndo();
  toast(`외곽선을 '${tgt?tgt.name:'바탕'}'에 합쳤어요. 외곽선 설정은 '없음'이 됐어요`)}
