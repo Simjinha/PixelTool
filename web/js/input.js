@@ -1,8 +1,16 @@
 /* 화면 옮기기: 손 도구, Space를 누른 채, 가운데 버튼, 또는 캔버스 밖 빈 곳을 끌어요. */
 let pan=null,spaceDown=false;
+/* 휠 누르기의 자동 스크롤 막기 */
+document.addEventListener('mousedown',e=>{if(e.button===1&&e.target.closest&&e.target.closest('#vport'))e.preventDefault()});
 function startPan(e){pan={x:e.clientX,y:e.clientY,l:vport.scrollLeft,t:vport.scrollTop,id:e.pointerId};document.body.classList.add('panning');try{e.target.setPointerCapture(e.pointerId)}catch(err){}e.preventDefault()}
 document.addEventListener('pointermove',e=>{if(!pan)return;vport.scrollLeft=pan.l-(e.clientX-pan.x);vport.scrollTop=pan.t-(e.clientY-pan.y)});
-const endPan=()=>{if(pan){pan=null;document.body.classList.remove('panning')}};
+/* 가운데 버튼(휠): 그 자리에서 떼면 스포이드, 끌면 화면 옮기기 */
+let midPick=null;
+function pickColorAt(ev){let c=null;
+ if(mode==='anim'){const fr=curF(),P=framePt(ev,fr);if(P.X>=0&&P.Y>=0&&P.X<P.C.V&&P.Y<P.C.V){const j=(P.Y*P.C.V+P.X)*4;if(P.C.px[j+3])c=[P.C.px[j],P.C.px[j+1],P.C.px[j+2]]}}
+ else{const p=posF(ev),x=Math.floor(p.x),y=Math.floor(p.y);if(x>=0&&y>=0&&x<N&&y<N){const i=(y*N+x)*4;if(fin[i+3])c=[fin[i],fin[i+1],fin[i+2]]}}
+ if(!c){toast('빈 칸이라 색을 못 골랐어요');return}setCur(c);toast('주색: '+hex(c));render()}
+const endPan=e=>{if(midPick&&e&&e.type==='pointerup'&&Math.hypot(e.clientX-midPick.x,e.clientY-midPick.y)<5)pickColorAt(midPick.ev);midPick=null;if(pan){pan=null;document.body.classList.remove('panning')}};
 document.addEventListener('pointerup',endPan);document.addEventListener('pointercancel',endPan);
 $('vport').addEventListener('pointerdown',e=>{if(e.target===lcd)return;if(e.button===0||e.button===1)startPan(e)});
 lcd.addEventListener('contextmenu',e=>e.preventDefault());
@@ -14,7 +22,8 @@ function drawShape(b,fillIt){const L=shape.L;writeLayer(L,shape.base,layerArr(L)
   if(fillIt){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)paint({x,y})}else{line({x:x0,y:y0},{x:x1,y:y0});line({x:x1,y:y0},{x:x1,y:y1});line({x:x1,y:y1},{x:x0,y:y1});line({x:x0,y:y1},{x:x0,y:y0})}}
  commit()}
 lcd.addEventListener('pointerdown',e=>{
- if(pan)return;if(e.button===1||spaceDown||(mode==='convert'&&tool==='view')){startPan(e);return}
+ if(pan)return;if(e.button===1){startPan(e);midPick={x:e.clientX,y:e.clientY,ev:{clientX:e.clientX,clientY:e.clientY,altKey:false,button:0}};return}
+ if(spaceDown||(mode==='convert'&&tool==='view')){startPan(e);return}
  if(paintMode()){e.preventDefault();pause();ensureRig();if(aTool!=='pick'&&!e.altKey)pushA();paintA={c2:e.button===2};try{lcd.setPointerCapture(e.pointerId)}catch(err){}paintAt(e);return}
  if(mode==='anim'){e.preventDefault();pause();ensureRig();const fr=curF(),C=composite(fr),p=posG(e,C.V),X=Math.floor(p.x),Y=Math.floor(p.y);
   if(view.bones){const defs=boneDefs(),rad=Math.max(1,13/p.cell);let best=null,bd=rad;for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const q=jointPos(fr,C.m,part,d.j),dd=Math.hypot(q[0]-p.x,q[1]-p.y);if(dd<=bd){bd=dd;best={part,d}}}
@@ -33,7 +42,7 @@ lcd.addEventListener('pointerdown',e=>{
   gCand={k:nearestG(p),sx:p.x,sy:p.y};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();return}
  if(view.orig){toast("원본을 겹쳐 보는 중이에요. 아래 '원본'을 끄면 그릴 수 있어요");return}
  const p=cellAt(e);if(!p)return;e.preventDefault();drawCol=e.button===2?cur2:cur;
- if(tool==='pick'||(e.altKey&&!isSelTool(tool))){const i=(p.y*N+p.x)*4;if(fin[i+3]){const c=[fin[i],fin[i+1],fin[i+2]];if(e.button===2){setCur2(c);toast('보조색: '+hex(c))}else{setCur(c);if(tool==='pick')setTool('pen');toast('주색: '+hex(c))}render()}return}
+ if(tool==='pick'||(e.altKey&&!isSelTool(tool))){const i=(p.y*N+p.x)*4;if(fin[i+3]){const c=[fin[i],fin[i+1],fin[i+2]];if(e.button===2){setCur2(c);toast('보조색: '+hex(c))}else{setCur(c);if(tool==='pick')setTool(pickBack&&pickBack!=='pick'?pickBack:'pen');toast('주색: '+hex(c))}render()}return}
  if(isSelTool(tool)){hideSelMenu();menuAt=[e.clientX,e.clientY];const op=e.shiftKey?'add':e.altKey?'sub':selMode;
   if(op==='new'&&inSelAt(p.x,p.y)){const had=!!flt;lift();selDrag={kind:'move',sx:p.x,sy:p.y,ox:flt.x,oy:flt.y,had}}
   else if(tool==='wand'){dropFloat();if(op==='new'&&!fin[(p.y*N+p.x)*4+3]){sel=null;render();sideSel();hideSelMenu();return}/* 빈 칸을 누르면 선택 풀기 */sel=combineSel(wandMask(p),op);render();sideSel();if(sel)showSelMenu(...menuAt);else toast('고른 칸이 없어요');return}
@@ -239,3 +248,10 @@ window.addEventListener('pointermove',e=>{if(!touches.has(e.pointerId))return;to
  if(pinch&&touches.size>=2){const m=tmid();setZoom(pinch.z*m.d/pinch.d,m.x,m.y);vport.scrollLeft+=pinch.x-m.x;vport.scrollTop+=pinch.y-m.y;pinch.x=m.x;pinch.y=m.y}},true);
 const touchEnd=e=>{if(!touches.has(e.pointerId))return;touches.delete(e.pointerId);if(pinchHold){e.stopPropagation();if(touches.size<2)pinch=null;if(!touches.size)pinchHold=false}};
 window.addEventListener('pointerup',touchEnd,true);window.addEventListener('pointercancel',touchEnd,true);
+
+/* 색 칸 옆 스포이드 버튼: 한 번 찍으면 쓰던 도구로 돌아가요 */
+let pickBack=null,aPickBack=null;
+$('pickBtn').onclick=()=>{if(mode==='anim'){if(aTool==='pick')setATool(aPickBack||'pen');else{aPickBack=aTool;setATool('pick')}}
+ else{if(mode!=='convert')setMode('convert');if(tool==='pick')setTool(pickBack||'pen');else{pickBack=tool;setTool('pick')}}syncPickBtn()};
+function syncPickBtn(){const b=$('pickBtn');if(b)b.setAttribute('aria-pressed',String(mode==='anim'?aTool==='pick':mode==='convert'&&tool==='pick'))}
+new MutationObserver(syncPickBtn).observe(document.body,{attributes:true,attributeFilter:['data-tool','data-mode','class']});syncPickBtn();

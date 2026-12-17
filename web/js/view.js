@@ -314,7 +314,7 @@ $('fpClear').onclick=()=>{const fr=curF();if(!fr.px)return;editA(()=>{delete fr.
 /* 장 하나의 칸 고치기: 화면 칸(V 격자) → 이 장 그림 칸(N 격자, 전체 위치 오프셋 뺀 자리) */
 function framePt(e,fr){const C=composite(fr,false),s=sc(),rt=fr.root||[0,0],p=posG(e,C.V),X=Math.floor(p.x),Y=Math.floor(p.y);return{C,X,Y,x:X-C.m-Math.round(rt[0]*s),y:Y-C.m-Math.round(rt[1]*s)}}
 function paintAt(e){const fr=curF(),P=framePt(e,fr);if(P.x<0||P.y<0||P.x>=N||P.y>=N)return;
- if(aTool==='pick'||e.altKey){const j=(P.Y*P.C.V+P.X)*4;if(P.C.px[j+3]){const c=[P.C.px[j],P.C.px[j+1],P.C.px[j+2]];if(e.button===2)setCur2(c);else{setCur(c);setATool('pen')}}return}
+ if(aTool==='pick'||e.altKey){const j=(P.Y*P.C.V+P.X)*4;if(P.C.px[j+3]){const c=[P.C.px[j],P.C.px[j+1],P.C.px[j+2]];if(e.button===2)setCur2(c);else{setCur(c);setATool(typeof aPickBack!=='undefined'&&aPickBack&&aPickBack!=='pick'?aPickBack:'pen')}}return}
  if(!fr.px||fr.px.n!==N){const old=fr.px,d={};if(old&&old.d){const f=N/old.n,u=Math.max(1,f);for(const k in old.d){const [x,y]=k.split(',').map(Number);for(let a=0;a<u;a++)for(let b=0;b<u;b++)d[(Math.floor(x*f)+b)+','+(Math.floor(y*f)+a)]=old.d[k]}}fr.px={n:N,d}}
  const k=P.x+','+P.y,v=aTool==='erase'?'':hex(paintA&&paintA.c2?cur2:cur);if(fr.px.d[k]===v)return;fr.px.d[k]=v;render();drawStage();syncInspector()}
 $('fMouthS').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;editA(()=>{const fr=curF();if(b.dataset.v)fr.mouth=b.dataset.v;else delete fr.mouth})});

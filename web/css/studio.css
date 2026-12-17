@@ -272,3 +272,4 @@ table.keys{width:100%;border-collapse:collapse;font-size:13px}table.keys td{padd
 input.num{width:64px;height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink);padding:0 6px}
 #vset select{height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink)}
 #vset .ck{white-space:normal;align-items:flex-start}
+.pickb{width:34px;height:34px;padding:0;display:grid;place-items:center;flex:none}.pickb svg{width:18px;height:18px}
