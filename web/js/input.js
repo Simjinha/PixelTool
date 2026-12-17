@@ -40,6 +40,7 @@ lcd.addEventListener('pointerdown',e=>{
   else{dropFloat();const q=posF(e);selDrag=tool==='lasso'?{kind:'lasso',op,base:sel,pts:[[q.x,q.y]]}:{kind:'rect',op,base:sel,ax:p.x,ay:p.y};if(op==='new'&&tool==='sel'){sel=rectSel(p.x,p.y,1,1)}}
   try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();return}
  if(tool==='swap'){swapColor(p);return}
+ if(tool==='smudge'){smStart(p);try{lcd.setPointerCapture(e.pointerId)}catch(err){}return}
  if(tool==='reduce'){rdStart(p);try{lcd.setPointerCapture(e.pointerId)}catch(err){}return}
  pushUndo();
  if(tool==='fill'){flood(p);commit();return}
@@ -64,13 +65,14 @@ lcd.addEventListener('pointermove',e=>{
    for(let yy=y0;yy<=y1;yy++)for(let xx=x0;xx<=x1;xx++)M[yy*N+xx]=1;sel=selDrag.base;sel=combineSel(M,selDrag.op);render()}
   return}
  if(rdStroke){const p=cellAt(e);if(p)rdMove(p);return}
+ if(smStroke){const p=cellAt(e);if(p)smMove(p);return}
  if(!drawing)return;const p=cellAt(e);if(!p||(p.x===last.x&&p.y===last.y))return;line(last,p);last=p;commit()});
 /* 선택을 마치면(손을 떼면) 메뉴를 띄워요. 사각형을 끌지 않고 누르기만 하면 선택을 풀어요. */
 function endSelDrag(){const d=selDrag;selDrag=null;
  if(d.kind==='lasso'){sel=d.base;if(d.pts.length>=3){sel=combineSel(polyMask(d.pts),d.op)}else if(d.op==='new')sel=null}
  else if(d.kind==='rect'&&!d.moved&&d.op==='new')sel=null;
  render();sideSel();if(sel)showSelMenu(...menuAt);else hideSelMenu()}
-const stop=()=>{drawing=false;if(rdStroke)rdEnd();if(shape){shape=null;render()}gCand=null;if(selDrag){endSelDrag()}if(paintA){paintA=null;saveA();refreshAnim()}if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
+const stop=()=>{drawing=false;if(rdStroke)rdEnd();if(smStroke)smEnd();if(shape){shape=null;render()}gCand=null;if(selDrag){endSelDrag()}if(paintA){paintA=null;saveA();refreshAnim()}if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
 lcd.addEventListener('pointerup',stop);lcd.addEventListener('pointercancel',stop);
 
 $('bBg').onclick=()=>{view.bg=(view.bg+1)%BGS.length;render()};
@@ -105,7 +107,7 @@ document.addEventListener('keydown',e=>{if(typing(e))return;
  if(mod&&k==='a'){e.preventDefault();if(!isSelTool(tool))setTool('sel');dropFloat();sel=rectSel(0,0,N,N);render();sideSel();return}
  if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();delSel();return}
  {const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(d&&sel&&isSelTool(tool)){e.preventDefault();moveSel(...d);return}}
- const m={h:'view',v:'view',b:'pen',e:'erase',g:'fill',l:'line',u:'rect',i:'pick',m:'sel',q:'lasso',w:'wand',r:'swap',d:'reduce'}[k];if(m&&!mod)setTool(m)});
+ const m={h:'view',v:'view',b:'pen',e:'erase',g:'fill',l:'line',u:'rect',i:'pick',m:'sel',q:'lasso',w:'wand',r:'swap',d:'reduce',s:'smudge'}[k];if(m&&!mod)setTool(m)});
 
 /* ---------- input image ---------- */
 function setSrc(im,name,sample,keep){
@@ -224,7 +226,7 @@ function cancelStroke(){
  if(drawing||shape){drawing=false;shape=null;undoEdit();redoSt.pop()}
  if(selDrag){if(selDrag.kind==='move'&&flt){undoEdit();redoSt.pop()}else sel=selDrag.base;selDrag=null}
  const ap=(paintA)||(dragA&&dragA.pushed)||(dragR&&dragR.pushed)||(dragJ&&dragJ.pushed);paintA=null;dragA=null;dragR=null;dragJ=null;if(ap){undoAnim();aRedo.pop()}
- rdStroke=null;gCand=null;dragG=null;dragE=null;render()}
+ rdStroke=null;if(smStroke){smStroke=null;undoEdit();redoSt.pop()}gCand=null;dragG=null;dragE=null;render()}
 const tmid=()=>{const [a,b]=[...touches.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1}};
 window.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!vport.contains(e.target))return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(touches.size===2){cancelStroke();hideSelMenu();endPan();const m=tmid();pinch={...m,z:zoom};pinchHold=true;e.stopPropagation();e.preventDefault()}else if(touches.size>2||pinchHold){e.stopPropagation();e.preventDefault()}},true);

@@ -31,6 +31,7 @@
     <symbol id="i-lasso" viewBox="0 0 16 16"><path d="M8 2.5c3.6 0 6 1.7 6 3.8S11.6 10 8 10 2 8.4 2 6.3 4.4 2.5 8 2.5z" stroke-dasharray="2 1.5"/><path d="M4.2 9.2c-.8 1-.6 2.2.4 2.6 1 .4 1.6 1.2 1 2.4"/></symbol>
     <symbol id="i-wand" viewBox="0 0 16 16"><path d="M2.5 13.5l7-7 M9.5 6.5l1.5 1.5 M11 2v2 M14 5h-2 M13.2 2.8l-1.4 1.4 M8.5 2.6l.9.9"/></symbol>
     <symbol id="i-reduce" viewBox="0 0 16 16"><path d="M3 4.5h2v2H3z M3 9.5h2v2H3z M7 7h2v2H7z M11 6h2.5v4H11z"/><path d="M5.5 5.5 7 7.3 M5.5 10.5 7 8.7 M9.3 8h1.4"/></symbol>
+    <symbol id="i-smudge" viewBox="0 0 16 16"><path d="M9.5 2.5c1.6 0 2.5 1.2 2.5 2.6 0 1.6-1.4 2.4-1.4 4v1.4H8.4V9.1c0-1.6-1.4-2.4-1.4-4 0-1.4.9-2.6 2.5-2.6z M8.4 12h2.2v1.5H8.4z M2 13.5c1.5-.5 2.6-1.6 3.4-3"/></symbol>
     <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10l-2.5-2.5 M13.5 10.5h-10l2.5 2.5"/></symbol>
     <symbol id="i-pose" viewBox="0 0 16 16"><path d="M8 1.8v12.4 M1.8 8h12.4 M6 3.8l2-2 2 2 M6 12.2l2 2 2-2 M3.8 6l-2 2 2 2 M12.2 6l2 2-2 2"/></symbol>
     <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5L2.5 6.5l3 3 M2.5 6.5h7a4 4 0 0 1 0 8H7"/></symbol>
@@ -74,6 +75,7 @@
     <button type="button" class="tb only-c" data-t="sel" title="사각 선택 (M)" aria-label="선택"><svg><use href="#i-sel"/></svg><kbd>M</kbd></button>
     <button type="button" class="tb only-c" data-t="lasso" title="올가미 선택 (Q) · Shift 더하기 · Alt 빼기" aria-label="올가미 선택"><svg><use href="#i-lasso"/></svg><kbd>Q</kbd></button>
     <button type="button" class="tb only-c" data-t="wand" title="마술봉 선택 (W) · 같은 색 칸 고르기" aria-label="마술봉 선택"><svg><use href="#i-wand"/></svg><kbd>W</kbd></button>
+    <button type="button" class="tb only-c" data-t="smudge" title="문지르기 붓 (S) · 끄는 방향으로 색을 밀어 섞어요" aria-label="문지르기 붓"><svg><use href="#i-smudge"/></svg><kbd>S</kbd></button>
     <button type="button" class="tb only-c" data-t="reduce" title="색 줄이기 붓 (D) · 문지른 곳의 비슷한 색을 합쳐요" aria-label="색 줄이기 붓"><svg><use href="#i-reduce"/></svg><kbd>D</kbd></button>
     <button type="button" class="tb only-c" data-t="swap" title="색 바꾸기 (R)" aria-label="색 바꾸기"><svg><use href="#i-swap"/></svg><kbd>R</kbd></button>
     <button type="button" class="tb only-a" data-a="pose" title="자세 잡기 · 부위 끌기 (P)" aria-label="자세 잡기"><svg><use href="#i-pose"/></svg><kbd>P</kbd></button>
@@ -105,6 +107,12 @@
         <label class="ck" data-wand><input type="checkbox" id="wandCont" checked>이어진 곳만</label>
         <output id="selInfo" class="cl"></output>
         <button class="sb" id="selMenuBtn" type="button">선택 메뉴</button>
+      </div>
+      <div class="cg only-c" data-for="smudge">
+        <span class="cl">붓</span>
+        <div class="seg mini" id="smSize"><button type="button" data-v="1">1</button><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button></div>
+        <span class="cl">세기</span><input type="range" id="smStr" min="10" max="100" step="5" class="short"><output id="smStrV" class="cl"></output>
+        <label class="ck"><input type="checkbox" id="smPal">그림에 있는 색만</label>
       </div>
       <div class="cg only-c" data-for="reduce">
         <span class="cl">붓</span>
@@ -439,6 +447,7 @@
 <script src="js/edit.js"></script>
 <script src="js/palette.js"></script>
 <script src="js/reduce.js"></script>
+<script src="js/smudge.js"></script>
 <script src="js/input.js"></script>
 <script src="js/works.js"></script>
 </body>
