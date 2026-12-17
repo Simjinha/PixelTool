@@ -44,6 +44,10 @@ const lab=c=>{const r=lin(c[0]),g=lin(c[1]),b=lin(c[2]);const l=Math.cbrt(.41222
 const unlin=v=>Math.round(255*clamp(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055,0,1));
 function labRgb([L,a,b]){const l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,s=(L-.0894841775*a-1.291485548*b)**3;
  return[unlin(4.0767416621*l-3.3077115913*m+.2309699292*s),unlin(-1.2684380046*l+2.6097574011*m-.3413193965*s),unlin(-.0041960863*l-.7034186147*m+1.707614701*s)]}
+/* 화면에 나올 수 있는 색이 될 때까지 색 진하기만 줄여요(밝기·색조는 그대로). 그냥 잘라 내면 색조가 틀어지거나 탁해져요. */
+function labFit(L,C,h){const ok=c=>{const a=c*Math.cos(h),b=c*Math.sin(h),l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,s=(L-.0894841775*a-1.291485548*b)**3,
+  R=4.0767416621*l-3.3077115913*m+.2309699292*s,G=-1.2684380046*l+2.6097574011*m-.3413193965*s,B=-.0041960863*l-.7034186147*m+1.707614701*s,e=1e-4;return R>=-e&&G>=-e&&B>=-e&&R<=1+e&&G<=1+e&&B<=1+e};
+ if(!ok(C)){let lo=0,hi=C;for(let i=0;i<14;i++){const mid=(lo+hi)/2;if(ok(mid))lo=mid;else hi=mid}C=lo}return labRgb([L,C*Math.cos(h),C*Math.sin(h)])}
 const dist=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const sc=()=>N/32;

@@ -5,11 +5,13 @@
    세기 1~5(한 단계 = 밝기 0.06). pal: 그림에 이미 있는 색 중 목표와 가장 가까운 더 어두운(밝은) 색으로 바꿔요. */
 let tone={str:2,mode:'natural',pal:false};
 try{const v=JSON.parse(ls.get('dot32:tone')||'null');if(v&&v.str>=1&&v.str<=5&&['natural','keep','soft'].includes(v.mode))tone={...tone,...v}}catch(e){}
-function toneColor(c,dir){const [L,a,b]=lab(c),C=Math.hypot(a,b);let h=Math.atan2(b,a);const st=tone.str,nL=clamp(L+dir*.06*st,0,1);
- let nC=C*(L>0?Math.min(1,nL/Math.max(L,.05)):1)**(dir<0?.8:0);if(dir>0)nC=C*(1-.08*st);
- if(tone.mode==='soft')nC*=1-.12*st;
- if(tone.mode==='natural'&&C>.02){const tg=dir<0?4.6:1.75,dh=Math.atan2(Math.sin(tg-h),Math.cos(tg-h));h+=Math.sign(dh)*Math.min(Math.abs(dh),.07*st)}
- return labRgb([nL,nC*Math.cos(h),nC*Math.sin(h)])}
+/* 어둡게: 밝기만 낮추면 색이 빠져 까맣고 탁해 보여요. 그래서 색 진하기는 지키거나(색 그대로) 조금 올리고(자연스럽게),
+   색조를 살짝 돌려요(살색은 붉은 쪽, 초록은 푸른 쪽처럼 가까운 쪽으로). 차분하게만 진하기를 줄여요.
+   밝게: 밝기를 올리고 진하기는 살짝 줄여요. 화면에 못 나오는 색은 진하기만 줄여 맞춰요(labFit). */
+function toneColor(c,dir){const [L,a,b]=lab(c),C=Math.hypot(a,b);let h=Math.atan2(b,a);const st=tone.str,nL=clamp(L+dir*.05*st,0,1);
+ let nC=dir<0?C*(tone.mode==='natural'?1+.06*st:tone.mode==='soft'?1-.1*st:1):C*(1-(tone.mode==='soft'?.12:.06)*st);
+ if(tone.mode==='natural'&&C>.02){const tg=dir<0?4.6:1.75,dh=Math.atan2(Math.sin(tg-h),Math.cos(tg-h));h+=Math.sign(dh)*Math.min(Math.abs(dh),.06*st)}
+ return labFit(nL,Math.max(0,nC),h)}
 let tonePal=null;
 function toneMap(cols,dir){const out=new Map();
  if(tone.pal&&!tonePal){const s=new Map();for(let i=0;i<N*N;i++){const q=i*4;if(fin[q+3]){const k=fin[q]<<16|fin[q+1]<<8|fin[q+2];if(!s.has(k))s.set(k,lab([fin[q],fin[q+1],fin[q+2]]))}}tonePal=[...s]}

@@ -186,7 +186,7 @@ function darkest(o){let b=null,bl=1e9;for(let p=0;p<N*N*4;p+=4){if(!o[p+3])conti
    예전 HSL 방식은 채도를 더 올려서 외곽선이 쨍했어요. */
 function shadeOf(c){const [L,a,b]=lab(c),C=Math.hypot(a,b),d=S.olDark||4,nL=L*(1-.12*d);let h=Math.atan2(b,a);const nC=C*Math.sqrt(nL/Math.max(L,.05))*(S.olSat??50)/100;
  if(S.olHue!=='none'&&C>.02){const tg=S.olHue==='warm'?.6:4.6,dh=Math.atan2(Math.sin(tg-h),Math.cos(tg-h));h+=Math.sign(dh)*Math.min(Math.abs(dh),.05*d)}
- return labRgb([nL,nC*Math.cos(h),nC*Math.sin(h)])}
+ return labFit(nL,nC,h)}
 function outline(o){
  if(S.outline==='none')return null;
  const one=S.olAuto?darkest(o):unhex(S.olColor),shade=S.olTone==='shade',d8=S.olCorner==='8',added=new Uint8Array(N*N),cache=new Map();
