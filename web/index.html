@@ -30,6 +30,7 @@
     <symbol id="i-sel" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" stroke-dasharray="2 1.6"/></symbol>
     <symbol id="i-lasso" viewBox="0 0 16 16"><path d="M8 2.5c3.6 0 6 1.7 6 3.8S11.6 10 8 10 2 8.4 2 6.3 4.4 2.5 8 2.5z" stroke-dasharray="2 1.5"/><path d="M4.2 9.2c-.8 1-.6 2.2.4 2.6 1 .4 1.6 1.2 1 2.4"/></symbol>
     <symbol id="i-wand" viewBox="0 0 16 16"><path d="M2.5 13.5l7-7 M9.5 6.5l1.5 1.5 M11 2v2 M14 5h-2 M13.2 2.8l-1.4 1.4 M8.5 2.6l.9.9"/></symbol>
+    <symbol id="i-reduce" viewBox="0 0 16 16"><path d="M3 4.5h2v2H3z M3 9.5h2v2H3z M7 7h2v2H7z M11 6h2.5v4H11z"/><path d="M5.5 5.5 7 7.3 M5.5 10.5 7 8.7 M9.3 8h1.4"/></symbol>
     <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10l-2.5-2.5 M13.5 10.5h-10l2.5 2.5"/></symbol>
     <symbol id="i-pose" viewBox="0 0 16 16"><path d="M8 1.8v12.4 M1.8 8h12.4 M6 3.8l2-2 2 2 M6 12.2l2 2 2-2 M3.8 6l-2 2 2 2 M12.2 6l2 2-2 2"/></symbol>
     <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5L2.5 6.5l3 3 M2.5 6.5h7a4 4 0 0 1 0 8H7"/></symbol>
@@ -73,6 +74,7 @@
     <button type="button" class="tb only-c" data-t="sel" title="사각 선택 (M)" aria-label="선택"><svg><use href="#i-sel"/></svg><kbd>M</kbd></button>
     <button type="button" class="tb only-c" data-t="lasso" title="올가미 선택 (Q) · Shift 더하기 · Alt 빼기" aria-label="올가미 선택"><svg><use href="#i-lasso"/></svg><kbd>Q</kbd></button>
     <button type="button" class="tb only-c" data-t="wand" title="마술봉 선택 (W) · 같은 색 칸 고르기" aria-label="마술봉 선택"><svg><use href="#i-wand"/></svg><kbd>W</kbd></button>
+    <button type="button" class="tb only-c" data-t="reduce" title="색 줄이기 붓 (D) · 문지른 곳의 비슷한 색을 합쳐요" aria-label="색 줄이기 붓"><svg><use href="#i-reduce"/></svg><kbd>D</kbd></button>
     <button type="button" class="tb only-c" data-t="swap" title="색 바꾸기 (R)" aria-label="색 바꾸기"><svg><use href="#i-swap"/></svg><kbd>R</kbd></button>
     <button type="button" class="tb only-a" data-a="pose" title="자세 잡기 · 부위 끌기 (P)" aria-label="자세 잡기"><svg><use href="#i-pose"/></svg><kbd>P</kbd></button>
     <button type="button" class="tb only-a" data-a="pen" title="이 장 칸 고치기 · 연필 (B)" aria-label="이 장 연필"><svg><use href="#i-pen"/></svg><kbd>B</kbd></button>
@@ -103,6 +105,11 @@
         <label class="ck" data-wand><input type="checkbox" id="wandCont" checked>이어진 곳만</label>
         <output id="selInfo" class="cl"></output>
         <button class="sb" id="selMenuBtn" type="button">선택 메뉴</button>
+      </div>
+      <div class="cg only-c" data-for="reduce">
+        <span class="cl">붓</span>
+        <div class="seg mini" id="rdSize"><button type="button" data-v="1">1</button><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="9">9</button></div>
+        <span class="cl">비슷한 정도</span><input type="range" id="rdTol" min="1" max="30" step="1" class="short"><output id="rdTolV" class="cl"></output>
       </div>
       <div class="cg only-c" data-for="swap">
         <span class="cl">비슷한 정도</span><input type="range" id="swTol" min="0" max="120" step="5" value="30" class="short"><output id="swTolV" class="cl"></output>
@@ -418,7 +425,7 @@
   <div class="smgrid">
     <button type="button" data-act="move">옮기기</button><button type="button" data-act="copy">복사</button><button type="button" data-act="cut">잘라내기</button><button type="button" data-act="paste">붙여넣기</button>
     <button type="button" data-act="del">지우기</button><button type="button" data-act="fill">주색으로 채우기</button><button type="button" data-act="flipH">좌우 뒤집기</button><button type="button" data-act="flipV">상하 뒤집기</button>
-    <button type="button" data-act="light">밝게</button><button type="button" data-act="dark">어둡게</button><button type="button" data-act="outline">외곽선 두르기</button><button type="button" data-act="layer">새 레이어로 떼어 내기</button>
+    <button type="button" data-act="reduce">색 줄이기</button><button type="button" data-act="light">밝게</button><button type="button" data-act="dark">어둡게</button><button type="button" data-act="outline">외곽선 두르기</button><button type="button" data-act="layer">새 레이어로 떼어 내기</button>
     <button type="button" data-act="invert">선택 반전</button><button type="button" data-act="none">선택 풀기</button>
   </div>
 </div>
@@ -431,6 +438,7 @@
 <script src="js/view.js"></script>
 <script src="js/edit.js"></script>
 <script src="js/palette.js"></script>
+<script src="js/reduce.js"></script>
 <script src="js/input.js"></script>
 <script src="js/works.js"></script>
 </body>
