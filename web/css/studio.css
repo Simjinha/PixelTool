@@ -18,7 +18,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 
 /* 작업 공간별로 보이는 것 */
 body:not([data-mode=convert]) .only-c,body:not([data-mode=rig]) .only-r,body:not([data-mode=anim]) .only-a,
-body[data-mode=convert] .not-c,body[data-mode=rig] .not-r,body:not(.raw) .only-raw,body.raw .not-raw{display:none!important}
+body[data-mode=convert] .not-c,body[data-mode=rig] .not-r,body:not(.raw) .only-raw,body.raw:not(.rawfx) .not-raw,body.raw .raw-off{display:none!important}
 
 /* ---------- 틀 ---------- */
 .app{display:grid;height:100dvh;grid-template-columns:56px minmax(0,1fr) 330px;grid-template-rows:46px minmax(0,1fr) auto;

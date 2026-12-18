@@ -274,6 +274,8 @@
         <p class="fname" id="fname"></p>
         <label class="ck big"><input type="checkbox" id="raw" data-k="raw">이미 도트 그림이에요 (변환 없이 그대로)</label>
         <p class="hint" id="rawHint"></p>
+        <label class="ck only-raw"><input type="checkbox" id="rawFx" data-k="rawFx">도트에도 색 줄이기·보정 쓰기 (끄면 픽셀 색 그대로)</label>
+        <p class="hint only-raw" id="rawFxHint"></p>
         <div class="row"><button class="sb" id="sampleBtn" type="button">예시 이미지로</button><button class="sb" id="resetSet" type="button">변환 설정 처음으로</button></div>
         <p class="bgstate" id="bgState" hidden></p>
 
@@ -339,7 +341,7 @@
             <label class="ck"><input type="checkbox" data-k="olThin">두 겹이 된 선을 한 줄로</label>
             <label class="ck"><input type="checkbox" data-k="olJag">계단처럼 튀는 점 정리</label>
             <label class="ck only-raw"><input type="checkbox" data-k="rawClean">혼자 떨어진 점 지우기</label>
-            <label class="ck not-raw"><input type="checkbox" id="clean" data-k="clean">혼자 떨어진 점 지우기</label>
+            <label class="ck raw-off"><input type="checkbox" id="clean" data-k="clean">혼자 떨어진 점 지우기</label>
           </div>
         </details>
       </section>
@@ -567,6 +569,7 @@
         <div class="f"><span class="lab">출력 크기</span><div class="seg" id="impN"><button type="button" data-n="32">32×32</button><button type="button" data-n="64">64×64</button><button type="button" data-n="128">128×128</button></div></div>
         <div id="impConv">
           <label class="ck"><input type="checkbox" id="impRaw">이미 도트 그림이에요 (색을 섞지 않고 픽셀 그대로 칸에 옮기기)</label>
+          <label class="ck" id="impRawFxRow"><input type="checkbox" id="impRawFx">도트에도 색 줄이기·보정 쓰기</label>
           <div class="f impnr"><label class="lab" for="impK">색 수 (상한)</label><select id="impK"><option value="8">8색</option><option value="12">12색</option><option value="16">16색</option><option value="24">24색</option><option value="32">32색</option><option value="48">48색</option><option value="64">64색</option><option value="128">128색</option><option value="0">줄이지 않기</option></select></div>
           <div class="f impnr"><span class="lab">보정</span><div class="seg wrap" id="impCorr"><button type="button" data-v="off">기본 보정 끔 (권장)</button><button type="button" data-v="legacy">기존 기본값 (채도 +15 · 대비 +10)</button></div></div>
           <p class="hint" id="impConvHint"></p>

@@ -154,7 +154,7 @@ function exactCopy(out){const P=srcPx&&srcPx.im===srcIm?srcPx:src,f=exactF(P);if
 const fitN=(cw,ch)=>SIZES.find(n=>n>N&&Math.max(cw,ch)<=n)||0;
 function showRawInfo(){const el=$('rawHint');
  if(!S.raw||!rawInfo){el.textContent='켜면 색을 줄이거나 섞지 않고 픽셀을 그대로 칸에 옮겨요. 크게 키워 저장한 도트도 원래 크기로 알아서 되돌려요.';return}
- if(rawInfo.exact){el.textContent=`원본을 ${N}×${N} 칸에 1:1로 그대로 옮겼어요`+(rawInfo.f>1?` (${rawInfo.f}배로 키운 도트라 원래 크기로 되돌렸어요)`:'')+'. 여백·배경 지우기·반투명 처리를 하지 않아요.';return}
+ if(rawInfo.exact){el.textContent=`원본을 ${N}×${N} 칸에 1:1로 그대로 옮겼어요`+(rawInfo.f>1?` (${rawInfo.f}배로 키운 도트라 원래 크기로 되돌렸어요)`:'')+'. 여백·배경 지우기·반투명 처리를 하지 않아요. 색 정리·선 다듬기는 돼요.';return}
  const {f,cw,ch,shrunk,tight}=rawInfo;
  el.textContent=`도트 ${cw}×${ch}`+(f>1?` (${f}배로 키운 그림이라 원래 크기로 되돌렸어요)`:'')+(shrunk?(fitN(cw,ch)?` · ${N}칸보다 커서 줄였어요. ${fitN(cw,ch)}×${fitN(cw,ch)}로 바꾸면 그대로 들어가요.`:` · ${N}칸보다 커서 가까운 점만 골라 줄였어요.`):tight?' · 여백만 줄여서 픽셀 그대로 넣었어요.':' · 픽셀 그대로 넣었어요.');
 }

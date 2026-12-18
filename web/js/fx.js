@@ -118,14 +118,14 @@ function drawFxOver(lx,cell,lw){if(mode!=='convert'||view.orig)return;
 const srcKeyNow=()=>isSample?'sample':srcFile?`${srcFile.name||srcName}|${srcFile.size}`:'name:'+srcName;
 const serVer=v=>({...v,px:new Uint8ClampedArray(v.px)});
 const deVer=v=>{try{if(!v||!v.id||!SIZES.includes(v.N)||!v.px||v.px.length!==v.N*v.N*4)return null;return{...v,S:{...DEF,...v.S},px:new Uint8ClampedArray(v.px)}}catch(e){return null}};
-const verSum=s=>s.raw?(s.exact?'그대로 열기':'이미 도트'):`${s.pal==='auto'?s.k+'색':s.pal==='none'?'줄이지 않음':s.pal} · 채도 ${s.sat} · 대비 ${s.con} · 밝기 ${s.bri}`;
+const verSum=s=>s.raw&&!s.rawFx?(s.exact?'그대로 열기':'이미 도트'):(s.raw?'도트 · ':'')+`${s.pal==='auto'?s.k+'색':s.pal==='none'?'줄이지 않음':s.pal} · 채도 ${s.sat} · 대비 ${s.con} · 밝기 ${s.bri}`;
 function verMake(name){dropFloat();const th=(()=>{try{const c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(fin),N,N),0,0);return c.toDataURL('image/png')}catch(e){return ''}})();
  return{id:'v'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,t:Date.now(),N,colors:rgbCount(fin),S:{...S},e:[...edits].map(([i,c])=>[i,[...c]]),l:clone(serLy(ly)),p:[...protBy[N]].map(([i,c])=>[i,[...c]]),px:new Uint8ClampedArray(fin),thumb:th,srcKey:srcKeyNow()}}
 function verAdd(v){vers.push(v);renderVers();if(cmp)cmpSync();saveNow()}
 $('verSave').onclick=()=>{if(convSess)convApply(true);const v=verMake(`버전 ${vers.length+1}`);verAdd(v);toast(`'${v.name}'을 저장했어요 (${v.N}×${v.N} · ${v.colors}색)`)};
 /* 2절의 세 설정: 지금 손본 칸·레이어는 그대로 두고 변환 설정만 바꿔 각각 버전으로 남긴 뒤, 원래 설정으로 돌아와요. */
-$('verTri').onclick=()=>{if(S.raw){toast("'이미 도트 그림'일 때는 색 줄이기·보정을 쓰지 않아서 만들 수 없어요");return}if(convSess)convApply(true);const s0={...S};
- for(const [nm,k] of [['기존 기본값','legacy'],['색 수만 늘리기','more'],['보정 끔','off']]){S={...s0,...PRESETS[k]};run();vers.push(verMake(`${nm} (${verSum(S)})`))}
+$('verTri').onclick=()=>{if(convSess)convApply(true);const s0={...S};
+ for(const [nm,k] of [['기존 기본값','legacy'],['색 수만 늘리기','more'],['보정 끔','off']]){S={...s0,...PRESETS[k]};if(S.raw)S.rawFx=true;run();vers.push(verMake(`${nm} (${verSum(S)})`))}
  S=s0;run();syncUI();renderVers();if(cmp)cmpSync();saveNow();toast('세 가지 설정을 버전으로 저장했어요. 비교에서 골라 봐요')};
 function verRestore(v){if(v.srcKey!==srcKeyNow()){toast('다른 원본 이미지로 만든 버전이라 복원할 수 없어요. 비교로만 볼 수 있어요',5000);return}
  if(convSess)convApply(true);if(ct)ctClose(false);if(v.N!==N)setN(v.N);dropFloat();sel=null;

@@ -5,9 +5,12 @@ function convertInto(out){
  bgFound=S.bg?removeBg(d,src.w,src.h):null;
  const bb=bbox(d,src.w,src.h);
  rawInfo=null;convXf=null;
- const ex=S.raw&&S.exact?exactCopy(out):0;
- if(ex){rawInfo={exact:true,f:ex,cw:N,ch:N};convXf={bb:{x0:0,y0:0},k:ex*src.w/(srcPx&&srcPx.im===srcIm?srcPx.w:src.w),ox:0,oy:0}}
- else if(bb){if(S.raw){rawInfo=rawFit(d,src.w,src.h,bb,out);convXf={bb,k:rawInfo.k*rawInfo.f,ox:rawInfo.ox,oy:rawInfo.oy};if(S.rawClean)cleanUp(out)}else{convXf=xfFor(bb);lineFitOn=false;if(!(S.method==='edge'&&S.lineFix&&lineFit(d,src.w,src.h,bb,out)))downscale(d,src.w,src.h,bb,out);adjust(out);quantize(out);if(S.clean)cleanUp(out)}finishLines(out)}
+ const ex=S.raw&&S.exact&&!S.rawFx?exactCopy(out):0;
+ if(ex){rawInfo={exact:true,f:ex,cw:N,ch:N};convXf={bb:{x0:0,y0:0},k:ex*src.w/(srcPx&&srcPx.im===srcIm?srcPx.w:src.w),ox:0,oy:0};if(S.rawClean)cleanUp(out);finishLines(out)}
+ else if(bb){if(S.raw){rawInfo=rawFit(d,src.w,src.h,bb,out);convXf={bb,k:rawInfo.k*rawInfo.f,ox:rawInfo.ox,oy:rawInfo.oy};lineFitOn=false;
+  /* 도트에도 색 줄이기·보정(S.rawFx): 칸보다 커서 줄여야 하면 칸 색 고르기·채우는 기준·선 잇기로 다시 줄이고, 색 보정·색 줄이기를 거쳐요. */
+  if(S.rawFx){if(rawInfo.shrunk){out.fill(0);convXf=xfFor(bb);if(!(S.method==='edge'&&S.lineFix&&lineFit(d,src.w,src.h,bb,out)))downscale(d,src.w,src.h,bb,out)}adjust(out);quantize(out)}
+  if(S.rawClean)cleanUp(out)}else{convXf=xfFor(bb);lineFitOn=false;if(!(S.method==='edge'&&S.lineFix&&lineFit(d,src.w,src.h,bb,out)))downscale(d,src.w,src.h,bb,out);adjust(out);quantize(out);if(S.clean)cleanUp(out)}finishLines(out)}
  return{bb,ex}}
 function run(){
  if(!src)return;

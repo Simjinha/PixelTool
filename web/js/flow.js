@@ -35,13 +35,14 @@ async function loadFile(f){
  let r;try{r=await readImage(f)}catch(e){toast("이미지를 읽지 못했어요. 파일이 손상됐을 수 있어요. 지금 작업은 그대로예요. 다른 파일이나 PNG로 다시 저장해 열어 보세요",6000);return}
  if(imp&&imp.r.url!==r.url)URL.revokeObjectURL(imp.r.url);
  const info=analyze(f,r),k0=info.keep[0];
- imp={f,r,info,mode:k0?'keep':'conv',n:k0?k0.n:128,k:24,corr:'off',raw:!k0&&info.dot,dest:workDirty()?'new':'replace',sure:false};
+ imp={f,r,info,mode:k0?'keep':'conv',n:k0?k0.n:128,k:24,corr:'off',raw:!k0&&info.dot,rawFx:false,dest:workDirty()?'new':'replace',sure:false};
  if(!$('wl').hidden)closeWorks();if(!$('ex').hidden)$('ex').hidden=true;
  $('imp').hidden=false;impSync();$('impGo').focus()}
 function impS(){/* 이 창에서 고른 대로 만든 변환 설정. 같은 파일·같은 선택이면 늘 같은 설정(이전 작업 설정이 섞이지 않게 기본값에서 시작). */
  const {info,mode,k,corr,raw}=imp,s={...DEF,bg:!info.transparent};
  if(mode!=='conv')return{...s,raw:true,exact:true,bg:false,rawClean:false};
- if(raw)return{...s,raw:true};
+ if(raw&&!imp.rawFx)return{...s,raw:true};
+ if(raw)s.raw=s.rawFx=true;
  Object.assign(s,corr==='legacy'?{k:12,sat:15,con:10,bri:0}:{sat:0,con:0,bri:0,darkBoost:0,darkUni:false,lineFix:false});
  if(k===0)s.pal='none';else{s.pal='auto';s.k=k}
  return s}
@@ -65,10 +66,10 @@ function impSync(){if(!imp)return;const {info}=imp,keepOk=info.keep.length>0;
  $('impModeHint').textContent=imp.mode==='keep'?'픽셀·투명도를 그대로 옮겨요. 줄이거나 자르거나 색을 바꾸지 않아요.':imp.mode==='tidy'?"그대로 연 뒤 '색상만 정리' 창이 열려요. 모양(자리·투명도)은 그대로 두고 비슷한 색만 합쳐요.":
   keepOk?'원본을 다시 칸에 맞춰 줄이고 색을 줄여요. 왼쪽 미리보기가 결과예요.':`${info.w}×${info.h}는 그대로 열 수 있는 크기(32·64·128 정사각형)가 아니라서, 자동으로 줄이거나 자르지 않고 변환 결과를 먼저 보여 드려요.`;
  for(const b of $('impN').children){const n=+b.dataset.n;b.setAttribute('aria-pressed',String(n===imp.n));b.disabled=imp.mode!=='conv'&&!info.keep.some(k=>k.n===n)}
- $('impConv').hidden=imp.mode!=='conv';$('impRaw').checked=imp.raw;for(const el of document.querySelectorAll('.impnr'))el.hidden=imp.raw;
+ $('impConv').hidden=imp.mode!=='conv';$('impRaw').checked=imp.raw;$('impRawFxRow').hidden=!imp.raw;$('impRawFx').checked=imp.rawFx;for(const el of document.querySelectorAll('.impnr'))el.hidden=imp.raw&&!imp.rawFx;
  $('impK').value=String(imp.k);for(const b of $('impCorr').children)b.setAttribute('aria-pressed',String(b.dataset.v===imp.corr));
  const s=impS();
- $('impConvHint').textContent=imp.raw?'색을 줄이거나 섞지 않아요. 지금 크기보다 크면 가까운 점만 골라 줄여요.':
+ $('impConvHint').textContent=imp.raw&&!imp.rawFx?'색을 줄이거나 섞지 않아요. 지금 크기보다 크면 가까운 점만 골라 줄여요.':
   (imp.corr==='off'?'채도·대비·밝기·어두운 색 강조를 0으로 두고 선 자동 보정을 꺼요. ':'예전 기본값(12색 · 채도 +15 · 대비 +10 · 밝기 0)이에요. ')+
   `그래도 원본과 다른 부분은 ${s.pal==='none'?'':'색 수 제한(최대 '+s.k+'색)과 '}크기 축소(${info.w}→${imp.n}칸) 때문이에요.`;
  const dirty=workDirty();
@@ -86,6 +87,7 @@ $('impMode').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('impN').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;imp.n=+b.dataset.n;impSync()});
 $('impK').addEventListener('change',()=>{imp.k=+$('impK').value;impSync()});
 $('impRaw').addEventListener('change',()=>{imp.raw=$('impRaw').checked;impSync()});
+$('impRawFx').addEventListener('change',()=>{imp.rawFx=$('impRawFx').checked;impSync()});
 $('impCorr').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;imp.corr=b.dataset.v;imp.k=imp.corr==='legacy'?12:24;impSync()});
 $('impDest').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;imp.dest=b.dataset.v;impSync()});
 $('imp').addEventListener('keydown',e=>e.stopPropagation());
@@ -108,7 +110,7 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&
 
 /* ===== 변환 미리보기: 적용 · 취소 ===== */
 let convSess=null;/* {S:바꾸기 전 설정, sel, fin:바꾸기 전 그림} */
-const CONV_LB={k:'색 수',pal:'팔레트',sat:'채도',con:'대비',bri:'밝기',bg:'배경 지우기',tol:'허용 오차',bgMode:'지우는 범위',pad:'여백',align:'세로 위치',method:'칸 색 고르기',thr:'채우는 기준',lineFix:'선 잇기',raw:'이미 도트',exact:'그대로',merge:'비슷한 색 합치기',darkBoost:'어두운 색 강조',darkUni:'어두운 색 하나로',outline:'외곽선',olW:'외곽선 굵기',olCorner:'모서리',olTone:'외곽선 색',olAuto:'가장 어두운 색',olColor:'외곽선 색',olDark:'어둡기',olSat:'외곽선 채도',olHue:'외곽선 색조',edgeCol:'튀는 색 정리',spike:'삐죽 점',olThin:'두 겹 선',olJag:'계단 점',rawClean:'떨어진 점',clean:'떨어진 점'};
+const CONV_LB={k:'색 수',pal:'팔레트',sat:'채도',con:'대비',bri:'밝기',bg:'배경 지우기',tol:'허용 오차',bgMode:'지우는 범위',pad:'여백',align:'세로 위치',method:'칸 색 고르기',thr:'채우는 기준',lineFix:'선 잇기',raw:'이미 도트',rawFx:'도트에 색 줄이기·보정',exact:'그대로',merge:'비슷한 색 합치기',darkBoost:'어두운 색 강조',darkUni:'어두운 색 하나로',outline:'외곽선',olW:'외곽선 굵기',olCorner:'모서리',olTone:'외곽선 색',olAuto:'가장 어두운 색',olColor:'외곽선 색',olDark:'어둡기',olSat:'외곽선 채도',olHue:'외곽선 색조',edgeCol:'튀는 색 정리',spike:'삐죽 점',olThin:'두 겹 선',olJag:'계단 점',rawClean:'떨어진 점',clean:'떨어진 점'};
 function convTouch(){if(convSess||!booted)return;convSess={S:{...S},sel:sel?{...sel,m:sel.m.slice()}:null,fin:fin.slice()};$('convBar').hidden=false;syncConvBar()}
 const fmtV=v=>v===true?'켬':v===false?'끔':String(v);
 function convDiff(){if(!convSess)return[];return Object.keys(CONV_LB).filter(k=>String(convSess.S[k])!==String(S[k]))}
@@ -153,12 +155,12 @@ for(const b of document.querySelectorAll('[data-preset]'))b.onclick=()=>{convTou
 function syncFlow(){
  $('k').value=String(kIdx(S.k));
  const pr=protBy[N],pc=pr&&pr.size?colorsOf((()=>{const a=new Uint8ClampedArray(N*N*4);for(const [i,c] of pr)if(i<N*N)a.set(c,i*4);return a})()).size:0;
- $('kV').textContent=`${S.k}색`+(src&&!S.raw&&S.pal==='auto'?` · 결과 ${convColors}색`:'');
- $('kNote').textContent=S.raw||S.pal!=='auto'||!src?'':convColors>S.k?`보호한 칸의 색(${pc}색)을 그대로 두느라 목표보다 ${convColors-S.k}색 많아요.`:convColors<S.k?'원본에 색이 목표보다 적어서 그만큼만 써요(색을 늘리지 않아요).':'';
+ $('kV').textContent=`${S.k}색`+(src&&(!S.raw||S.rawFx)&&S.pal==='auto'?` · 결과 ${convColors}색`:'');
+ $('kNote').textContent=S.raw&&!S.rawFx||S.pal!=='auto'||!src?'':convColors>S.k?`보호한 칸의 색(${pc}색)을 그대로 두느라 목표보다 ${convColors-S.k}색 많아요.`:convColors<S.k?'원본에 색이 목표보다 적어서 그만큼만 써요(색을 늘리지 않아요).':'';
  for(const b of $('convN').children)b.setAttribute('aria-pressed',String(+b.dataset.n===N));
  for(const b of document.querySelectorAll('[data-preset]')){const p=PRESETS[b.dataset.preset];b.setAttribute('aria-pressed',String(Object.keys(p).every(k=>S[k]===p[k])))}
  $('corrNote').textContent=S.sat||S.con||S.bri||S.darkBoost?`보정이 켜져 있어요(채도 ${S.sat>0?'+':''}${S.sat} · 대비 ${S.con>0?'+':''}${S.con} · 밝기 ${S.bri>0?'+':''}${S.bri}${S.darkBoost?' · 어두운 색 강조 '+S.darkBoost+'%':''}).`:'보정이 꺼져 있어요. 원본과 달라 보이는 부분은 색 수 제한과 크기 축소 때문이에요.';
- const bs=$('bgState');if(bs){const t=!isSample&&srcInfo;bs.hidden=!t;if(t)bs.textContent=S.raw&&S.exact?'그대로 열기: 픽셀·투명도를 1:1로 옮기는 중 (배경 지우기 안 함)':srcInfo.transparent?(S.bg?'투명 배경인데 배경 지우기가 켜져 있어요':'투명 배경 유지 중 · 배경 지우기 꺼짐 (아래에서 켤 수 있어요)'):(S.bg?'불투명 배경 · 배경 지우기 켜짐':'불투명 배경 · 배경 지우기 꺼짐')}
+ const bs=$('bgState');if(bs){const t=!isSample&&srcInfo;bs.hidden=!t;if(t)bs.textContent=S.raw&&S.exact&&!S.rawFx?'그대로 열기: 픽셀·투명도를 1:1로 옮기는 중 (배경 지우기 안 함)':srcInfo.transparent?(S.bg?'투명 배경인데 배경 지우기가 켜져 있어요':'투명 배경 유지 중 · 배경 지우기 꺼짐 (아래에서 켤 수 있어요)'):(S.bg?'불투명 배경 · 배경 지우기 켜짐':'불투명 배경 · 배경 지우기 꺼짐')}
  syncConvBar();if(typeof fxSync==='function')fxSync()}
 
 /* ===== PNG 빠른 저장 ===== */
