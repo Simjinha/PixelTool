@@ -11,13 +11,16 @@ function syncUI(){
  $('tolV').textContent=S.tol;showMerge();$('darkBoostV').textContent=S.darkBoost?S.darkBoost+'%':'끔';$('padV').textContent=padN()+'칸';$('thrV').textContent=S.thr+'%';$('kV').textContent=S.k+'색';
  const sg=v=>(v>0?'+':'')+v;$('satV').textContent=sg(S.sat);$('conV').textContent=sg(S.con);$('briV').textContent=sg(S.bri);
  document.body.classList.toggle('raw',!!S.raw);$('kRow').hidden=S.pal!=='auto';$('olWrap').hidden=S.olAuto;$('olOneRow').hidden=S.olTone==='shade';$('olShadeBox').hidden=S.olTone!=='shade';$('olDarkV').textContent=(S.olDark||4)+'단계';$('olSatV').textContent=(S.olSat??50)+'%';olPreview();for(const el of document.querySelectorAll('.olx'))el.hidden=S.outline==='none';$('olToneHint').textContent=S.olTone==='shade'?'닿은 칸의 색을 어둡게 해서 써요. 머리는 짙은 갈색, 옷은 짙은 파랑처럼 부분마다 선 색이 달라져 부드러워 보여요. 아래에서 어둡기·채도·색조를 고르고, 맨 아래 줄에서 결과 색을 미리 봐요.':'외곽선을 한 색으로 둘러요.';$('methodHint').textContent=HINTS[S.method];for(const el of document.querySelectorAll('.lfx'))el.hidden=S.method!=='edge';
+ if(typeof syncFlow==='function')syncFlow();
 }
 for(const el of document.querySelectorAll('[data-k]')){const k=el.dataset.k;
- if(el.classList.contains('seg'))el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[k]=b.dataset.v;syncUI();schedule()});
- else el.addEventListener('input',()=>{S[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;syncUI();schedule()});
+ /* 변환 설정을 바꾸면 '변환 미리보기'가 시작돼요(convTouch: 바꾸기 전 설정을 기억). 적용·취소는 flow.js. */
+ if(el.classList.contains('seg'))el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;convTouch();S[k]=b.dataset.v;syncUI();schedule()});
+ else el.addEventListener('input',()=>{convTouch();S[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;syncUI();schedule()});
 }
-$('raw').addEventListener('change',()=>{if(srcIm)setSrc(srcIm,srcName,isSample,true)});
-$('resetSet').onclick=()=>{S={...DEF,raw:S.raw};syncUI();schedule();toast('설정을 처음으로 돌렸어요')};
+$('raw').addEventListener('change',()=>{if(!$('raw').checked)S.exact=false;if(srcIm)setSrc(srcIm,srcName,isSample,true)});
+/* 보정 초기화: 출력 크기와 그린 칸·레이어는 그대로, 변환 설정만 처음으로(미리보기로 시작해 적용·취소할 수 있어요). */
+$('resetSet').onclick=()=>{convTouch();S={...DEF,raw:S.raw,exact:S.exact,bg:S.bg};syncUI();schedule();toast('변환 설정을 처음으로 돌렸어요. 적용 또는 취소를 눌러요')};
 const THIRD={convert:'원본',rig:'부위',anim:'겹쳐'};let editMode=mode;
 /* 작업 공간: 그리기(convert) · 골격(rig) · 애니메이션(anim). 내보내기와 작업 목록은 창으로 열어요. */
 function setMode(m){
@@ -48,7 +51,7 @@ function syncUndo(){if(typeof renderHist==='function')renderHist();const u=$('gU
  r.disabled=mode==='convert'?!redoSt.length:mode==='rig'?!has(rigRedo):!aRedo.length}
 $('gUndo').onclick=undoNow;$('gRedo').onclick=redoNow;
 function setN(n){
- if(n===N)return;rsel=null;dropFloat();sel=null;N=n;edits=editsBy[N];undoSt=undoBy[N];redoSt=[];ly=lyBy[N];R=null;rigDirty=true;acc=0;
+ if(n===N)return;if(typeof convApply==='function')convApply(true);if(typeof protNote==='function')protNote(n);rsel=null;dropFloat();sel=null;N=n;edits=editsBy[N];undoSt=undoBy[N];redoSt=[];ly=lyBy[N];R=null;rigDirty=true;acc=0;
  for(const b of $('resSeg').children)b.setAttribute('aria-pressed',String(+b.dataset.n===N));
  sizeCanvases();syncUI();run();
 }
@@ -77,8 +80,10 @@ const lyClone=o=>({bv:o.bv,act:o.act,bl:o.bl,gm:JSON.parse(JSON.stringify(o.gm||
 let uLabel=null;const TOOL_NAME={pen:'연필',erase:'지우개',fill:'채우기',line:'직선',rect:'사각형',sel:'선택',lasso:'올가미',wand:'마술봉',swap:'색 바꾸기',reduce:'색 줄이기 붓',smudge:'문지르기',grad:'그라데이션',pick:'스포이드',view:'손'};
 const pushUndo=all=>{const L=actL();redoSt.length=0;const lb=uLabel||TOOL_NAME[tool]||'편집';uLabel=null;undoSt.push(all===true?{all:true,e:new Map(edits),ly:lyClone(ly),lb,t:Date.now()}:L?{li:L.id,m:new Map(L.d),...(L.mask?{mk:new Set(L.mask)}:{}),lb,t:Date.now()}:{li:'base',m:new Map(edits),lb,t:Date.now()});if(undoSt.length>80)undoSt.shift();if(typeof renderHist==='function')renderHist()};
 /* 지금 상태를 u와 같은 모양으로 찍어요(되돌리기 ↔ 다시 실행). */
-function snapLike(u){const lb=u.lb,t=u.t;if(u instanceof Map||u.li==='base')return{li:'base',m:new Map(edits),lb,t};if(u.all)return{all:true,e:new Map(edits),ly:lyClone(ly),...(u.ol!==undefined?{ol:S.outline}:{}),lb,t};const l=ly.L.find(x=>x.id===u.li);return l?{li:l.id,m:new Map(l.d),...(l.mask?{mk:new Set(l.mask)}:{}),lb,t}:{all:true,e:new Map(edits),ly:lyClone(ly),lb,t}}
+function snapLike(u){const lb=u.lb,t=u.t;if(u.conv&&!u.all)return{conv:{...S},lb,t};if(u.all&&u.conv)return{all:true,e:new Map(edits),ly:lyClone(ly),conv:{...S},pr:new Map(protBy[N]),lb,t};if(u instanceof Map||u.li==='base')return{li:'base',m:new Map(edits),lb,t};if(u.all)return{all:true,e:new Map(edits),ly:lyClone(ly),...(u.ol!==undefined?{ol:S.outline}:{}),lb,t};const l=ly.L.find(x=>x.id===u.li);return l?{li:l.id,m:new Map(l.d),...(l.mask?{mk:new Set(l.mask)}:{}),lb,t}:{all:true,e:new Map(edits),ly:lyClone(ly),lb,t}}
 function undoEdit(redo){dropFloat();const from=redo?redoSt:undoSt,to=redo?undoSt:redoSt;if(!from.length)return;const u=from.pop();to.push(snapLike(u));
+ /* 변환 설정 기록(conv): 설정을 되돌리고 다시 변환해요. 버전 복원(all+conv)은 칸·레이어·보호까지 함께. */
+ if(u.conv){if(u.all){edits=editsBy[N]=u.e;ly=lyBy[N]=u.ly;if(u.pr)protBy[N]=u.pr}applyConvS(u.conv);lyKey='';commit();if(typeof renderHist==='function')renderHist();return}
  if(u instanceof Map)edits=editsBy[N]=u;else if(u.all){edits=editsBy[N]=u.e;ly=lyBy[N]=u.ly;if(u.ol!==undefined){S.outline=u.ol;ls.set('dot32:set',JSON.stringify(S));syncUI()}}else if(u.li==='base')edits=editsBy[N]=u.m;else{const l=ly.L.find(x=>x.id===u.li);if(l){l.d=u.m;if(u.mk)l.mask=u.mk}}
  lyKey='';commit();if(typeof renderHist==='function')renderHist()}
 $('clearEd').onclick=()=>{if(!edits.size)return;dropFloat();redoSt.length=0;undoSt.push({li:'base',m:new Map(edits)});edits.clear();commit();toast('손본 칸을 지웠어요. 되돌리기로 살릴 수 있어요')};
@@ -112,7 +117,7 @@ function layerArr(l){const a=new Uint8ClampedArray(N*N*4);
 /* arr가 prev와 다른 칸만 레이어에 적어요. 바탕은 손본 칸으로, 다른 레이어는 칸 지도로. */
 function writeLayer(l,arr,prev){let n=0;const lk=l?l.lock:ly.bl;
  for(let i=0;i<N*N;i++){const p=i*4;if(!arr[p+3]&&!prev[p+3])continue;if(arr[p]===prev[p]&&arr[p+1]===prev[p+1]&&arr[p+2]===prev[p+2]&&arr[p+3]===prev[p+3])continue;if(lk&&(!prev[p+3]||!arr[p+3]))continue;
-  const c=arr[p+3]?[arr[p],arr[p+1],arr[p+2],255]:[0,0,0,0];n++;
+  const c=arr[p+3]?[arr[p],arr[p+1],arr[p+2],arr[p+3]]:[0,0,0,0];n++;
   if(!l)edits.set(i,c);else if(c[3])l.d.set(i,c);else l.d.delete(i)}
  return n}
 /* 칸 하나 칠하기. 투명 칸 잠금이면 비어 있던 칸에 칠하거나 칠한 칸을 비우지 않아요. 가리기 편집 중이면 칸 대신 가리기를 고쳐요(지우개 = 가리기, 연필 = 다시 보이기). */
@@ -269,8 +274,8 @@ const lyIdx=()=>ly.L.findIndex(l=>l.id===ly.act);
 const LPROPS=['op','blend','clip','lock','g'];
 const serLy=o=>({bv:o.bv,act:o.act,bl:!!o.bl,gm:o.gm||{},L:o.L.map(l=>{const r={id:l.id,name:l.name,vis:l.vis,...(l.auto?{auto:l.auto}:{}),d:[...l.d]};for(const k of LPROPS)if(l[k]!==undefined)r[k]=l[k];if(l.mask&&l.mask.size)r.mask=[...l.mask];return r})});
 const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,...(l.auto?{auto:String(l.auto)}:{}),d:new Map(l.d||[]),...Object.fromEntries(LPROPS.filter(k=>l[k]!==undefined).map(k=>[k,l[k]])),...(Array.isArray(l.mask)?{mask:new Set(l.mask)}:{})}))};r.bl=!!o.bl;r.gm=o.gm&&typeof o.gm==='object'?o.gm:{};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
-const serU=u=>{const x=u instanceof Map?[...u]:u.all?{all:1,e:[...u.e],ly:serLy(u.ly),...(u.ol!==undefined?{ol:u.ol}:{})}:{li:u.li,m:[...u.m],...(u.mk?{mk:[...u.mk]}:{})};if(!(u instanceof Map)&&u.lb){x.lb=u.lb;x.t=u.t}return x};
-const deU=u=>{try{if(Array.isArray(u))return new Map(u);const x=u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly),...(u.ol!==undefined?{ol:String(u.ol)}:{})}:{li:u.li,m:new Map(u.m),...(Array.isArray(u.mk)?{mk:new Set(u.mk)}:{})};if(u.lb){x.lb=String(u.lb);x.t=u.t}return x}catch(e){return null}};
+const serU=u=>{const x=u instanceof Map?[...u]:u.conv?{conv:{...u.conv},...(u.all?{all:1,e:[...u.e],ly:serLy(u.ly),pr:[...(u.pr||[])]}:{})}:u.all?{all:1,e:[...u.e],ly:serLy(u.ly),...(u.ol!==undefined?{ol:u.ol}:{})}:{li:u.li,m:[...u.m],...(u.mk?{mk:[...u.mk]}:{})};if(!(u instanceof Map)&&u.lb){x.lb=u.lb;x.t=u.t}return x};
+const deU=u=>{try{if(Array.isArray(u))return new Map(u);const x=u.conv?{conv:{...DEF,...u.conv},...(u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly),pr:new Map(u.pr||[])}:{})}:u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly),...(u.ol!==undefined?{ol:String(u.ol)}:{})}:{li:u.li,m:new Map(u.m),...(Array.isArray(u.mk)?{mk:new Set(u.mk)}:{})};if(u.lb){x.lb=String(u.lb);x.t=u.t}return x}catch(e){return null}};
 function selectLayer(id){if(ly.act===id)return;const t=ly.L.find(l=>l.id===id);if(t&&t.auto){toast("외곽선 레이어는 지금 그림을 따라 자동으로 그려져서 직접 고칠 수 없어요. '그림에 합치기'로 합칠 수 있어요");return}dropFloat();ly.act=id;render()}
 let lyKey='';
 function renderLayers(){const ul=$('lyList'),rows=[...ly.L.map((l,i)=>({l,i})).reverse(),{l:null}],key=N+'|'+ly.act+'|'+ly.bv+'|'+ly.L.map(l=>l.id+l.vis).join();
@@ -306,8 +311,16 @@ function mergeOutline(){const ol=ly.L.find(l=>l.auto==='outline');if(!ol||!ol.d.
 $('lyDel').onclick=()=>{const i=lyIdx();if(i<0)return;lyOp(()=>{ly.L.splice(i,1);ly.act=i?ly.L[i-1].id:'base'});toast('레이어를 지웠어요. 되돌리기로 살릴 수 있어요')};
 
 /* 실제 크기 창: 확대해서 찍는 동안 1배·2배 크기 그림을 늘 옆에 띄워요. */
-let navZ=[1,2,4].includes(+ls.get('dot32:navz'))?+ls.get('dot32:navz'):2;
-function syncNav(){for(const b of $('navZ').querySelectorAll('[data-z]'))b.setAttribute('aria-pressed',String(+b.dataset.z===navZ));const c=$('navC'),z=Math.min(navZ,Math.floor(288/N)||1);c.style.width=c.style.height=N*z+'px'}
+/* 미리보기 배율: 'fit' = 칸 전체가 보이게 맞춤(정수배로 맞출 수 있으면 정수배), 1·2·4 = 실제 배율(넘치면 스크롤).
+   한 번도 안 고르면(null) 1×가 들어가면 1×, 아니면 맞춤. 패널 크기·캔버스 크기가 바뀌면 다시 계산해요. */
+let navZ=(v=>v==='fit'?'fit':[1,2,4].includes(+v)?+v:null)(ls.get('dot32:navz2'));
+function navFit(){const box=$('navC').closest('.pvbox'),cs=getComputedStyle(box),aw=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=(parseFloat(cs.maxHeight)||220)-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+ if(aw<=0)return 1;const f=Math.min(aw,ah)/N;return f>=1?Math.floor(f):f}
+function syncNav(){const fit=navFit(),z=navZ??(fit>=1?1:'fit'),px=z==='fit'?fit:z;
+ for(const b of $('navZ').querySelectorAll('[data-z]'))b.setAttribute('aria-pressed',String(b.dataset.z===String(z)));
+ const c=$('navC');c.style.width=c.style.height=Math.round(N*px)+'px';
+ const o=$('navZV');if(o){const r=Math.round(px*100)/100;o.textContent=(z==='fit'?'맞춤 ':'')+r+'×'+(r===1?' (실제 크기)':'')+(z!=='fit'&&px>fit?' · 넘쳐서 스크롤':'');}}
 function drawNav(id){const c=$('navC');if(c.width!==N){c.width=c.height=N;syncNav()}c.getContext('2d').putImageData(id,0,0)}
-for(const b of $('navZ').querySelectorAll('[data-z]'))b.onclick=()=>{navZ=+b.dataset.z;ls.set('dot32:navz',String(navZ));syncNav()};
+for(const b of $('navZ').querySelectorAll('[data-z]'))b.onclick=()=>{navZ=b.dataset.z==='fit'?'fit':+b.dataset.z;ls.set('dot32:navz2',String(navZ));syncNav()};
+new ResizeObserver(()=>syncNav()).observe($('navC').closest('.pvbox'));
 syncNav();

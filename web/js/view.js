@@ -1,15 +1,24 @@
 /* ---------- pipeline ---------- */
-function run(){
- if(!src)return;
+/* 변환 한 번(지금 N·S·src 기준). out에 결과를 쓰고, 그림 상자(bb)와 그대로 옮긴 배율(ex)을 돌려줘요. 불러오기 창의 미리보기도 이걸 써요. */
+function convertInto(out){
  const d=new Uint8ClampedArray(src.data);
  bgFound=S.bg?removeBg(d,src.w,src.h):null;
  const bb=bbox(d,src.w,src.h);
+ rawInfo=null;convXf=null;
+ const ex=S.raw&&S.exact?exactCopy(out):0;
+ if(ex){rawInfo={exact:true,f:ex,cw:N,ch:N};convXf={bb:{x0:0,y0:0},k:ex*src.w/(srcPx&&srcPx.im===srcIm?srcPx.w:src.w),ox:0,oy:0}}
+ else if(bb){if(S.raw){rawInfo=rawFit(d,src.w,src.h,bb,out);convXf={bb,k:rawInfo.k*rawInfo.f,ox:rawInfo.ox,oy:rawInfo.oy};if(S.rawClean)cleanUp(out)}else{convXf=xfFor(bb);lineFitOn=false;if(!(S.method==='edge'&&S.lineFix&&lineFit(d,src.w,src.h,bb,out)))downscale(d,src.w,src.h,bb,out);adjust(out);quantize(out);if(S.clean)cleanUp(out)}finishLines(out)}
+ return{bb,ex}}
+function run(){
+ if(!src)return;
  base=new Uint8ClampedArray(N*N*4);
- rawInfo=null;
- if(bb){if(S.raw){rawInfo=rawFit(d,src.w,src.h,bb,base);if(S.rawClean)cleanUp(base)}else{lineFitOn=false;if(!(S.method==='edge'&&S.lineFix&&lineFit(d,src.w,src.h,bb,base)))downscale(d,src.w,src.h,bb,base);adjust(base);quantize(base);if(S.clean)cleanUp(base)}finishLines(base)}
- $('empty').hidden=!!bb;
+ const {bb,ex}=convertInto(base);
+ {const PR=protBy[N];if(PR&&PR.size)for(const [i,c] of PR)if(i<N*N)base.set(c,i*4)}
+ convColors=colorsOf(base).size;
+ $('empty').hidden=!!bb||!!ex;
  showBgInfo();showRawInfo();showMerge();commit();
  ls.set('dot32:set',JSON.stringify(S));
+ if(typeof syncFlow==='function')syncFlow();
 }
 let raf=0;const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(run)};
 function commit(){
@@ -39,6 +48,7 @@ function render(){
  if(typeof drawRef==='function')drawRef(lx,'under');
  if(mode==='convert'&&view.orig&&src){const s=Math.min(W/src.w,W/src.h),w=src.w*s,h=src.h*s;lx.imageSmoothingEnabled=!S.raw;lx.drawImage(srcCanvas,(W-w)/2,(W-h)/2,w,h)}
  else for(let i=0;i<N*N;i++){const p=i*4;if(!fin[p+3])continue;lx.fillStyle=fin[p+3]<255?`rgba(${fin[p]},${fin[p+1]},${fin[p+2]},${fin[p+3]/255})`:`rgb(${fin[p]},${fin[p+1]},${fin[p+2]})`;lx.fillRect(...cell(i%N,(i/N)|0))}
+ if(typeof drawCmp==='function')drawCmp(lx,cell,lw,B);
  if(typeof drawRef==='function')drawRef(lx,'over');
  if(r&&view.parts){lx.globalAlpha=.42;for(let i=0;i<N*N;i++){if(!fin[i*4+3])continue;lx.fillStyle=PCOL[PARTS[R.pm[i]-1]];lx.fillRect(...cell(i%N,(i/N)|0))}lx.globalAlpha=1}
  if(r&&rsel&&!/^(eye|mouth)/.test(rsel)){const pi=PARTS.indexOf(rsel)+1;lx.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<N*N;i++){if(!fin[i*4+3]||R.pm[i]===pi)continue;lx.fillRect(...cell(i%N,(i/N)|0))}}
@@ -46,6 +56,7 @@ function render(){
  if(typeof drawGuides==='function')drawGuides(lx,e,lw);
  if(mode==='convert'&&tool==='swap'&&swapHover&&swapHover.pl.show&&!view.orig){const m=swapHover.pl.show.m;lx.fillStyle='rgba(212,20,90,.5)';for(let i=0;i<N*N;i++)if(m[i])lx.fillRect(...cell(i%N,(i/N)|0));lx.strokeStyle='#d4145a';lx.lineWidth=2*lw;const [hx,hy,hw,hh]=cell(swapHover.p.x,swapHover.p.y);lx.strokeRect(hx,hy,hw,hh)}
  if(typeof drawMask==='function')drawMask(lx,cell,lw);
+ if(typeof drawFxOver==='function')drawFxOver(lx,cell,lw);
  if(typeof drawGrad==='function'&&mode==='convert')drawGrad(lx,e,lw);
  if(typeof drawFoot==='function')drawFoot(lx,e,cell,lw);
  if(rdStroke&&mode==='convert'){lx.fillStyle='rgba(212,20,90,.45)';const M=rdStroke.M;for(let i=0;i<N*N;i++)if(M[i])lx.fillRect(...cell(i%N,(i/N)|0))}
@@ -74,6 +85,7 @@ function render(){
  if(mode==='anim'){const a=curA(),f=fi%a.frames.length;$('stat').textContent=`${a.name} ${f+1}/${a.frames.length} · ${a.frames[f].d}ms · ${PNAME[selK]} 고름`}
  else if(r){$('stat').textContent=`${N}×${N} · 부위 ${R.cnt.filter(Boolean).length}개 · 칠한 칸 ${filled}/${N*N}`;sideRig()}
  else{$('stat').textContent=`${view.orig?'원본 보는 중':'배경 '+B.n} · 격자 ${view.grid?'켬':'끔'} · 색 ${cols.size}개 · 칠한 칸 ${filled}/${N*N}`;sideConvert(cols)}
+ if(typeof afterRender==='function')afterRender(cols.size);
 }
 function selIds(){const g=[...(GROUP[selK]||[selK]),...(KIDS[selK]||[])];return new Set(g.map(p=>PARTS.indexOf(p)+1))}
 /* ---------- 골격 선 (팔·다리·귀): 부위 도트의 바깥 상자에서 관절(시작점)과 끝점을 뽑아요. 좌표는 칸 단위, 칸의 가운데 기준. ---------- */

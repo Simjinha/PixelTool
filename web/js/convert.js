@@ -139,12 +139,22 @@ function rawFit(d,w,h,bb,out){
   const lx=Math.min(cw-1,Math.floor((tx+.5)*k)),ly=Math.min(ch-1,Math.floor((ty+.5)*k));
   const sx=Math.min(w-1,bb.x0+lx*f+(f>>1)),sy=Math.min(h-1,bb.y0+ly*f+(f>>1)),i=(sy*w+sx)*4;
   if(d[i+3]<128)continue;const o=((oy+ty)*N+ox+tx)*4;out[o]=d[i];out[o+1]=d[i+1];out[o+2]=d[i+2];out[o+3]=255}
- return{f,cw,ch,shrunk:k>1,tight:P<P0};
+ return{f,cw,ch,shrunk:k>1,tight:P<P0,k,ox,oy};
 }
+/* 줄여 맞출 때(downscale·lineFit)와 같은 칸 ↔ 원본 대응 */
+function xfFor(bb){const P=padN(),inner=N-2*P,bw=bb.x1-bb.x0,bh=bb.y1-bb.y0,k=Math.max(bw,bh)/inner,cw=bw/k,ch=bh/k;
+ return{bb,k,ox:Math.round((N-cw)/2),oy:S.align==='bottom'?N-P-Math.ceil(ch):Math.round((N-ch)/2)}}
+/* 그대로 열기(S.exact): 원본이 지금 크기와 꼭 같거나(또는 f배로 키운 도트라 f로 나누면 같으면) 칸에 1:1로 옮겨요.
+   여백·정렬·배경 지우기·알파 문턱을 안 거쳐서 반투명 칸의 RGBA까지 그대로예요. 맞지 않으면 0(→ 예전 방식). */
+function exactF(P){if(!P)return 0;if(P.w===N&&P.h===N)return 1;if(P.w%N||P.h%N||P.w!==P.h)return 0;const f=P.w/N;
+ const d=P.data;for(let y=0;y<P.h;y+=f)for(let x=0;x<P.w;x+=f){const o=(y*P.w+x)*4;for(let dy=0;dy<f;dy++)for(let dx=0;dx<f;dx++){const q=((y+dy)*P.w+x+dx)*4;if(d[q]!==d[o]||d[q+1]!==d[o+1]||d[q+2]!==d[o+2]||d[q+3]!==d[o+3])return 0}}return f}
+function exactCopy(out){const P=srcPx&&srcPx.im===srcIm?srcPx:src,f=exactF(P);if(!f)return 0;
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const q=(y*f*P.w+x*f)*4,o=(y*N+x)*4;out[o]=P.data[q];out[o+1]=P.data[q+1];out[o+2]=P.data[q+2];out[o+3]=P.data[q+3]}return f}
 /* 지금보다 큰 크기 중 도트가 줄지 않고 들어가는 가장 작은 크기. 없으면 0. */
 const fitN=(cw,ch)=>SIZES.find(n=>n>N&&Math.max(cw,ch)<=n)||0;
 function showRawInfo(){const el=$('rawHint');
  if(!S.raw||!rawInfo){el.textContent='켜면 색을 줄이거나 섞지 않고 픽셀을 그대로 칸에 옮겨요. 크게 키워 저장한 도트도 원래 크기로 알아서 되돌려요.';return}
+ if(rawInfo.exact){el.textContent=`원본을 ${N}×${N} 칸에 1:1로 그대로 옮겼어요`+(rawInfo.f>1?` (${rawInfo.f}배로 키운 도트라 원래 크기로 되돌렸어요)`:'')+'. 여백·배경 지우기·반투명 처리를 하지 않아요.';return}
  const {f,cw,ch,shrunk,tight}=rawInfo;
  el.textContent=`도트 ${cw}×${ch}`+(f>1?` (${f}배로 키운 그림이라 원래 크기로 되돌렸어요)`:'')+(shrunk?(fitN(cw,ch)?` · ${N}칸보다 커서 줄였어요. ${fitN(cw,ch)}×${fitN(cw,ch)}로 바꾸면 그대로 들어가요.`:` · ${N}칸보다 커서 가까운 점만 골라 줄였어요.`):tight?' · 여백만 줄여서 픽셀 그대로 넣었어요.':' · 픽셀 그대로 넣었어요.');
 }

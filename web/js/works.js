@@ -10,18 +10,22 @@ const idb=(()=>{let p=null;return()=>p||(p=new Promise((res,rej)=>{if(!window.in
 const idbGet=k=>idb().then(db=>new Promise((res,rej)=>{const q=db.transaction(DB_STORE,'readonly').objectStore(DB_STORE).get(k);q.onsuccess=()=>res(q.result??null);q.onerror=()=>rej(q.error)}));
 const idbTx=fn=>idb().then(db=>new Promise((res,rej)=>{const t=db.transaction(DB_STORE,'readwrite');fn(t.objectStore(DB_STORE));t.oncomplete=()=>res();t.onerror=t.onabort=()=>rej(t.error)}));
 const newWid=()=>'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const srcToBlob=()=>{if(isSample)return Promise.resolve(null);if(blobVer===srcVer)return Promise.resolve(srcBlob);const v=srcVer;return new Promise(r=>srcCanvas.toBlob(r,'image/png')).then(b=>{if(v===srcVer){srcBlob=b;blobVer=v}return b})};
+const srcToBlob=()=>{if(isSample)return Promise.resolve(null);if(srcFile)return Promise.resolve(srcFile);if(blobVer===srcVer)return Promise.resolve(srcBlob);const v=srcVer;return new Promise(r=>srcCanvas.toBlob(r,'image/png')).then(b=>{if(v===srcVer){srcBlob=b;blobVer=v}return b})};
 const thumb=()=>{try{const c=document.createElement('canvas');c.width=c.height=N*2;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage($('p1'),0,0,N*2,N*2);return c.toDataURL('image/png')}catch(e){return ''}};
-const snap=()=>({v:2,id:curId,wname:workName,autoName,S,N,mode,AN,anim,selK,...Object.fromEntries(SIZES.flatMap(n=>[['e'+n,[...editsBy[n]]],['r'+n,rigBy[n]],['u'+n,undoBy[n].map(serU)],['l'+n,serLy(lyBy[n])]])),ramps,
- rU:rigUndo.slice(),aU:aUndo.slice(),name:srcName,sample:isSample,t:Date.now()});
+const snap=()=>({v:2,id:curId,wname:workName,autoName,S,N,mode,AN,anim,selK,...Object.fromEntries(SIZES.flatMap(n=>[['e'+n,[...editsBy[n]]],['r'+n,rigBy[n]],['u'+n,undoBy[n].map(serU)],['l'+n,serLy(lyBy[n])],['p'+n,[...protBy[n]]]])),ramps,qsVer,vers:vers.map(serVer),
+ rU:rigUndo.slice(),aU:aUndo.slice(),name:srcName,sample:isSample,srcInfo,t:Date.now()});
 function upsertIndex(e){const i=works.findIndex(w=>w.id===e.id);if(i<0)works.unshift(e);else works[i]=e;works.sort((a,b)=>b.t-a.t)}
 let saving=Promise.resolve();
 /* 상태는 부른 순간에 찍어 두고(작업을 바꿔도 섞이지 않게) 저장만 차례로 해요. */
 function saveNow(){clearTimeout(saveT);if(!booted||!curId)return saving;
  const d=structuredClone(snap()),bp=srcToBlob(),th=thumb();
  const e={id:d.id,name:d.wname,t:d.t,thumb:th};upsertIndex(e);renderWorkBar();
- saving=saving.then(()=>bp).then(b=>{d.src=b;const idx=works.map(w=>({...w}));return idbTx(s=>{s.put(d,'w:'+d.id);s.put(idx,'index');s.put(d.id,'cur')})}).catch(err=>console.warn('작업 저장 실패',err));
+ saving=saving.then(()=>bp).then(b=>{d.src=b;const idx=works.map(w=>({...w}));return idbTx(s=>{s.put(d,'w:'+d.id);s.put(idx,'index');s.put(d.id,'cur')})}).then(()=>{saveFailed=false}).catch(err=>{console.warn('작업 저장 실패',err);saveFail(err)});
  return saving}
+/* 저장 실패(대개 저장 공간 부족): 이미 저장된 작업·버전은 지우지 않고, 방법을 알려 줘요. 같은 안내는 한 번만. */
+let saveFailed=false;
+function saveFail(err){if(saveFailed)return;saveFailed=true;const q=err&&(err.name==='QuotaExceededError'||/quota|space/i.test(String(err.message||err)));
+ toast((q?'저장 공간이 부족해서 이 작업을 저장하지 못했어요.':'이 작업을 저장하지 못했어요.')+' 쓰지 않는 작업이나 버전을 지우거나, PNG 빠른 저장으로 내려받아 두세요. 다음 변경 때 다시 저장해 봐요',7000)}
 function saveSoon(){if(!booted)return;clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
 for(const ev of ['pointerup','keyup','change','input','drop','paste'])document.addEventListener(ev,saveSoon,{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveNow()});
@@ -31,7 +35,7 @@ function prepWork(d){
  if(!d||(d.v!==1&&d.v!==2))return null;
  if(!SIZES.includes(d.N))delete d.N;
  if(d.mode==='engine')d.mode='anim';if(!['convert','rig','anim'].includes(d.mode))delete d.mode;
- if(d.src instanceof Blob&&!d.sample){d.name=d.name||'image';d.src=URL.createObjectURL(d.src)}else delete d.src;
+ if(d.src instanceof Blob&&!d.sample){d.name=d.name||'image';d.srcBlob=d.src;d.src=URL.createObjectURL(d.src)}else delete d.src;
  return d;
 }
 /* 작업 하나를 화면에 펼쳐요. d가 비어 있으면 기본 설정 + 예시 이미지로 된 새 작업. */
@@ -39,8 +43,9 @@ function applyWork(d,done){
  d=d||{};booted=false;clearTimeout(saveT);
  curId=d.id||curId;workName=d.wname||d.name||'새 작업';autoName=d.autoName!==undefined?!!d.autoName:!d.wname;
  S={...DEF,...(d.S||{})};
- dropFloat();sel=null;for(const n of SIZES){editsBy[n]=new Map(d['e'+n]||[]);undoBy[n]=(d['u'+n]||[]).map(deU).filter(Boolean);rigBy[n]=d['r'+n]||null;lyBy[n]=deLy(d['l'+n])}
+ dropFloat();sel=null;for(const n of SIZES){protBy[n]=new Map(d['p'+n]||[]);editsBy[n]=new Map(d['e'+n]||[]);undoBy[n]=(d['u'+n]||[]).map(deU).filter(Boolean);rigBy[n]=d['r'+n]||null;lyBy[n]=deLy(d['l'+n])}
  ramps=Array.isArray(d.ramps)?d.ramps.filter(r=>Array.isArray(r)):[];
+ qsVer=+d.qsVer||0;vers=Array.isArray(d.vers)?d.vers.map(deVer).filter(Boolean):[];if(typeof convEnd==='function')convEnd();if(typeof cmpEnd==='function')cmpEnd();
  AN=Array.isArray(d.AN)&&d.AN.length?d.AN:clone(DEF_ANIMS);
  anim=d.anim&&AN.some(a=>a.id===d.anim)?d.anim:AN[0].id;
  selK=d.selK&&PNAME[d.selK]?d.selK:'head';
@@ -50,7 +55,11 @@ function applyWork(d,done){
  mode=d.mode||mode;redoSt=[];rigRedo=[];aRedo=[];
  sizeCanvases();syncUI();syncPlay();document.body.dataset.mode=mode;renderWorkBar();
  const go=()=>{if(d.N&&d.N!==N)setN(d.N);setMode(mode);booted=true;done&&done()};
- if(d.src){const im=new Image();im.onload=()=>{setSrc(im,d.name||'image',false,true);if(d.src.startsWith('blob:'))URL.revokeObjectURL(d.src);go()};im.onerror=()=>{loadSample(true);go()};im.src=d.src}else{loadSample(true);go()}
+ /* 원본: PNG면 직접 풀어서(반투명 색 그대로) 써요. srcInfo는 불러올 때 저장해 둔 것. */
+ srcPx=null;srcFile=d.srcBlob||null;srcInfo=d.srcInfo||null;
+ if(d.src){const im=new Image(),pxP=d.srcBlob&&d.srcBlob.type!=='image/jpeg'&&pngIOok?d.srcBlob.arrayBuffer().then(decodePNG).catch(()=>null):Promise.resolve(null);
+  im.onload=()=>pxP.then(px=>{if(px&&px.w===im.naturalWidth&&px.h===im.naturalHeight)srcPx={...px,im};setSrc(im,d.name||'image',false,true);if(d.src.startsWith('blob:'))URL.revokeObjectURL(d.src);go()});
+  im.onerror=()=>{loadSample(true);go()};im.src=d.src}else{loadSample(true);go()}
 }
 async function openWork(id,stay){
  if(id===curId){closeWorks();return}
