@@ -31,7 +31,7 @@ function renderPal(cols,force){if(!pmShown())return;pmSel=pmSel.filter(h=>cols.h
 /* 합치기: [[색들, 대표색], ...] 을 모든 레이어에 한 번에 적용 */
 function pmMerge(list){const to=new Map();for(const [g,rep] of list){const c=unhex(rep);for(const h of g)if(h!==rep)to.set(h,c)}if(!to.size)return;
  dropFloat();pushUndo(true);let n=0;
- for(const l of [null,...ly.L]){const A=layerArr(l),B=new Uint8ClampedArray(A);for(let i=0;i<N*N;i++){const q=i*4;if(!A[q+3])continue;const c=to.get(hex([A[q],A[q+1],A[q+2]]));if(c){B[q]=c[0];B[q+1]=c[1];B[q+2]=c[2]}}n+=writeLayer(l,B,A)}
+ for(const l of [null,...ly.L]){const A=layerArr(l),B=new Uint8ClampedArray(A);for(let i=0;i<N*N;i++){const q=i*4;if(!A[q+3])continue;const c=to.get(hex([A[q],A[q+1],A[q+2]]));if(c){B[q]=c[0];B[q+1]=c[1];B[q+2]=c[2]}}n+=writeLayer(l,protKeep(B,A),A)}
  if(!n){undoSt.pop();toast('바뀐 칸이 없어요');return}
  pmSel=[];pmRep=null;lyKey='';commit();saveSoon();toast(`${to.size}색을 합쳤어요 (${n}칸). 되돌리기로 취소해요`)}
 $('pmGo').onclick=()=>{if(pmSel.length>1)pmMerge([[pmSel,pmRep]])};

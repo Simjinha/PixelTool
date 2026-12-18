@@ -11,7 +11,7 @@ function reduceIn(A,M){const cnt=new Map();
  for(const c of cs){let best=null,bd=th;for(const r of reps){const d=dist(c.L,r.L);if(d<=bd){bd=d;best=r}}if(best)to.set(c.k,best.k);else reps.push(c)}
  const B=new Uint8ClampedArray(A);
  for(let i=0;i<N*N;i++){if(!M[i])continue;const q=i*4;if(!B[q+3])continue;const t=to.get(B[q]<<16|B[q+1]<<8|B[q+2]);if(t!==undefined){B[q]=t>>16&255;B[q+1]=t>>8&255;B[q+2]=t&255}}
- return{B,from:cs.length,to:reps.length}}
+ return{B:protKeep(B,A),from:cs.length,to:reps.length}}
 function applyReduce(M,L){const A=layerArr(L),r=reduceIn(A,M);pushUndo();const n=writeLayer(L,r.B,A);
  if(!n){undoSt.pop();toast(r.from?`색 ${r.from}개가 서로 달라서 합칠 게 없어요. 비슷한 정도를 올려 봐요`:'색이 있는 칸이 없어요');return}
  commit();toast(`색 ${r.from}개 → ${r.to}개 (${n}칸 바뀜)`)}

@@ -2,7 +2,7 @@ let N=32,W=512;
 const $=i=>document.getElementById(i);
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const clone=o=>JSON.parse(JSON.stringify(o));
-const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false,olW:'1',olCorner:'4',olTone:'one',olThin:false,olJag:false,rawClean:false,edgeCol:false,spike:false,darkUni:false,darkBoost:0,merge:0,lineFix:true,olDark:4,olSat:50,olHue:'cool'};
+const DEF={bg:true,tol:40,bgMode:'edge',pad:1,align:'bottom',method:'edge',thr:40,pal:'auto',k:12,sat:15,con:10,bri:0,outline:'none',olAuto:true,olColor:'#2a1a12',clean:true,raw:false,olW:'1',olCorner:'4',olTone:'one',olThin:false,olJag:false,rawClean:false,edgeCol:false,spike:false,darkUni:false,darkBoost:0,merge:0,lineFix:true,olDark:4,olSat:50,olHue:'cool',exact:false};
 let S={...DEF};
 try{Object.assign(S,JSON.parse(ls.get('dot32:set')||'{}'))}catch(e){}
 const PAL={
@@ -55,6 +55,15 @@ const sc=()=>N/32;
 const padN=()=>S.pad*Math.min(sc(),2);
 
 let src=null,srcIm=null,srcName='chibi',isSample=true,bgFound=null,rawInfo=null;
+/* srcPx = 직접 푼 원본 픽셀(PNG, 캔버스를 안 거쳐 반투명 색이 그대로), srcFile = 불러온 파일 그대로(작업에 저장), srcInfo = 불러올 때 살펴본 내용.
+   convXf = 변환 때 칸과 원본 픽셀의 대응(비교 화면 정렬용): 칸 (cx,cy) ↔ 원본 (bb.x0+(cx-ox)*k, bb.y0+(cy-oy)*k). */
+let srcPx=null,srcFile=null,srcInfo=null,convXf=null,convColors=0;
+/* 보호 칸: 크기마다 따로. 칸 번호 → 보호할 때의 바탕 색(RGBA). 같은 크기의 자동 보정(색상 정리·변환 다시 하기·색 조정·고립 점 지우기)에서 그대로 둬요. */
+const protBy={32:new Map(),64:new Map(),128:new Map()};
+/* vers = 이 작업에 보관한 버전들, qsVer = 빠른 저장 번호(작업마다 따로) */
+let vers=[],qsVer=0;
+/* 자동 색 처리(팔레트 합치기·색 줄이기·색 바꾸기·어둡게/밝게 등)의 결과 B에서 보호 칸만 처리 전 A로 되돌려요. */
+function protKeep(B,A){for(const i of protBy[N].keys())if(i<N*N)B.set(A.subarray(i*4,i*4+4),i*4);return B}
 const srcCanvas=document.createElement('canvas');
 let base=new Uint8ClampedArray(N*N*4),fin=new Uint8ClampedArray(N*N*4);
 const SIZES=[32,64,128],editsBy={32:new Map(),64:new Map(),128:new Map()},undoBy={32:[],64:[],128:[]},rigBy={32:null,64:null,128:null};

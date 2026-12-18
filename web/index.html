@@ -61,6 +61,8 @@
       <button class="ib" id="gUndo" type="button" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기"><svg><use href="#i-undo"/></svg></button>
       <button class="ib" id="gRedo" type="button" title="다시 실행 (Ctrl+Y · Ctrl+Shift+Z)" aria-label="다시 실행"><svg><use href="#i-redo"/></svg></button>
     </div>
+    <button class="btn" id="openImg" type="button" title="이미지 파일 열기 (Ctrl+O) · 끌어다 놓기, 붙여넣기도 돼요">이미지 열기</button>
+    <button class="btn qs" id="qsBtn" type="button" title="지금 보이는 그림을 원래 크기 투명 PNG로 바로 저장"><span>PNG 빠른 저장</span><small id="qsInfo"></small></button>
     <button class="btn pri" id="exportBtn" type="button" title="PNG · JSON · 스프라이트 시트 (Ctrl+E)">내보내기</button>
   </header>
 
@@ -140,6 +142,8 @@
       <p class="ctxnote only-a" id="aNote"></p>
     </div>
 
+    <div class="convbar" id="convBar" hidden><b>변환 미리보기 중</b><span id="convBarN" class="note"></span><button class="btn pri" id="convOk" type="button">적용</button><button class="btn" id="convCancel" type="button">취소</button></div>
+    <div class="convbar cmpbar" id="cmpBar" hidden><b>좌우 비교</b><span class="cl">왼쪽:</span><div class="seg mini" id="cmpRef"><button type="button" data-v="src">불러온 원본</button><button type="button" data-v="prev">적용 직전</button></div><select id="cmpVer" aria-label="버전과 비교"><option value="">버전과 비교…</option></select><span class="note" id="cmpNote"></span><button class="btn" id="cmpOff" type="button">비교 끝내기</button></div>
     <div class="vport" id="vport">
       <div class="vstage"><canvas id="lcd" width="512" height="512" aria-label="도트 캔버스"></canvas></div>
       <p class="empty" id="empty" hidden>배경을 지우니 남은 게 없어요. 변환 탭에서 허용 오차를 낮춰 보세요.</p>
@@ -152,6 +156,7 @@
       <button class="vb" id="bBg" type="button" title="캔버스 배경 바꾸기">배경</button>
       <button class="vb" id="bGrid" type="button" aria-pressed="true" title="격자 (#)">격자</button>
       <button class="vb" id="bThird" type="button" aria-pressed="true"><span id="bThirdT">원본</span></button>
+      <button class="vb only-c" id="bCmp" type="button" aria-pressed="false" title="원본·적용 직전·버전과 좌우로 나눠 비교 (분할선을 끌어요)">비교</button>
       <button class="vb only-c" id="bView" type="button" title="격자 간격·안내선·참고 이미지">보기 설정</button>
       <button class="vb" id="bKeys" type="button" title="단축키 표와 바꾸기">단축키</button>
       <button class="vb only-a" id="bBones" type="button" aria-pressed="true">골격 선</button>
@@ -168,7 +173,7 @@
     <section class="pv" aria-label="미리보기">
       <div class="pvhead"><b>미리보기</b>
         <span class="grow"></span>
-        <span class="only-c seg mini" id="navZ"><button type="button" data-z="1" aria-pressed="true">1×</button><button type="button" data-z="2" aria-pressed="false">2×</button><button type="button" data-z="4" aria-pressed="false">4×</button></span>
+        <output class="only-c note" id="navZV"></output><span class="only-c seg mini" id="navZ"><button type="button" data-z="fit" aria-pressed="false" title="전체가 보이게 맞춤">맞춤</button><button type="button" data-z="1" aria-pressed="true" title="실제 크기">1×</button><button type="button" data-z="2" aria-pressed="false">2×</button><button type="button" data-z="4" aria-pressed="false">4×</button></span>
         <label class="ck not-c"><input type="checkbox" id="flip">왼쪽 보기</label>
       </div>
       <div class="pvbox only-c"><div class="checker"><canvas id="navC" width="32" height="32"></canvas></div></div>
@@ -195,6 +200,8 @@
         <div class="pal" id="pal" aria-label="그림에 쓴 색"></div>
         <p class="hint">왼쪽 클릭은 주색, 오른쪽 클릭은 보조색으로 골라요.</p>
         <div class="row"><button class="sb" id="openAdj" type="button">색 조정 (색조·채도·밝기·색 균형·곡선)…</button></div>
+        <div class="row"><button class="sb" id="openTidy" type="button" title="모양은 그대로, 비슷한 색만 합쳐요">색상만 정리…</button><button class="sb" id="openIso" type="button" title="혼자 떨어진 점 찾기">고립 픽셀 검사…</button></div>
+        <p class="note" id="protInfo"></p>
         <h3>명암 단계 <output id="rampV" class="note"></output></h3>
         <div class="ramp" id="ramp" aria-label="명암 단계"></div>
         <div class="row"><button class="sb" id="rampSave" type="button">이 명암 줄 저장</button></div>
@@ -257,6 +264,10 @@
         <p class="note" id="histNote"></p>
         <ul class="histlist" id="histList"></ul>
         <p class="hint">그리기 공간의 작업이 차례로 남아요(최근 80개). 골격·애니메이션 공간은 각자 되돌리기를 써요.</p>
+        <h3>버전 <small class="note" id="verN"></small></h3>
+        <div class="row"><button class="sb" id="verSave" type="button">지금 상태를 버전으로 저장</button><button class="sb" id="verTri" type="button" title="기존 기본값(12색 +15 +10) · 색 수만 늘리기(24색 +15 +10) · 보정 끔(24색 0 0 0)">보정 세 가지를 버전으로</button></div>
+        <ul class="verlist" id="verList"></ul>
+        <p class="hint">버전마다 그림·해상도·색 수·변환 설정·손본 칸·레이어를 함께 보관해요(이 작업 안에, 새로고침해도 남아요). '비교'는 지금 그림을 바꾸지 않고 나란히 보여 주고, '복원'은 되돌리기로 취소할 수 있어요.</p>
       </section>
       <section class="pane conv" data-pane="conv">
         <label class="upload"><input type="file" id="file" accept="image/png,image/jpeg,image/webp"><b>PNG · JPG 불러오기</b><span class="hint">끌어다 놓기, 붙여넣기(Ctrl+V)도 돼요</span></label>
@@ -264,8 +275,24 @@
         <label class="ck big"><input type="checkbox" id="raw" data-k="raw">이미 도트 그림이에요 (변환 없이 그대로)</label>
         <p class="hint" id="rawHint"></p>
         <div class="row"><button class="sb" id="sampleBtn" type="button">예시 이미지로</button><button class="sb" id="resetSet" type="button">변환 설정 처음으로</button></div>
+        <p class="bgstate" id="bgState" hidden></p>
 
-        <details open><summary>배경 지우기</summary>
+        <div class="convmain">
+          <h3>먼저 볼 설정</h3>
+          <div class="f"><span class="lab">출력 크기</span><div class="seg" id="convN"><button type="button" data-n="32">32×32</button><button type="button" data-n="64">64×64</button><button type="button" data-n="128">128×128</button></div></div>
+          <div class="not-raw">
+            <div class="f"><label class="lab" for="palSel">팔레트</label>
+              <select id="palSel" data-k="pal"><option value="auto">자동으로 색 줄이기</option><option value="mono">흑백 2색</option><option value="gb">게임보이 4색</option><option value="pico">PICO-8 16색</option><option value="sweetie">Sweetie 16색</option><option value="none">줄이지 않기</option></select></div>
+            <div class="f" id="kRow"><div class="lab"><span>색 개수 (상한)</span><output id="kV"></output></div><input type="range" id="k" min="0" max="26" step="1"><p class="hint" id="kNote"></p></div>
+            <div class="f"><div class="lab"><span>채도</span><output id="satV"></output></div><input type="range" id="sat" data-k="sat" min="-50" max="80" step="5"></div>
+            <div class="f"><div class="lab"><span>대비</span><output id="conV"></output></div><input type="range" id="con" data-k="con" min="-50" max="60" step="5"></div>
+            <div class="f"><div class="lab"><span>밝기</span><output id="briV"></output></div><input type="range" id="bri" data-k="bri" min="-40" max="40" step="5"></div>
+            <div class="row presets"><button class="sb" type="button" data-preset="off" title="24색 · 채도·대비·밝기 0 · 어두운 색 강조 0 · 선 보정 끔">기본 보정 끔</button><button class="sb" type="button" data-preset="legacy" title="12색 · 채도 +15 · 대비 +10 · 밝기 0">기존 기본값</button><button class="sb" type="button" data-preset="more" title="24색 · 채도 +15 · 대비 +10 · 밝기 0">색 수만 늘리기</button></div>
+            <p class="hint" id="corrNote"></p>
+          </div>
+        </div>
+
+        <details open id="bgDet"><summary>배경 지우기</summary>
           <label class="ck"><input type="checkbox" id="bg" data-k="bg">배경 지우기 켜기</label>
           <p class="hint" id="bgInfo"></p>
           <div class="f"><div class="lab"><span>허용 오차</span><output id="tolV"></output></div><input type="range" id="tol" data-k="tol" min="0" max="120" step="1"></div>
@@ -283,20 +310,12 @@
           <div class="f not-raw"><div class="lab"><span>칸을 채우는 기준</span><output id="thrV"></output></div><input type="range" id="thr" data-k="thr" min="10" max="90" step="5"><p class="hint">칸 안에 그림이 이만큼 차 있어야 색을 넣어요. 낮추면 가는 선이 살아요.</p></div>
         </details>
 
-        <details><summary>색 정리</summary>
+        <details id="colDet"><summary>색 정리 (비슷한 색·어두운 색)</summary>
           <div class="f"><div class="lab"><span>비슷한 색 합치기</span><output class="mergeOut"></output></div><input type="range" id="merge" data-k="merge" min="0" max="20" step="1">
             <p class="hint">거의 같은 색들을 많이 쓴 색 하나로 합쳐요. 새 색은 만들지 않아요.</p></div>
           <div class="f"><div class="lab"><span>가장 어두운 색 강조</span><output id="darkBoostV"></output></div><input type="range" id="darkBoost" data-k="darkBoost" min="0" max="100" step="10">
             <p class="hint">밝기 아래 20% 색(외곽선·눈동자·짙은 그림자)을 더 진하게 해요.</p></div>
           <label class="ck"><input type="checkbox" data-k="darkUni">어두운 쪽 색을 가장 어두운 색 하나로</label>
-          <div class="not-raw">
-            <div class="f"><label class="lab" for="palSel">팔레트</label>
-              <select id="palSel" data-k="pal"><option value="auto">자동으로 색 줄이기</option><option value="mono">흑백 2색</option><option value="gb">게임보이 4색</option><option value="pico">PICO-8 16색</option><option value="sweetie">Sweetie 16색</option><option value="none">줄이지 않기</option></select></div>
-            <div class="f" id="kRow"><div class="lab"><span>색 개수</span><output id="kV"></output></div><input type="range" id="k" data-k="k" min="2" max="24" step="1"></div>
-            <div class="f"><div class="lab"><span>채도</span><output id="satV"></output></div><input type="range" id="sat" data-k="sat" min="-50" max="80" step="5"></div>
-            <div class="f"><div class="lab"><span>대비</span><output id="conV"></output></div><input type="range" id="con" data-k="con" min="-50" max="60" step="5"></div>
-            <div class="f"><div class="lab"><span>밝기</span><output id="briV"></output></div><input type="range" id="bri" data-k="bri" min="-40" max="40" step="5"></div>
-          </div>
         </details>
 
         <details><summary>선 다듬기</summary>
@@ -447,6 +466,28 @@
     <div class="row"><button class="btn pri" id="ajOk" type="button">적용</button><button class="btn" id="ajCancel" type="button">취소</button><button class="btn" id="ajReset" type="button">막대 처음으로</button></div>
   </div>
 </div>
+<!-- 색상만 정리 -->
+<div class="ov dock" id="ct" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="ctT">
+    <div class="shead"><h2 id="ctT">색상만 정리</h2><span class="sp"></span><button class="ib" type="button" data-close aria-label="닫기">✕</button></div>
+    <p class="hint">대상: <b id="ctTarget"></b>. 칸 자리·투명도는 그대로 두고, 비슷한 색을 그 묶음에서 가장 많이 쓴 기존 색으로 바꿔요. 새 색은 만들지 않아요.</p>
+    <div class="f"><div class="lab"><span>정리 강도</span><output id="ctStrV"></output></div><input type="range" id="ctStr" min="0" max="20" step="1" value="6"></div>
+    <p class="note" id="ctOut"></p>
+    <label class="ck"><input type="checkbox" id="ctHi" checked>바뀌는 칸 강조 (저장에는 안 들어가요)</label>
+    <p class="hint">안쪽 선이 비슷한 색과 합쳐져 약해질 수 있어요. 아래 '비교'로 확인하고, 지킬 곳은 선택한 뒤 선택 메뉴의 '보호하기'를 눌러요.</p>
+    <div class="row"><button class="btn pri" id="ctOk" type="button">적용</button><button class="btn" id="ctCancel" type="button">취소</button></div>
+  </div>
+</div>
+<!-- 고립 픽셀 검사 -->
+<div class="ov dock" id="iso" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="isoT">
+    <div class="shead"><h2 id="isoT">고립 픽셀 검사</h2><span class="sp"></span><button class="ib" type="button" data-close aria-label="닫기">✕</button></div>
+    <p class="hint">주변 8칸에 보이는 칸이 하나도 없는 점만 후보예요(캔버스 밖은 빈 칸으로 봐요). 대각선으로 이어진 점은 후보가 아니고, 자동으로 지우지 않아요.</p>
+    <p class="note" id="isoOut"></p>
+    <div class="row"><button class="sb" id="isoPrev" type="button">◀ 이전</button><output id="isoPos" class="cl"></output><button class="sb" id="isoNext" type="button">다음 ▶</button></div>
+    <div class="row"><button class="btn pri" id="isoDel" type="button">이 점 지우기</button><button class="btn" id="isoRe" type="button">다시 검사</button></div>
+  </div>
+</div>
 <!-- 보기 설정 -->
 <div class="ov" id="vset" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="vsetT">
@@ -512,6 +553,47 @@
   </div>
 </div>
 
+<!-- 이미지 열기: 파일 정보 · 여는 방법 · 결과 미리보기 · 새 작업/바꿔 넣기 -->
+<div class="ov" id="imp" hidden>
+  <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="impT">
+    <div class="shead"><h2 id="impT">이미지 열기</h2><button class="ib" type="button" data-close aria-label="닫기">✕</button></div>
+    <div class="impgrid">
+      <div class="impprev"><div class="checker"><canvas id="impC" width="32" height="32" aria-label="열었을 때 모습 미리보기"></canvas></div><p class="note" id="impCN"></p></div>
+      <div class="impopts">
+        <ul class="impinfo" id="impInfo"></ul>
+        <div class="f"><span class="lab">여는 방법</span>
+          <div class="seg wrap" id="impMode"><button type="button" data-v="keep">그대로 열기</button><button type="button" data-v="tidy">색상만 정리</button><button type="button" data-v="conv">도트로 변환</button></div>
+          <p class="hint" id="impModeHint"></p></div>
+        <div class="f"><span class="lab">출력 크기</span><div class="seg" id="impN"><button type="button" data-n="32">32×32</button><button type="button" data-n="64">64×64</button><button type="button" data-n="128">128×128</button></div></div>
+        <div id="impConv">
+          <label class="ck"><input type="checkbox" id="impRaw">이미 도트 그림이에요 (색을 섞지 않고 픽셀 그대로 칸에 옮기기)</label>
+          <div class="f impnr"><label class="lab" for="impK">색 수 (상한)</label><select id="impK"><option value="8">8색</option><option value="12">12색</option><option value="16">16색</option><option value="24">24색</option><option value="32">32색</option><option value="48">48색</option><option value="64">64색</option><option value="128">128색</option><option value="0">줄이지 않기</option></select></div>
+          <div class="f impnr"><span class="lab">보정</span><div class="seg wrap" id="impCorr"><button type="button" data-v="off">기본 보정 끔 (권장)</button><button type="button" data-v="legacy">기존 기본값 (채도 +15 · 대비 +10)</button></div></div>
+          <p class="hint" id="impConvHint"></p>
+        </div>
+        <div class="f"><span class="lab">어디에 열까요</span><div class="seg" id="impDest"><button type="button" data-v="new">새 작업으로 열기</button><button type="button" data-v="replace">지금 작업에 바꿔 넣기</button></div><p class="hint" id="impDestHint"></p></div>
+        <div class="row"><button class="btn pri" id="impGo" type="button">열기</button><button class="btn" type="button" data-close>취소</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- 크기 바꾸기: 지금 크기에 그린 게 있고 새 크기는 비었을 때 -->
+<div class="ov" id="nAsk" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nAskT">
+    <h2 id="nAskT">크기를 바꿀까요?</h2>
+    <p class="hint" id="nAskP"></p>
+    <div class="row"><button class="btn pri" id="nAskCopy" type="button">사본 작업으로 진행</button><button class="btn" id="nAskHere" type="button">이 작업에서 바꾸기</button><button class="btn" type="button" data-close>취소</button></div>
+    <label class="ck"><input type="checkbox" id="nAskNo">다시 묻지 않기 (이 작업에서 바로 바꿔요)</label>
+  </div>
+</div>
+<!-- 변환 미리보기 중 빠른 저장 -->
+<div class="ov" id="qsAsk" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="qsAskT">
+    <h2 id="qsAskT">변환 미리보기 중이에요</h2>
+    <p class="hint">바꾼 변환 설정을 적용한 뒤 저장할까요, 미리보기로 돌아갈까요?</p>
+    <div class="row"><button class="btn pri" id="qsApply" type="button">적용 후 저장</button><button class="btn" type="button" data-close>돌아가기</button></div>
+  </div>
+</div>
 <!-- 저장 대체 창 (내려받기가 막힌 곳) -->
 <div class="ov" id="ov" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ovT"><h2 id="ovT">저장하기</h2><p class="hint" id="ovP"></p><div id="ovBody"></div><div class="row"><a class="btn pri" id="ovDl" href="#" download hidden>파일로 받기</a><button class="btn" id="ovCopy" type="button" hidden>복사</button><button class="btn" id="ovClose" type="button">닫기</button></div></div></div>
 <div class="selmenu" id="selMenu" role="menu" aria-label="선택 메뉴" hidden>
@@ -522,6 +604,7 @@
     <button type="button" data-act="reduce">색 줄이기</button><button type="button" data-act="adjust">색 조정</button><button type="button" data-act="outline">외곽선 두르기</button><button type="button" data-act="layer">새 레이어로 떼어 내기</button>
     <button type="button" data-act="invert">선택 반전</button><button type="button" data-act="none">선택 풀기</button>
     <button type="button" data-act="grow">1칸 넓히기</button><button type="button" data-act="shrink">1칸 줄이기</button><button type="button" data-act="save">선택 저장</button><button type="button" data-act="cropOut">선택 밖 지우기</button>
+    <button type="button" data-act="protect">보호하기</button><button type="button" data-act="unprotect">보호 풀기</button><button type="button" data-act="tidy">색상만 정리</button>
   </div>
   <details class="smx" id="xfOpt"><summary>모양 바꾸기 (돌리기·크기·기울이기)</summary>
     <div class="smgrid"><button type="button" data-act="rotL">왼쪽으로 90°</button><button type="button" data-act="rotR">오른쪽으로 90°</button><button type="button" data-act="rot180">반 바퀴</button>
@@ -542,6 +625,7 @@
 <canvas id="p1" width="32" height="32" hidden></canvas>
 
 <script src="js/core.js"></script>
+<script src="js/pngio.js"></script>
 <script src="js/convert.js"></script>
 <script src="js/rig.js"></script>
 <script src="js/view.js"></script>
@@ -558,6 +642,8 @@
 <script src="js/pals.js"></script>
 <script src="js/viewx.js"></script>
 <script src="js/input.js"></script>
+<script src="js/flow.js"></script>
+<script src="js/fx.js"></script>
 <script src="js/works.js"></script>
 </body>
 </html>

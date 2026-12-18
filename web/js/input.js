@@ -127,28 +127,26 @@ document.addEventListener('keydown',e=>{if(typing(e))return;
 function setSrc(im,name,sample,keep){
  srcIm=im;
  const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,s=Math.min(1,(S.raw?1024:512)/Math.max(iw,ih)),w=Math.max(1,Math.round(iw*s)),h=Math.max(1,Math.round(ih*s));
- srcCanvas.width=w;srcCanvas.height=h;const x=srcCanvas.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=!S.raw;x.imageSmoothingQuality='high';x.clearRect(0,0,w,h);x.drawImage(im,0,0,w,h);
- src={w,h,data:x.getImageData(0,0,w,h).data};srcName=name;isSample=sample;srcVer++;
- $('fname').textContent=(sample?'예시 이미지 (직접 그린 2등신 캐릭터) · ':name+' · ')+iw+'×'+ih;
- if(!keep){dropFloat();sel=null;for(const n of SIZES){editsBy[n].clear();undoBy[n].length=0;rigBy[n]=null;lyBy[n]=newLy()}ly=lyBy[N];R=null}
+ srcCanvas.width=w;srcCanvas.height=h;const x=srcCanvas.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=!S.raw;x.imageSmoothingQuality='high';x.clearRect(0,0,w,h);
+ /* 직접 푼 PNG가 있고 줄이지 않아도 되면 그 픽셀을 그대로 써요(반투명 칸 색이 안 바뀌어요). */
+ const ex=!sample&&s===1&&srcPx&&srcPx.im===im?srcPx:null;
+ if(ex){x.putImageData(new ImageData(new Uint8ClampedArray(ex.data),w,h),0,0);src={w,h,data:new Uint8ClampedArray(ex.data)}}
+ else{x.drawImage(im,0,0,w,h);src={w,h,data:x.getImageData(0,0,w,h).data}}
+ if(sample){srcPx=null;srcFile=null;srcInfo=null}
+ srcName=name;isSample=sample;srcVer++;
+ $('fname').textContent=(sample?'예시 이미지 (직접 그린 2등신 캐릭터) · ':name+' · 원본 ')+iw+'×'+ih+(!sample&&srcInfo?(srcInfo.transparent?' · 투명 배경':' · 불투명 배경'):'');
+ if(!keep){dropFloat();sel=null;for(const n of SIZES){editsBy[n].clear();undoBy[n].length=0;rigBy[n]=null;lyBy[n]=newLy();protBy[n].clear()}redoSt=[];ly=lyBy[N];R=null;if(typeof convEnd==='function')convEnd()}
  run();saveSoon();
 }
 /* 그림 부분(불투명)의 긴 변이 160픽셀 이하면 이미 도트 그림으로 봐요. 이런 그림을 다시 칸에 나눠 색을 고르면 선이 두꺼워지고 밝은 색이 빠져요. */
 function looksDot(im){const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;if(Math.max(w,h)>320)return false;
  try{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const b=bbox(x.getImageData(0,0,w,h).data,w,h);return !!b&&Math.max(b.x1-b.x0,b.y1-b.y0)<=160}catch(e){return false}}
-function loadFile(f){
- if(!f)return;if(!/^image\/(png|jpe?g|webp)$/.test(f.type)){toast('PNG나 JPG 파일을 넣어 주세요');return}
- const url=URL.createObjectURL(f),im=new Image();
- im.onload=()=>{const auto=!S.raw&&looksDot(im);if(auto){S.raw=true;syncUI()}
-  setSrc(im,f.name.replace(/\.[^.]+$/,'')||'image',false);if(autoName){workName=srcName;renderWorkBar()}URL.revokeObjectURL(url);
-  const fn=S.raw&&rawInfo&&rawInfo.shrunk?fitN(rawInfo.cw,rawInfo.ch):0;if(fn){const o=N;setN(fn);toast(`${o}칸보다 커서 ${fn}×${fn}로 바꿔 그대로 넣었어요`+(auto?" ('이미 도트 그림이에요'를 켰어요)":''))}else toast(auto?"작은 도트 그림이라 '이미 도트 그림이에요'를 켜고 그대로 넣었어요. 변환하려면 끄세요":S.raw?'도트 그대로 넣었어요':'변환했어요')};
- im.onerror=()=>{toast('이미지를 읽지 못했어요');URL.revokeObjectURL(url)};im.src=url;
-}
-$('file').addEventListener('change',e=>{loadFile(e.target.files[0]);e.target.value=''});
+$('file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)loadFile(f)});
 document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
 document.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');loadFile(e.dataTransfer?.files?.[0])});
-window.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(f)loadFile(f)});
+/* 글자를 입력하는 칸에 붙여넣을 때는 가로채지 않아요. */
+window.addEventListener('paste',e=>{const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&!(t.type==='file'||t.type==='range'||t.type==='checkbox')))return;const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();loadFile(f)}});
 function sampleImage(){
  const c=document.createElement('canvas');c.width=c.height=420;const x=c.getContext('2d');
  const g=x.createLinearGradient(0,0,0,420);g.addColorStop(0,'#eaf0f7');g.addColorStop(1,'#e1e8f0');x.fillStyle=g;x.fillRect(0,0,420,420);
@@ -194,7 +192,7 @@ let dlUrl=null;
 function blobUrl(d){if(dlUrl)URL.revokeObjectURL(dlUrl);dlUrl=URL.createObjectURL(asBlob(d));return dlUrl}
 function aDownload(name,data){const a=document.createElement('a');a.href=blobUrl(data);a.download=name;a.rel='noopener';a.hidden=true;document.body.appendChild(a);a.click();a.remove()}
 async function offer(name,data,fallback){
- if(topWin){try{aDownload(name,data);toast('내려받았어요: '+name);return}catch(e){}}
+ if(topWin){try{aDownload(name,data);toast('다운로드 시작: '+name);return}catch(e){}}
  const dl=await Promise.race([getDL(),new Promise(r=>setTimeout(()=>r(null),1500))]);
  if(dl){try{await dl.save({filename:name,data});toast('저장했어요: '+name);return}catch(err){const c=err&&err.code;if(c==='declined'){toast('저장을 취소했어요');return}if(c==='rate_limited'){toast('잠시 뒤 다시 눌러 주세요');return}}}
  /* 다른 페이지 안에 끼워진 화면: 내려받기가 막혔는지 알 수 없어서 한 번 시도하고, 받기 단추가 있는 창도 함께 띄움 */
@@ -207,7 +205,7 @@ function showJson(t,name){const ta=document.createElement('textarea');ta.readOnl
 async function copy(t,name){try{await navigator.clipboard.writeText(t);toast('복사했어요')}catch(e){showJson(t,(name||'dots')+(/\.json$/.test(name||'')?'':'.json'))}}
 const fileBase=()=>(srcName||'sprite').replace(/[^\w가-힣-]+/g,'_')+'_'+N;
 const toBlob=c=>new Promise(r=>c.toBlob(r,'image/png'));
-$('sv1').onclick=async()=>{const c=pngCanvas(1),n=fileBase()+'.png';offer(n,await toBlob(c),(n,b)=>showPng(c,n,b))};
+$('sv1').onclick=async()=>{const n=fileBase()+'.png';offer(n,await png1Blob(),(n,b)=>showPng(pngCanvas(1),n,b))};
 $('sv10').onclick=async()=>{const k={32:10,64:5,128:4}[N]||4,c=pngCanvas(k),n=fileBase()+'_x'+k+'.png';offer(n,await toBlob(c),(n,b)=>showPng(c,n,b))};
 $('svJ').onclick=()=>{const t=spriteJSON(),n=fileBase()+'.json';offer(n,t,()=>showJson(t,n))};
 $('cpJ').onclick=()=>copy(spriteJSON(),fileBase()+'.json');
@@ -219,7 +217,7 @@ for(const o of document.querySelectorAll('.ov')){o.addEventListener('click',e=>{
 function openExport(){pause();ensureRig();$('saveN').textContent=`지금 크기 ${N}×${N} 기준으로 내보내요. 크기는 위쪽 줄에서 바꿔요.`;$('ex').hidden=false;drawSheet();$('ex').querySelector('[data-close]').focus()}
 $('exportBtn').onclick=openExport;
 
-let tt=0;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},2400)}
+let tt=0;function toast(m,ms){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},ms||Math.max(2400,m.length*70))}
 const fit=()=>{const rc=lcd.getBoundingClientRect(),px=clamp(Math.round(rc.width*(window.devicePixelRatio||1)),64,4096);if(px!==lcd.width){lcd.width=lcd.height=px;W=px;render()}};
 const ro=new ResizeObserver(fit);ro.observe(lcd);
 /* 보기 확대·축소: zoom 1 = 보기 창에 꼭 맞는 크기. 휠은 마우스 위치를 기준으로 확대·축소, Shift+휠은 그대로 스크롤. */
