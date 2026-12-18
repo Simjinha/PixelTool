@@ -22,7 +22,7 @@ function toneMap(cols,dir){const out=new Map();
 function selCols(){const L=actL(),A=layerArr(L),M=fullMask(sel),cnt=new Map();for(let i=0;i<N*N;i++){if(!M[i])continue;const q=i*4;if(!A[q+3])continue;const k=A[q]<<16|A[q+1]<<8|A[q+2];cnt.set(k,(cnt.get(k)||0)+1)}return[...cnt].sort((a,b)=>b[1]-a[1]).map(e=>e[0])}
 function applyTone(dir){if(!sel)return;dropFloat();tonePal=null;const L=actL(),A=layerArr(L),B=new Uint8ClampedArray(A),M=fullMask(sel),m=toneMap(selCols(),dir);
  for(let i=0;i<N*N;i++){if(!M[i])continue;const q=i*4;if(!B[q+3])continue;const r=m.get(B[q]<<16|B[q+1]<<8|B[q+2]);if(r){B[q]=r[0];B[q+1]=r[1];B[q+2]=r[2]}}
- pushUndo();const n=writeLayer(L,B,A);if(!n){undoSt.pop();toast(tone.pal?'그림에 더 '+(dir<0?'어두운':'밝은')+' 색이 없어요':'바뀐 칸이 없어요');return}commit();syncTone()}
+ protKeep(B,A);pushUndo();const n=writeLayer(L,B,A);if(!n){undoSt.pop();toast(tone.pal?'그림에 더 '+(dir<0?'어두운':'밝은')+' 색이 없어요':'바뀐 칸이 없어요');return}commit();syncTone()}
 /* 메뉴 안 미리보기: 고른 곳에서 많이 쓴 색 6개와, 어둡게·밝게 했을 때 색 */
 function syncTone(){for(const b of $('toneStr').children)b.setAttribute('aria-pressed',String(+b.dataset.v===tone.str));for(const b of $('toneMode').children)b.setAttribute('aria-pressed',String(b.dataset.v===tone.mode));$('tonePal').checked=tone.pal;
  const pv=$('tonePrev');pv.textContent='';if(!sel||$('selMenu').hidden)return;tonePal=null;const cols=selCols().slice(0,6);if(!cols.length)return;const dk=toneMap(cols,-1),lt=toneMap(cols,1);

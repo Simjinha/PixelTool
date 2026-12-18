@@ -56,7 +56,7 @@ function setN(n){
  sizeCanvases();syncUI();run();
 }
 function sizeCanvases(){$('p1').width=$('p1').height=N}
-$('resSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setN(+b.dataset.n)});
+$('resSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)askN(+b.dataset.n)});
 function setGuide(k,v){const r=rigBy[N];v=Math.round(v);
  if(k==='neck')r.neck=clamp(v,1,r.hip-1);else if(k==='hip')r.hip=clamp(v,r.neck+1,N-1);else if(k==='armL')r.armL=clamp(v,0,r.armR-1);else if(k==='armR')r.armR=clamp(v,r.armL+1,N);else if(k==='armT')r.armT=clamp(v,r.neck,(r.armB??N)-1);else if(k==='armB')r.armB=clamp(v,Math.max(r.neck,r.armT??r.neck)+1,N);else if(k==='ear')r.ear=clamp(v,0,r.neck-1);else if(k==='earX')r.earX=clamp(v,1,N-1);else r.split=clamp(v,r.armL,r.armR);
  r.split=clamp(r.split,r.armL,r.armR);r.mg=true;rigChanged()}
@@ -236,8 +236,8 @@ function swapColor(p){dropFloat();const pl=swapPlan(p);
   v=hsl2rgb(ch+dh,clamp(cs+(s-ts),0,1),clamp(cl+(l-tl),0,1)).map(Math.round);cache.set(k,v);return v};
  const conv=A=>{const o=new Uint8ClampedArray(A),{m}=pl.match(A);for(let i=0;i<N*N;i++){if(!m[i])continue;const q=i*4,c=nc([A[q],A[q+1],A[q+2]]);o[q]=c[0];o[q+1]=c[1];o[q+2]=c[2]}return o};
  let n=0;
- if(pl.all){pushUndo(true);for(const l of [null,...ly.L]){const A=layerArr(l);n+=writeLayer(l,conv(A),A)}}
- else{pushUndo();const L=actL(),A=layerArr(L);n=writeLayer(L,conv(A),A)}
+ if(pl.all){pushUndo(true);for(const l of [null,...ly.L]){const A=layerArr(l);n+=writeLayer(l,protKeep(conv(A),A),A)}}
+ else{pushUndo();const L=actL(),A=layerArr(L);n=writeLayer(L,protKeep(conv(A),A),A)}
  swapHover=null;
  if(!n){undoSt.pop();toast('바뀐 칸이 없어요');render();return}
  commit();toast(`${n}칸을 ${hex(cur)}(으)로 바꿨어요. 되돌리기(Ctrl+Z)로 취소해요`)}

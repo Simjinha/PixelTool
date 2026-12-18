@@ -134,7 +134,20 @@ const KV=[...Array.from({length:23},(_,i)=>i+2),32,48,64,128];
 const kIdx=k=>{let b=0;for(let i=0;i<KV.length;i++)if(Math.abs(KV[i]-k)<Math.abs(KV[b]-k))b=i;return b};
 $('k').max=String(KV.length-1);
 $('k').addEventListener('input',()=>{convTouch();S.k=KV[+$('k').value];syncUI();schedule()});
-$('convN').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setN(+b.dataset.n)});
+$('convN').addEventListener('click',e=>{const b=e.target.closest('button');if(b)askN(+b.dataset.n)});
+/* 크기 바꾸기: 크기마다 그린 칸·레이어·골격이 따로라, 지금 크기에 그린 게 있고 새 크기가 비어 있으면
+   새 크기는 원본에서 새로 변환돼요(골격·동작 좌표도 새로). 원본 작업은 그대로 두고 사본 작업에서 진행할 수 있게 물어봐요. */
+const sizeData=n=>editsBy[n].size>0||lyBy[n].L.some(l=>!l.auto&&l.d.size)||!!rigBy[n];
+let nAskTo=0;
+function askN(n){if(n===N)return;
+ if(ls.get('dot32:nask')==='no'||!sizeData(N)||sizeData(n)){setN(n);return}
+ nAskTo=n;$('nAskP').textContent=`${N}×${N}에서 그린 칸·레이어·골격은 이 작업의 ${N}칸에 그대로 남지만, ${n}×${n}로 옮겨지지는 않아요. ${n}칸은 원본 이미지에서 새로 변환하고 골격·동작 좌표도 새로 잡아요. 지금 작업을 그대로 두고 사본 작업에서 ${n}칸으로 진행할 수 있어요.`;
+ $('nAskNo').checked=false;$('nAsk').hidden=false;$('nAskCopy').focus()}
+$('nAskHere').onclick=()=>{$('nAsk').hidden=true;if($('nAskNo').checked)ls.set('dot32:nask','no');setN(nAskTo)};
+$('nAskCopy').onclick=async()=>{$('nAsk').hidden=true;const n=nAskTo;if(convSess)convApply(true);await saveNow();
+ const d0=structuredClone(snap());d0.src=await srcToBlob();const d=prepWork(d0);if(!d){toast('사본을 만들지 못했어요');return}
+ const from=workName;d.id=newWid();d.wname=(from||'작업')+' 사본 ('+n+')';d.autoName=false;d.N=n;
+ applyWork(d,()=>{saveNow();toast(`'${from}'은 그대로 두고 사본 작업에서 ${n}×${n}로 진행해요`,4000)})};
 const PRESETS={off:{pal:'auto',k:24,sat:0,con:0,bri:0,darkBoost:0,darkUni:false,lineFix:false},legacy:{pal:'auto',k:12,sat:15,con:10,bri:0},more:{pal:'auto',k:24,sat:15,con:10,bri:0}};
 for(const b of document.querySelectorAll('[data-preset]'))b.onclick=()=>{convTouch();Object.assign(S,PRESETS[b.dataset.preset]);syncUI();schedule()};
 function syncFlow(){

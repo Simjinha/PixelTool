@@ -62,6 +62,8 @@ let srcPx=null,srcFile=null,srcInfo=null,convXf=null,convColors=0;
 const protBy={32:new Map(),64:new Map(),128:new Map()};
 /* vers = 이 작업에 보관한 버전들, qsVer = 빠른 저장 번호(작업마다 따로) */
 let vers=[],qsVer=0;
+/* 자동 색 처리(팔레트 합치기·색 줄이기·색 바꾸기·어둡게/밝게 등)의 결과 B에서 보호 칸만 처리 전 A로 되돌려요. */
+function protKeep(B,A){for(const i of protBy[N].keys())if(i<N*N)B.set(A.subarray(i*4,i*4+4),i*4);return B}
 const srcCanvas=document.createElement('canvas');
 let base=new Uint8ClampedArray(N*N*4),fin=new Uint8ClampedArray(N*N*4);
 const SIZES=[32,64,128],editsBy={32:new Map(),64:new Map(),128:new Map()},undoBy={32:[],64:[],128:[]},rigBy={32:null,64:null,128:null};

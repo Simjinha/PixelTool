@@ -6,7 +6,7 @@ const isProt=i=>protBy[N].has(i);
 /* ===== 부분 보호 ===== */
 function protSet(M,on){const P=protBy[N];let n=0;for(let i=0;i<N*N;i++){if(!M[i])continue;if(on){if(!P.has(i)){P.set(i,Array.from(base.subarray(i*4,i*4+4)));n++}}else if(P.delete(i))n++}
  protInfo();render();saveSoon();return n}
-function protInfo(){const n=protBy[N].size,el=$('protInfo');if(el)el.textContent=n?`보호한 칸 ${n}개 (색상 정리·변환 다시 하기·색 조정·고립 점 지우기에서 그대로 둬요) `:'';
+function protInfo(){const n=protBy[N].size,el=$('protInfo');if(el)el.textContent=n?`보호한 칸 ${n}개 (변환 다시 하기·색상 정리·색 조정·팔레트 합치기·색 줄이기·색 바꾸기·어둡게/밝게·고립 점 지우기에서 그대로 둬요) `:'';
  if(el&&n&&!el.querySelector('button')){const b=document.createElement('button');b.type='button';b.className='sb';b.textContent='보호 모두 풀기';b.onclick=()=>{protBy[N].clear();protInfo();render();saveSoon();toast('보호를 모두 풀었어요')};el.appendChild(b)}}
 function protNote(n){const c=protBy[N].size;if(c&&n!==N)toast(`보호한 ${c}칸은 ${N}×${N}에만 있어요. ${n}×${n}에서는 보호가 적용되지 않아요(크기마다 따로예요)`,5000)}
 SEL_ACTS.protect=()=>{if(!sel)return;dropFloat();const n=protSet(fullMask(sel),true);toast(n?`${n}칸을 보호했어요. 자동 정리에서 이 칸은 그대로 둬요(손으로 그리는 건 돼요)`:'이미 보호한 칸이에요')};

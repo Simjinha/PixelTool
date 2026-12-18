@@ -94,6 +94,14 @@ ok('FX05',t9.protDiff===0&&t9.others>0,`보호 영역 픽셀 차이 ${t9.protDif
 ok('T09a',t9.cands.length===1&&t9.cands[0].join()==='5,120',`후보 ${JSON.stringify(t9.cands)} (대각선 두 점은 후보 아님)`);
 ok('T09b',t9.blocked&&t9.gone&&t9.diag&&t9.back&&t9.after===0,'보호 칸은 삭제 막힘 · 확정 후 삭제 · 대각선 유지 · 되돌리기로 복구');
 
+// ---------- protection in other auto color tools ----------
+{const r=await p.evaluate(()=>{protBy[N].clear();sel=rectSel(24,16,20,20);SEL_ACTS.protect();sel=null;const A0=layerArr(null);
+ const cols=[...colorsOf(fin).keys()];pmMerge([[cols,cols[0]]]);
+ applyReduce(new Uint8Array(N*N).fill(1),null);
+ sel=rectSel(0,0,N,N);applyTone(-1);sel=null;
+ const A1=layerArr(null);let d=0,o=0;for(let i=0;i<N*N;i++){const x=i%N,y=(i/N)|0,inP=x>=24&&x<44&&y>=16&&y<36;for(let c=0;c<4;c++)if(A0[i*4+c]!==A1[i*4+c]){if(inP)d++;else o++}}
+ for(let k=0;k<3;k++)undoEdit();protBy[N].clear();render();return{d,o}});
+ ok('FX05b',r.d===0&&r.o>0,`팔레트 합치기·색 줄이기·어둡게 뒤 보호 칸 차이 ${r.d} (밖은 ${r.o}값 바뀜)`)}
 // ---------- FX-03 compare ----------
 const t3=await p.evaluate(async()=>{const f0=Array.from(fin),u0=undoSt.length;cmpStart('src');const r=lcd.getBoundingClientRect();return{f0,u0,r:[r.left,r.top,r.width,r.height]}});
 await p.click('#bCmp').catch(()=>{});await p.evaluate(()=>{if(!cmp)cmpStart('src')});
@@ -122,6 +130,12 @@ const t6=await p.evaluate(()=>{const r={};const v=vers[0];verRestore(v);r.match=
  const v2=vers[2];verRestore(v2);r.m2=fin.every((x,i)=>x===v2.px[i]);undoEdit();r.undoBack=fin[(10*N+10)*4+1]===255;return r});
 ok('T06b',t6.match&&t6.m2&&t6.indep&&t6.undoBack,`복원 시 버전 픽셀과 일치(${t6.S}), 복원 후 수정이 버전에 안 섞임, 복원도 되돌리기 가능`);
 
+// ---------- size change → copy work ----------
+{await p.evaluate(()=>{setTool('pen');pushUndo();setCell(5,[1,2,3,255]);commit()});const w0=await p.evaluate(()=>({id:curId,n:works.length,N}));
+ await p.click('#resSeg [data-n="64"]');const asked=await p.isVisible('#nAsk');await p.click('#nAskCopy');await W8(1500);
+ const w1=await p.evaluate(()=>({id:curId,n:works.length,N,name:workName,e128:editsBy[128].size}));
+ const orig=await p.evaluate(async id=>{const d=await idbGet('w:'+id);return{N:d.N,e:d.e128.length}},w0.id);
+ ok('UX04e',asked&&w1.id!==w0.id&&w1.N===64&&w1.n===w0.n+1&&orig.N===128&&orig.e>0,`크기 바꾸기 → 물어봄, 사본 '${w1.name}' 64칸, 원본 작업은 128칸 그대로`)}
 // ---------- T08 ----------
 const pre=await st();await feed('fx/broken.png','drop');const post=await st();const toastT=await p.textContent('#toast');
 ok('T08a',!await p.isVisible('#imp')&&eq(pre.fin,post.fin)&&pre.cur===post.cur,'손상 파일 → 창 안 뜸, 작업 그대로: '+toastT);
