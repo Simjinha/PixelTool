@@ -48,6 +48,24 @@ await p.click('#vtFront');v=await L();ok('P5',await E(()=>vPick.has(actL().paths
 // 고른 선만 점 표시 (vpen)
 await tool('vpen');const shown=await E(()=>{let n=0;const f=lx.fillRect;lx.fillRect=function(...a){n++;return f.apply(this,a)};vSel={pi:0,k:0};render();const n1=n;n=0;vSel=null;render();lx.fillRect=f;return[n1,n]});
 ok('P6',shown[0]>shown[1],'벡터 펜: 고른 선만 점이 보여요 ('+shown.join(' vs ')+' 칠하기)');
+// 4 이어 고르기: 맞닿은 선이 같이 골라져요
+await tool('vsel');await E(()=>{vNewLayer();const A=(x,y)=>({x,y,in:[0,0],out:[0,0]}),P=(pts,o={})=>({id:'t'+Math.random(),pts:pts.map(q=>A(...q)),closed:false,col:'#000000',w:1,...o});
+ vMut(Q=>{Q.length=0;Q.push(P([[3,3],[10,3]]),P([[10,3],[10,10]]),P([[10.4,10.4],[14,14]]),P([[20,3],[27,3]]),P([[18,18],[28,18],[28,28],[18,28]],{closed:true,fill:'#ffcc00'}),P([[23,23]]));},true,'t');vPick=new Set();render();renderVec(true)});
+await p.waitForTimeout(200);const clickAt=async(x,y,mod)=>{if(mod)await p.keyboard.down(mod);await p.mouse.click(...await at(x,y));if(mod)await p.keyboard.up(mod);await p.waitForTimeout(60)};
+const pk=()=>E(()=>[...vPick].sort((a,b)=>a-b).join());
+await clickAt(6,3);ok('K1',await pk()==='0,1,2','선 하나 누르면 끝이 이어진·붙은 선까지 같이: '+await pk());
+await clickAt(24,3);ok('K2',await pk()==='3','떨어진 선은 안 따라와요: '+await pk());
+await clickAt(6,3,'Alt');ok('K3',await pk()==='0','Alt+클릭은 그 선만: '+await pk());
+await clickAt(20,20);ok('K4',await pk()==='4,5','채운 모양 안에 든 점도 같이: '+await pk());
+await clickAt(24,3,'Shift');ok('K5',await pk()==='3,4,5','Shift는 무리째 더하기: '+await pk());
+await E(()=>{$('vtLinkL').hidden||$('vtLink').click()});await clickAt(6,3);ok('K6',await pk()==='0'&&await E(()=>!$('vtLinkL').hidden),'끄면 하나만: '+await pk());await E(()=>$('vtLink').click());
+await p.keyboard.press('Escape');await clickAt(6,3);await drag([[6,3],[6,5]]);const k7=await E(()=>{const P=actL().paths;return[P[0].pts[0].y,P[2].pts[1].y,P[3].pts[0].y,[...vPick].join()]});ok('K7',k7[0]===5&&k7[1]===16&&k7[2]===3,'무리째 끌어 옮기기 '+k7.join(' '));
+await E(()=>{vPick=new Set([0,1,2]);render()});await p.waitForTimeout(150);await p.screenshot({path:'/tmp/vlink.png'});
+// 점 그림 → 벡터(따라 그리기)로 만든 조각들: 한 번 누르면 붙은 조각 모두
+const tr=await E(()=>{vNewLayer();const M=new Uint8Array(N*N),A=new Uint8ClampedArray(N*N*4),put=(x,y,c)=>{const i=y*N+x;A.set([...c,255],i*4);M[i]=1};
+ for(let y=2;y<8;y++)for(let x=2;x<8;x++)put(x,y,(x===2||y===2||x===7||y===7)?[0,0,0]:[255,200,0]);put(4,4,[255,255,255]);for(let y=12;y<15;y++)for(let x=12;x<15;x++)put(x,y,[0,0,255]);
+ const paths=dtTrace(A,M,false);vMut(Q=>{Q.length=0;Q.push(...paths)},true,'t');render();return paths.length});
+await clickAt(2.5,4.5);ok('K8',tr===4&&await E(()=>vPick.size===3),`따라 그린 조각 ${tr}개 중 붙은 ${await E(()=>vPick.size)}개를 한 번에`);
 await p.waitForTimeout(100);await E(()=>{setTool('vsel');vPick=new Set([2]);renderVec(true);render()});await p.waitForTimeout(200);await p.screenshot({path:'/tmp/vtools.png'});
 ok('Z',!errs.length,'오류 없음 '+errs.join(' | '));
 console.log(`\n${R.filter(r=>r[1]).length}/${R.length} 통과`);await br.close()})();

@@ -1,13 +1,13 @@
 /* ---------- 벡터 쓰기 편하게: 벡터 붓 · 선 고르기 · 도형 · 속성 줄 ----------
    vbrush: 손으로 그은 자취를 점 몇 개짜리 매끈한 곡선으로 정리(더글러스-포이커 + 캣멀-롬 핸들, 꺾인 곳은 모서리로 남김). 끝이 처음 가까이 오면 닫혀요.
-   vsel  : 선을 눌러 고르고(Shift 더하기·빼기), 끌어 옮기고, 네 모서리로 키우고(Shift 비율 유지), 위 손잡이로 돌려요. 빈 곳을 끌면 상자 안 선을 골라요.
+   vsel  : 선을 눌러 고르고(이어진·맞닿은 선까지 같이, Alt는 그 선만, Shift 더하기·빼기), 끌어 옮기고, 네 모서리로 키우고(Shift 비율 유지), 위 손잡이로 돌려요. 빈 곳을 끌면 상자 안 선을 골라요.
            Delete 지우기 · 화살표 1칸 · Ctrl+A 모두 · Ctrl+D 복제 · Esc 풀기. 팔레트·색 칸에서 주색을 고르면 고른 선 색이, 보조색은 채우기 색이 바뀌어요.
    vshape: 직선 · 사각형 · 원(Shift는 정사각형·정원·45°).
    속성 줄(#vecBar): 두께(0 = 선 없음) · 보조색으로 채우기 · 닫기는 고른 선이 있으면 그 선에, 없으면 새 선 기본값으로.
    좌표: 선은 레이어 자리(xf 적용 전)에 저장하고, 화면(칸) 좌표는 vMat(L).f / inv 로 오가요. */
-let vPick=new Set(),vtD=null,vtFill=false,vtShape='rect',vtApplyT=0;
-try{const v=JSON.parse(ls.get('dot32:vt')||'null');if(v){vtFill=!!v.fill;if(['line','rect','ell'].includes(v.shape))vtShape=v.shape}}catch(e){}
-const vtPrefs=()=>ls.set('dot32:vt',JSON.stringify({fill:vtFill,shape:vtShape}));
+let vPick=new Set(),vtD=null,vtFill=false,vtShape='rect',vtApplyT=0,vtLink=true;
+try{const v=JSON.parse(ls.get('dot32:vt')||'null');if(v){vtFill=!!v.fill;if(['line','rect','ell'].includes(v.shape))vtShape=v.shape;if(v.link===false)vtLink=false}}catch(e){}
+const vtPrefs=()=>ls.set('dot32:vt',JSON.stringify({fill:vtFill,shape:vtShape,link:vtLink}));
 const VT=['vbrush','vsel','vshape'],isVT=t=>t==='vpen'||VT.includes(t);
 const vtL=()=>{const L=actL();return isVec(L)?L:null};
 const vtPicked=L=>[...vPick].filter(i=>L&&L.paths[i]);
@@ -27,6 +27,20 @@ function vtHitPath(L,q){const M=vMat(L),r=Math.max(.6,8/q.cell);for(let i=L.path
 /* 고른 선들 모양 바꾸기: 화면 좌표 함수 F로 점·핸들·구멍을 옮겨요 (처음 모양 S에서 매번 다시 계산) */
 function vtXform(L,S,ids,F,push,label){const M=vMat(L),mv=a=>{const A=M.f(a.x,a.y),B=F(A),l=M.inv(B[0],B[1]),fv=v=>{if(!v[0]&&!v[1])return[0,0];const t=M.v(v[0],v[1]),E=F([A[0]+t[0],A[1]+t[1]]);return M.iv(E[0]-B[0],E[1]-B[1])};return{...a,x:l[0],y:l[1],in:fv(a.in),out:fv(a.out)}};
  vMut(P=>{for(const i of ids){const s=S[i];if(!s)continue;P[i]={...s,pts:s.pts.map(mv),...(s.holes?{holes:s.holes.map(h=>h.map(mv))}:{})}}},push,label)}
+/* 이어 고르기: 누른 선과 맞닿은(끝이 이어지거나 겹치거나 0.75칸 안으로 붙은) 선을 꼬리 물듯 모두 모아요 */
+function vtSegs(L,p,M){const out=[],add=(poly,cl)=>{if(poly.length===1)out.push([poly[0],poly[0]]);for(let k=0;k<poly.length-1;k++)out.push([poly[k],poly[k+1]]);if(cl&&poly.length>2)out.push([poly[poly.length-1],poly[0]])};
+ add(vtPoly(L,p,M),p.closed);for(const h of p.holes||[])add(vFlat({pts:h,closed:true},M),true);return out}
+const vtCross=(a,b,c,d)=>{const o=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));return o(a,b,c)!==o(a,b,d)&&o(c,d,a)!==o(c,d,b)};
+const vtSegD=(a,b,c,d)=>vtCross(a,b,c,d)?0:Math.min(vtDist(a,c,d),vtDist(b,c,d),vtDist(c,a,b),vtDist(d,a,b));
+function vtLinked(L,start,tol=.75){const M=vMat(L),n=L.paths.length,G=[];
+ for(let i=0;i<n;i++){const sg=vtSegs(L,L.paths[i],M);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const sb=sg.map(([a,b])=>{const r=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];x0=Math.min(x0,r[0]);y0=Math.min(y0,r[1]);x1=Math.max(x1,r[2]);y1=Math.max(y1,r[3]);return r});
+  const P=L.paths[i],poly=P.closed&&P.fill?vtPoly(L,P,M):null;G.push({sg,sb,b:[x0,y0,x1,y1],poly})}
+ const ov=(r,s)=>r[0]-tol<=s[2]&&s[0]-tol<=r[2]&&r[1]-tol<=s[3]&&s[1]-tol<=r[3];
+ const touch=(A,B)=>{if(!A.sg.length||!B.sg.length||!ov(A.b,B.b))return false;
+  for(let i=0;i<A.sg.length;i++){if(!ov(A.sb[i],B.b))continue;for(let j=0;j<B.sg.length;j++)if(ov(A.sb[i],B.sb[j])&&vtSegD(A.sg[i][0],A.sg[i][1],B.sg[j][0],B.sg[j][1])<=tol)return true}
+  /* 채운 모양 안에 통째로 들어간 선(눈 속 점 같은 것)도 이어진 걸로 */
+  const inA=(X,Y)=>X.poly&&vtInside(X.poly,Y.sg[0][0][0],Y.sg[0][0][1]);return inA(A,B)||inA(B,A)};
+ const seen=new Set([start]),st=[start];while(st.length){const i=st.pop();for(let j=0;j<n;j++)if(!seen.has(j)&&touch(G[i],G[j])){seen.add(j);st.push(j)}}return seen}
 const vtHandles=b=>({nw:[b.x0,b.y0],ne:[b.x1,b.y0],sw:[b.x0,b.y1],se:[b.x1,b.y1],rot:[(b.x0+b.x1)/2,b.y0-Math.max(1.2,(b.y1-b.y0)*.18)]});
 
 /* ----- 누르기 ----- */
@@ -36,7 +50,8 @@ lcd.addEventListener('pointerdown',e=>{if(mode!=='convert'||!VT.includes(tool)||
   const ids=vtPicked(L),b=ids.length?vtBox(L,ids):null,S=JSON.parse(JSON.stringify(L.paths)),hr=Math.max(.5,7/q.cell);
   if(b){const H=vtHandles(b);for(const k in H)if(Math.hypot(H[k][0]-q.x,H[k][1]-q.y)<hr){vtD={k:k==='rot'?'rot':'scale',h:k,b,S,ids,q0:q,pushed:false};return}}
   const hi=vtHitPath(L,q);
-  if(hi>=0){if(e.shiftKey){if(vPick.has(hi))vPick.delete(hi);else vPick.add(hi)}else if(!vPick.has(hi))vPick=new Set([hi]);vSel={pi:hi,k:0};vtD={k:'move',S,ids:vtPicked(L),q0:q,pushed:false};render();renderVec(true);return}
+  if(hi>=0){const grp=vtLink&&!e.altKey?vtLinked(L,hi):new Set([hi]);
+   if(e.shiftKey){if(vPick.has(hi))for(const i of grp)vPick.delete(i);else for(const i of grp)vPick.add(i)}else if(!vPick.has(hi)||e.altKey)vPick=grp;vSel={pi:hi,k:0};vtD={k:'move',S,ids:vtPicked(L),q0:q,pushed:false};render();renderVec(true);return}
   vtD={k:'box',q0:q,q1:q,add:e.shiftKey};if(!e.shiftKey)vPick=new Set();render();renderVec(true);return}
  let L=vtL();if(!L){L=vNewLayer();renderVec(true)}
  if(tool==='vbrush'){vtD={k:'brush',L,pts:[[q.x,q.y]]};render();return}
@@ -105,14 +120,15 @@ function vtApply(fn,label){if(mode!=='convert')return false;const L=vtL(),ids=vt
 function vtSync(){const bar=$('vecBar');if(!bar)return;const L=vtL(),ids=vtTargets(),p=ids.length&&L?L.paths[ids[0]]:null;
  for(const b of $('vecW').children)b.setAttribute('aria-pressed',String(+b.dataset.v===(p?(p.w??1):vecW)));
  $('vtFill').checked=p?!!p.fill:vtFill;$('vtClosed').checked=p?!!p.closed:false;$('vtClosed').disabled=!p;
- for(const b of $('vtShape').children)b.setAttribute('aria-pressed',String(b.dataset.v===vtShape));$('vtShapeG').hidden=tool!=='vshape';
+ for(const b of $('vtShape').children)b.setAttribute('aria-pressed',String(b.dataset.v===vtShape));$('vtShapeG').hidden=tool!=='vshape';$('vtLinkL').hidden=tool!=='vsel';
  for(const id of ['vtDel','vtDup','vtFront','vtBack','vtCol'])$(id).disabled=!ids.length;$('vecEnd').hidden=mode==='convert'&&tool!=='vpen';
  $('vtInfo').textContent=ids.length?`고른 선 ${ids.length}개`:'';
- const note={vbrush:'끌어서 그으면 매끈한 곡선으로 정리돼요. 처음 자리로 돌아오면 닫혀요.',vsel:'선을 눌러 고르고 끌어 옮겨요. 모서리로 크기, 위 손잡이로 회전(Shift는 비율·15°). 빈 곳을 끌면 여러 개, Delete 지우기, Ctrl+D 복제.',vshape:'끌어서 그려요. Shift는 정사각형·정원·45°. 채우기를 켜면 보조색으로 채워요.'}[tool];if(note)$('vecNote').textContent=note}
+ const note={vbrush:'끌어서 그으면 매끈한 곡선으로 정리돼요. 처음 자리로 돌아오면 닫혀요.',vsel:'선을 눌러 고르면 이어진 선도 같이 골라져요(Alt+클릭은 그 선만). 끌어 옮겨요. 모서리로 크기, 위 손잡이로 회전(Shift는 비율·15°). 빈 곳을 끌면 여러 개, Delete 지우기, Ctrl+D 복제.',vshape:'끌어서 그려요. Shift는 정사각형·정원·45°. 채우기를 켜면 보조색으로 채워요.'}[tool];if(note)$('vecNote').textContent=note}
 $('vecW').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const w=+b.dataset.v;if(!vtApply(p=>{p.w=w;if(!w&&!p.fill)p.fill=p.col,p.closed=true},'벡터 두께')){vecW=w;vecPrefs()}vtSync()});
 $('vtFill').addEventListener('change',()=>{const on=$('vtFill').checked;if(!vtApply(p=>{p.fill=on?(p.fill||hex(cur2)):null;if(on)p.closed=true;if(!on&&!p.w)p.w=1},'벡터 채우기')){vtFill=on;vtPrefs()}vtSync()});
 $('vtClosed').addEventListener('change',()=>{const on=$('vtClosed').checked;vtApply(p=>{p.closed=on;if(!on&&!p.w)p.w=1},'벡터 닫기');vtSync()});
 $('vtCol').onclick=()=>vtApply(p=>{p.col=hex(cur);if(p.fill)p.fill=hex(cur2)},'벡터 색');
+$('vtLink').checked=vtLink;$('vtLink').addEventListener('change',()=>{vtLink=$('vtLink').checked;vtPrefs()});
 $('vtShape').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;vtShape=b.dataset.v;vtPrefs();vtSync()});
 function vtDelete(){const L=vtL(),ids=vtTargets().sort((a,b)=>b-a);if(!ids.length)return;vMut(P=>{for(const i of ids)P.splice(i,1)},true,'벡터 선 지우기');vPick=new Set();vSel=null;vCur=null;render();renderVec(true);saveSoon()}
 function vtDup(){const L=vtL(),ids=vtTargets().sort((a,b)=>a-b);if(!ids.length)return;const M=vMat(L),d=M.iv(1,1),n0=L.paths.length;
