@@ -206,7 +206,20 @@
         <div class="ramp" id="ramp" aria-label="명암 단계"></div>
         <div class="row"><button class="sb" id="rampSave" type="button">이 명암 줄 저장</button></div>
         <div class="ramps" id="ramps"></div>
-        <p class="hint">주색을 가운데 두고 어두운 3단계(푸른빛 쪽)와 밝은 3단계(노란빛 쪽)를 만들어요. 줄 안의 색을 눌러도 기본색은 그대로예요.</p>
+        <p class="hint">주색을 가운데 두고 어두운 단계(푸른빛 쪽)와 밝은 단계(노란빛 쪽)를 자동으로 만들어요(휴 시프트). 줄 안의 색을 눌러도 기본색은 그대로예요.</p>
+        <details class="hsbox" id="hsBox"><summary>휴 시프트 설정</summary>
+          <div class="hsgrid">
+            <div class="f"><div class="lab"><span>단계 수 (어두운 쪽 · 밝은 쪽 각각)</span></div><div class="seg mini" id="hsN"><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5</button></div></div>
+            <h4>DARK · 어두운 쪽 (단계마다)</h4>
+            <div class="f"><div class="lab"><span>색조 Hue (푸른빛 쪽 °)</span><output id="hsDhV"></output></div><input type="range" id="hsDh" min="-30" max="30" step="1"></div><div class="f"><div class="lab"><span>채도 Sat (%)</span><output id="hsDsV"></output></div><input type="range" id="hsDs" min="-30" max="40" step="1"></div><div class="f"><div class="lab"><span>명도 Light (%)</span><output id="hsDlV"></output></div><input type="range" id="hsDl" min="2" max="30" step="1"></div><div class="f"><div class="lab"><span>가중치 Multiplier</span><output id="hsDmV"></output></div><input type="range" id="hsDm" min="50" max="200" step="5"></div>
+            <h4>LIGHT · 밝은 쪽 (단계마다)</h4>
+            <div class="f"><div class="lab"><span>색조 Hue (노란빛 쪽 °)</span><output id="hsLhV"></output></div><input type="range" id="hsLh" min="-30" max="30" step="1"></div><div class="f"><div class="lab"><span>채도 Sat (%)</span><output id="hsLsV"></output></div><input type="range" id="hsLs" min="-40" max="30" step="1"></div><div class="f"><div class="lab"><span>명도 Light (%)</span><output id="hsLlV"></output></div><input type="range" id="hsLl" min="2" max="30" step="1"></div>
+          </div>
+          <label class="ck big"><input type="checkbox" id="hsLink">캔버스에 칠한 같은 색과 연동 (값을 바꾸면 그림 속 램프 색도 같이 바뀌어요)</label>
+          <p class="note" id="hsLinkN"></p>
+          <div class="row"><button class="sb" id="hsReset" type="button">기본값으로</button></div>
+          <p class="hint">가중치가 1보다 크면 어두운 단계로 갈수록 변화가 커져요. 색조 값을 음수로 하면 반대쪽(어두운 쪽은 따뜻하게, 밝은 쪽은 차갑게)으로 돌아요.</p>
+        </details>
         <h3>내 팔레트</h3>
         <div class="row"><button class="sb" id="palsFromPic" type="button">그림 색 저장</button><button class="sb" id="palsFromRamp" type="button">명암 줄 저장</button><label class="sb upl">파일 불러오기<input type="file" id="palsFile" accept=".hex,.gpl,.txt,text/plain" hidden></label></div>
         <div id="palsList" class="palslist"></div><p class="note" id="palsEmpty">저장한 팔레트가 없어요. .hex·.gpl 파일도 불러올 수 있어요.</p>
@@ -253,6 +266,13 @@
             <div class="row"><output id="lpMaskN" class="note"></output><button class="sb" id="lpMaskClear" type="button">가리기 모두 풀기</button><button class="sb" id="lpMaskApply" type="button">가린 칸 정말 지우기</button></div></div>
           <div class="row" id="lpGrpRow"><button class="sb" id="lpGroup" type="button">아래 레이어와 묶기</button><button class="sb" id="lpUngroup" type="button">묶음에서 빼기</button></div>
         </div>
+        <details class="modbox" id="modBox" open><summary>모디파이어 <small class="note" id="modSum"></small></summary>
+          <p class="note" id="modFor"></p>
+          <div id="modTgtRow" hidden><div class="seg mini" id="modTgt" role="group" aria-label="모디파이어를 걸 곳"><button type="button" data-v="layer">이 레이어</button><button type="button" data-v="group">묶음 전체</button></div></div>
+          <div class="row"><button class="sb" id="modAddColor" type="button">＋ 색 수정</button><button class="sb" id="modAddOutline" type="button">＋ 외곽선</button><button class="sb" id="modBake" type="button" title="지금 보이는 결과를 칸에 써 넣고 모디파이어를 비워요">그림에 굽기</button></div>
+          <div id="modList" class="modlist"></div>
+          <p class="hint" id="modEmpty">원본 칸은 그대로 두고 보이는 결과에만 색 수정·외곽선을 걸어요. 체크로 켜고 끄고, 위에 있는 것부터 차례로 적용돼요. 그리거나 동작을 재생해도 바로 따라가요. 슬라이더를 두 번 누르면 처음 값으로 돌아가요.</p>
+        </details>
         <details class="mvsize"><summary>다른 크기로 옮기기</summary>
           <div class="row"><select id="mvN"><option value="32">32×32</option><option value="64">64×64</option><option value="128" selected>128×128</option></select><select id="mvAnchor"><option value="center">가운데</option><option value="bottom">바닥에 붙이기</option></select><button class="sb" id="mvGo" type="button">옮기기</button></div>
           <p class="hint">지금 보이는 그림을 늘리거나 줄이지 않고 다른 크기 캔버스에 새 레이어로 넣어요. 그 크기의 바탕은 숨겨 둬요(레이어 탭에서 다시 켤 수 있어요).</p>
@@ -639,6 +659,8 @@
 <script src="js/tone.js"></script>
 <script src="js/brushprev.js"></script>
 <script src="js/layers2.js"></script>
+<script src="js/mods.js"></script>
+<script src="js/hueshift.js"></script>
 <script src="js/selx.js"></script>
 <script src="js/adjust.js"></script>
 <script src="js/grad.js"></script>

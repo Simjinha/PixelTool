@@ -303,3 +303,10 @@ input.num{width:64px;height:30px;border:1px solid var(--line);border-radius:6px;
 .verlist img{width:48px;height:48px;image-rendering:pixelated;background:repeating-conic-gradient(#d9d6de 0 25%,#fff 0 50%) 0 0/8px 8px;grid-row:span 2}
 .verlist .txt{width:100%}.verlist .row{grid-column:2;margin:0;gap:4px}.verlist .row .sb{padding:0 8px}
 @media (max-width:700px){.status{overflow-x:auto}.status .vb,.status output{flex-shrink:0}}
+/* 모디파이어 · 휴 시프트 */
+.modlist{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.modc{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--panel)}
+.modc.off{opacity:.55}
+.modh{display:flex;align-items:center;gap:6px}.modh b{flex:1;font-size:13px}.modh .sb{min-height:24px;padding:0 7px}
+.modc .row{flex-wrap:wrap;gap:4px}.modc input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:4px}
+.hsgrid h4{margin:8px 0 2px;font-size:12px;color:var(--muted)}

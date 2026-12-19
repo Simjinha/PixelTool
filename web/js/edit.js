@@ -75,7 +75,7 @@ $('curC2').addEventListener('input',e=>{setCur2(unhex(e.target.value));render()}
 function swapColors(){const a=cur.slice();setCur(cur2);setCur2(a);if(mode==='anim')syncInspector();else render()}
 $('swapC').onclick=swapColors;
 /* 되돌리기 기록: 바뀐 레이어 하나만 담아요({li,m}). 레이어를 더하거나 지우는 일은 전체를 담아요({all,e,ly}). 예전 기록(Map)은 바탕. */
-const lyClone=o=>({bv:o.bv,act:o.act,bl:o.bl,gm:JSON.parse(JSON.stringify(o.gm||{})),L:o.L.map(l=>({...l,d:new Map(l.d),...(l.mask?{mask:new Set(l.mask)}:{})}))});
+const lyClone=o=>({bv:o.bv,act:o.act,bl:o.bl,...(o.bm?{bm:o.bm}:{}),gm:JSON.parse(JSON.stringify(o.gm||{})),L:o.L.map(l=>({...l,d:new Map(l.d),...(l.mask?{mask:new Set(l.mask)}:{})}))});
 /* 작업 내역에 보일 이름: 바로 앞에 uLabel을 정해 두면 그걸, 아니면 지금 도구 이름을 써요. */
 let uLabel=null;const TOOL_NAME={pen:'연필',erase:'지우개',fill:'채우기',line:'직선',rect:'사각형',sel:'선택',lasso:'올가미',wand:'마술봉',swap:'색 바꾸기',reduce:'색 줄이기 붓',smudge:'문지르기',grad:'그라데이션',pick:'스포이드',view:'손'};
 const pushUndo=all=>{const L=actL();redoSt.length=0;const lb=uLabel||TOOL_NAME[tool]||'편집';uLabel=null;undoSt.push(all===true?{all:true,e:new Map(edits),ly:lyClone(ly),lb,t:Date.now()}:L?{li:L.id,m:new Map(L.d),...(L.mask?{mk:new Set(L.mask)}:{}),lb,t:Date.now()}:{li:'base',m:new Map(edits),lb,t:Date.now()});if(undoSt.length>80)undoSt.shift();if(typeof renderHist==='function')renderHist()};
@@ -172,7 +172,7 @@ $('selNoneBtn').onclick=()=>{dropFloat();sel=null;hideSelMenu();render();sideSel
 /* 고른 칸에 한꺼번에 적용: fn(A,i) 가 A(고른 레이어 픽셀)를 고쳐요. */
 function applySel(fn,msg){if(!sel)return;dropFloat();const L=actL(),A=layerArr(L),B=new Uint8ClampedArray(A),M=fullMask(sel);for(let i=0;i<N*N;i++)if(M[i])fn(B,i,M);
  pushUndo();const n=writeLayer(L,B,A);if(!n){undoSt.pop();toast('바뀐 칸이 없어요');return}commit();if(msg)toast(msg)}
-const shadeCell=(k)=>(B,i)=>{const q=i*4;if(!B[q+3])return;const c=unhex(rampOf([B[q],B[q+1],B[q+2]])[3+k]);B[q]=c[0];B[q+1]=c[1];B[q+2]=c[2]};
+const shadeCell=(k)=>(B,i)=>{const q=i*4;if(!B[q+3])return;const r=rampOf([B[q],B[q+1],B[q+2]]),m=(r.length-1)>>1,c=unhex(r[clamp(m+k,0,r.length-1)]);B[q]=c[0];B[q+1]=c[1];B[q+2]=c[2]};
 const SEL_ACTS={
  move:()=>{hideSelMenu();toast('고른 곳 안쪽을 끌거나 화살표로 옮겨요')},
  copy:()=>copySel(),
@@ -257,12 +257,19 @@ let rampBase=cur.slice(),ramps=[];
 function rgb2hsl(c){const r=c[0]/255,g=c[1]/255,b=c[2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s=0;
  if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60}return[h,s,l]}
 function hsl2rgb(h,s,l){h=((h%360)+360)%360/360;if(!s)return[l*255,l*255,l*255];const q=l<.5?l*(1+s):l+s-l*s,p=2*l-q,f=t=>{t=(t+1)%1;return t<1/6?p+(q-p)*6*t:t<.5?q:t<2/3?p+(q-p)*(2/3-t)*6:p};return[f(h+1/3)*255,f(h)*255,f(h-1/3)*255]}
-function rampOf(c){const [h,s,l]=rgb2hsl(c),out=[];
- for(let k=-3;k<=3;k++){if(!k){out.push(hex(c));continue}const t=Math.abs(k),tg=k<0?240:60,dh=((tg-h+540)%360)-180,nh=h+Math.sign(dh)*Math.min(Math.abs(dh),(k<0?7:5)*t)*(s>.08?1:0);
-  const nl=k<0?l*(1-.22*t):l+(1-l)*.22*t,ns=clamp(k<0?s+.05*t:s-.07*t,0,1);out.push(hex(hsl2rgb(nh,ns,clamp(nl,0,1))))}
+/* 휴 시프트 램프(OKLCh). HS = 단계 수 n, 어두운 쪽 dark{h,s,l,m}, 밝은 쪽 light{h,s,l}. 단계마다 색조(°)는 어두우면 푸른빛(264°), 밝으면 노란빛(100°) 쪽으로 돌아요.
+   어두운 단계 t의 누적 가중 W_t = Σ m^(i-1): m>1이면 어두울수록 더 크게 바뀌어요. 결과: 어두운 n개 + 기본색 + 밝은 n개(어두운 색부터). */
+const HS_DEF={n:3,dark:{h:8,s:6,l:11,m:1},light:{h:6,s:-10,l:10}};
+let HS=clone(HS_DEF);try{const v=JSON.parse(ls.get('dot32:hs')||'null');if(v&&v.dark&&v.light)HS={n:clamp(v.n|0||3,2,5),dark:{...HS_DEF.dark,...v.dark},light:{...HS_DEF.light,...v.light}}}catch(e){}
+function rampOf(c,P){P=P||HS;const [L0,a,b]=lab(c),C0=Math.hypot(a,b),h0=Math.atan2(b,a),out=[],R=Math.PI/180,grey=clamp(C0/.03,0,1);
+ const turn=(tg,deg)=>{const d=Math.atan2(Math.sin(tg-h0),Math.cos(tg-h0)),amt=deg*R*grey;return amt>=0?h0+Math.sign(d)*Math.min(Math.abs(d),amt):h0-Math.sign(d)*Math.min(Math.PI,-amt)};
+ const D=P.dark,Lt=P.light,n=P.n;let W=0;const ws=[];for(let t=1;t<=n;t++){W+=(D.m??1)**(t-1);ws.push(W)}
+ for(let t=n;t>=1;t--){const w=ws[t-1];out.push(hex(labFit(clamp(L0-D.l/100*w,.02,1),Math.max(0,C0*(1+D.s/100*w)),turn(264*R,D.h*w))))}
+ out.push(hex(c));
+ for(let t=1;t<=n;t++)out.push(hex(labFit(clamp(L0+Lt.l/100*t,0,.995),Math.max(0,C0*(1+Lt.s/100*t)),turn(100*R,Lt.h*t))));
  return out}
 function swatch(h,on,click){const b=document.createElement('button');b.type='button';b.className='sw';b.style.background=h;b.title=h+' (오른쪽 클릭: 보조색)';b.setAttribute('aria-label','색 '+h);b.setAttribute('aria-pressed',String(on));b.onclick=click;b.oncontextmenu=e=>{e.preventDefault();setCur2(unhex(h));render()};return b}
-function renderRamp(){const ch=hex(cur),box=$('ramp');box.textContent='';$('rampV').textContent='기본색 '+hex(rampBase);
+function renderRamp(){const ch=hex(cur),box=$('ramp');box.textContent='';$('rampV').textContent='기본색 '+hex(rampBase);if(typeof hsRelink==='function')hsRelink();
  for(const h of rampOf(rampBase))box.appendChild(swatch(h,h===ch,()=>{pickColor(unhex(h),true)}));
  const rb=$('ramps');rb.textContent='';ramps.forEach((row,ri)=>{const d=document.createElement('div');d.className='ramp';for(const h of row)d.appendChild(swatch(h,h===ch,()=>{pickColor(unhex(h),true)}));
   const x=document.createElement('button');x.type='button';x.className='btn x';x.textContent='빼기';x.setAttribute('aria-label',`저장한 명암 줄 ${ri+1} 빼기`);x.onclick=()=>{ramps.splice(ri,1);renderRamp();saveSoon()};d.appendChild(x);rb.appendChild(d)})}
@@ -271,9 +278,9 @@ $('rampSave').onclick=()=>{const r=rampOf(rampBase);if(ramps.some(x=>x.join()===
 /* 레이어 목록 */
 let lySeq=0;const newLid=()=>'L'+Date.now().toString(36)+(lySeq++);
 const lyIdx=()=>ly.L.findIndex(l=>l.id===ly.act);
-const LPROPS=['op','blend','clip','lock','g'];
-const serLy=o=>({bv:o.bv,act:o.act,bl:!!o.bl,gm:o.gm||{},L:o.L.map(l=>{const r={id:l.id,name:l.name,vis:l.vis,...(l.auto?{auto:l.auto}:{}),d:[...l.d]};for(const k of LPROPS)if(l[k]!==undefined)r[k]=l[k];if(l.mask&&l.mask.size)r.mask=[...l.mask];return r})});
-const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,...(l.auto?{auto:String(l.auto)}:{}),d:new Map(l.d||[]),...Object.fromEntries(LPROPS.filter(k=>l[k]!==undefined).map(k=>[k,l[k]])),...(Array.isArray(l.mask)?{mask:new Set(l.mask)}:{})}))};r.bl=!!o.bl;r.gm=o.gm&&typeof o.gm==='object'?o.gm:{};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
+const LPROPS=['op','blend','clip','lock','g','mods'];
+const serLy=o=>({bv:o.bv,act:o.act,bl:!!o.bl,...(o.bm&&o.bm.length?{bm:o.bm}:{}),gm:o.gm||{},L:o.L.map(l=>{const r={id:l.id,name:l.name,vis:l.vis,...(l.auto?{auto:l.auto}:{}),d:[...l.d]};for(const k of LPROPS)if(l[k]!==undefined)r[k]=l[k];if(l.mask&&l.mask.size)r.mask=[...l.mask];return r})});
+const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,...(l.auto?{auto:String(l.auto)}:{}),d:new Map(l.d||[]),...Object.fromEntries(LPROPS.filter(k=>l[k]!==undefined).map(k=>[k,l[k]])),...(Array.isArray(l.mask)?{mask:new Set(l.mask)}:{})}))};r.bl=!!o.bl;if(Array.isArray(o.bm))r.bm=o.bm;r.gm=o.gm&&typeof o.gm==='object'?o.gm:{};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
 const serU=u=>{const x=u instanceof Map?[...u]:u.conv?{conv:{...u.conv},...(u.all?{all:1,e:[...u.e],ly:serLy(u.ly),pr:[...(u.pr||[])]}:{})}:u.all?{all:1,e:[...u.e],ly:serLy(u.ly),...(u.ol!==undefined?{ol:u.ol}:{})}:{li:u.li,m:[...u.m],...(u.mk?{mk:[...u.mk]}:{})};if(!(u instanceof Map)&&u.lb){x.lb=u.lb;x.t=u.t}return x};
 const deU=u=>{try{if(Array.isArray(u))return new Map(u);const x=u.conv?{conv:{...DEF,...u.conv},...(u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly),pr:new Map(u.pr||[])}:{})}:u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly),...(u.ol!==undefined?{ol:String(u.ol)}:{})}:{li:u.li,m:new Map(u.m),...(Array.isArray(u.mk)?{mk:new Set(u.mk)}:{})};if(u.lb){x.lb=String(u.lb);x.t=u.t}return x}catch(e){return null}};
 function selectLayer(id){if(ly.act===id)return;const t=ly.L.find(l=>l.id===id);if(t&&t.auto){toast("외곽선 레이어는 지금 그림을 따라 자동으로 그려져서 직접 고칠 수 없어요. '그림에 합치기'로 합칠 수 있어요");return}dropFloat();ly.act=id;render()}
