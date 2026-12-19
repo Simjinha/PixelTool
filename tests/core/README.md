@@ -12,4 +12,5 @@ node alayers.js  # 애니메이션 레이어
 node atools.js   # 애니메이션 화면 그리기 도구 12가지
 node asave.js    # 동작별 저장 (PIL 필요)
 node dscale.js   # 도트 크기 자유롭게 · 도트 → 벡터
+node vtools.js   # 벡터 붓 · 선 고르기 · 도형 · 속성 줄
 ```

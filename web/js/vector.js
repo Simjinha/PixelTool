@@ -6,7 +6,7 @@
    동작 파츠(vanim): 골격 부위 나누기에서 빠지고(finA), 장마다 fr.vx[id] = {rot,tx,ty,s} 만큼 더 변형해 다시 찍어요. vpart에 붙이면 그 부위 움직임을 따라가요.
    paths·xf 는 고칠 때마다 새로 만들어 끼워요(되돌리기 스냅샷이 얕은 복사). */
 const isVec=l=>!!(l&&l.kind==='vector');
-let vecW=1,vecSnap=true;try{const v=JSON.parse(ls.get('dot32:vec')||'null');if(v){vecW=clamp(v.w|0||1,1,3);vecSnap=v.snap!==false}}catch(e){}
+let vecW=1,vecSnap=true;try{const v=JSON.parse(ls.get('dot32:vec')||'null');if(v){vecW=clamp(v.w??1,0,3);vecSnap=v.snap!==false}}catch(e){}
 const vecPrefs=()=>ls.set('dot32:vec',JSON.stringify({w:vecW,snap:vecSnap}));
 /* 피벗 = 레이어 앵커들의 가운데(변형 전 좌표) */
 function vPivot(l){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of l.paths||[])for(const a of p.pts){x0=Math.min(x0,a.x);x1=Math.max(x1,a.x);y0=Math.min(y0,a.y);y1=Math.max(y1,a.y)}return x1<x0?[N/2,N/2]:[(x0+x1)/2,(y0+y1)/2]}
@@ -62,7 +62,7 @@ lcd.addEventListener('pointerdown',e=>{if(mode!=='convert'||e.button===1||spaceD
   if(h.part==='anchor'&&e.altKey){vMut(P=>{const a=P[h.pi].pts[h.k];a.in=[0,0];a.out=[0,0]},true,'핸들 지우기');vSel={pi:h.pi,k:h.k};renderVec(true);return}
   vSel={pi:h.pi,k:h.k};const a=L.paths[h.pi].pts[h.k],A=M.f(a.x,a.y);vd={...h,gx:q.x-A[0],gy:q.y-A[1],pushed:false,alt:e.altKey};}
  else{const [x,y]=vSnapPt(M.inv(q.x,q.y));
-  if(vCur===null||!L.paths[vCur]||L.paths[vCur].closed){vMut(P=>{P.push({id:'p'+Date.now().toString(36),col:hex(cur),w:vecW,closed:false,fill:null,pp:true,pts:[{x,y,in:[0,0],out:[0,0]}]})},true,'벡터 선');vCur=L.paths.length-1}
+  if(vCur===null||!L.paths[vCur]||L.paths[vCur].closed){vMut(P=>{P.push({id:'p'+Date.now().toString(36),col:hex(cur),w:Math.max(1,vecW),closed:false,fill:null,pp:true,pts:[{x,y,in:[0,0],out:[0,0]}]})},true,'벡터 선');vCur=L.paths.length-1}
   else vMut(P=>{P[vCur].pts.push({x,y,in:[0,0],out:[0,0]})},true,'벡터 점');
   vSel={pi:vCur,k:L.paths[vCur].pts.length-1};const a=L.paths[vCur].pts[vSel.k];vd={pi:vCur,k:vSel.k,part:'new',ax:a.x,ay:a.y,pushed:true}}
  vecLive=true;try{lcd.setPointerCapture(e.pointerId)}catch(err){}renderVec(true);render()},true);
@@ -78,13 +78,15 @@ document.addEventListener('keydown',e=>{if(mode!=='convert'||tool!=='vpen'||typi
  if((e.key==='Enter'||e.key==='Escape')&&vCur!==null){e.stopImmediatePropagation();vCur=null;render();return}
  if((e.key==='Delete'||e.key==='Backspace')&&vSel&&isVec(L)&&!sel){e.preventDefault();e.stopImmediatePropagation();const {pi,k}=vSel;vMut(P=>{P[pi].pts.splice(k,1);if(!P[pi].pts.length)P.splice(pi,1)},true,'벡터 점 지우기');vSel=null;if(vCur===pi&&!L.paths[pi])vCur=null;renderVec(true)}},true);
 /* 화면 위 안내선: 곡선(매끈한 선), 앵커(네모), 고른 선의 핸들(동그라미) */
-function drawVec(lx,e,lw){const L=actL();if(!isVec(L))return;const k=W/N,M=vMat(L),on=tool==='vpen';lx.save();
+function drawVec(lx,e,lw){const L=actL();if(!isVec(L))return;const k=W/N,M=vMat(L),on=tool==='vpen'||tool==='vsel';lx.save();
  (L.paths||[]).forEach((p,pi)=>{const poly=vFlat(p,M);if(!poly.length)return;lx.beginPath();poly.forEach((q,i)=>i?lx.lineTo(q[0]*k,q[1]*k):lx.moveTo(q[0]*k,q[1]*k));if(p.closed)lx.closePath();for(const h of p.holes||[]){vFlat({pts:h,closed:true},M).forEach((q,i)=>i?lx.lineTo(q[0]*k,q[1]*k):lx.moveTo(q[0]*k,q[1]*k));lx.closePath()}
   lx.lineWidth=(on?2:1)*lw;lx.strokeStyle=on?'rgba(212,20,90,.85)':'rgba(212,20,90,.35)';lx.stroke();if(!on)return;
+  /* 점은 고른 선과 지금 긋는 선만 보여 줘요 */
+  if(!(vSel&&vSel.pi===pi)&&vCur!==pi)return;
   p.pts.forEach((a,ki)=>{const A=M.f(a.x,a.y),X=A[0]*k,Y=A[1]*k,selP=vSel&&vSel.pi===pi;
    if(selP)for(const hv of [a.in,a.out]){if(!hv[0]&&!hv[1])continue;const v=M.v(...hv),H=[X+v[0]*k,Y+v[1]*k];lx.beginPath();lx.moveTo(X,Y);lx.lineTo(...H);lx.lineWidth=lw;lx.strokeStyle='#1b0f17';lx.stroke();lx.beginPath();lx.arc(H[0],H[1],4*lw,0,7);lx.fillStyle='#ffffff';lx.fill();lx.stroke()}
    const s=(vSel&&vSel.pi===pi&&vSel.k===ki?5:4)*lw;lx.fillStyle=vSel&&vSel.pi===pi&&vSel.k===ki?'#d4145a':vCur===pi&&ki===0&&p.pts.length>2?'#ffd400':'#ffffff';lx.fillRect(X-s,Y-s,2*s,2*s);lx.lineWidth=1.5*lw;lx.strokeStyle='#1b0f17';lx.strokeRect(X-s,Y-s,2*s,2*s)})});
- lx.restore()}
+ lx.restore();if(typeof vtOverlay==='function')vtOverlay(lx,k,M,lw,L)}
 
 /* ---------- 패널 (레이어 탭) ---------- */
 function selPath(){const L=actL();if(!isVec(L)||!L.paths.length)return null;const pi=vSel&&L.paths[vSel.pi]?vSel.pi:L.paths.length-1;return{L,pi,p:L.paths[pi]}}
