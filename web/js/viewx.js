@@ -11,7 +11,8 @@ function snapCell(p){if(!vx.snap||!SNAP_TOOLS.has(tool)||mode!=='convert')return
 function drawGuides(lx,e,lw){if(mode!=='convert')return;for(const g of guidesN()){lx.fillStyle='rgba(0,170,255,.9)';if(g.o==='v')lx.fillRect(e(g.p)-lw,0,2*lw,W);else lx.fillRect(0,e(g.p)-lw,W,2*lw)}}
 /* 참고 이미지: 캔버스 크기에 맞춰 반투명하게 위나 아래에 깔아요. 그리기는 그대로 돼요. 이 화면을 닫으면 사라지지 않게 작은 그림으로 이 브라우저에 남겨요. */
 let refImg=null;{const d=ls.get('dot32:ref');if(d){const im=new Image();im.onload=()=>{refImg=im;render()};im.src=d}}
-function drawRef(lx,where){if(!refImg||!vx.ref.on||mode!=='convert'||(where==='under')!==!!vx.ref.under)return;const iw=refImg.naturalWidth,ih=refImg.naturalHeight,s=Math.min(W/iw,W/ih);lx.save();lx.globalAlpha=vx.ref.op/100;lx.imageSmoothingEnabled=true;lx.drawImage(refImg,(W-iw*s)/2,(W-ih*s)/2,iw*s,ih*s);lx.restore()}
+/* rr = [x,y,크기]: 애니메이션에서는 그림 칸(N×N) 자리에 깔아요 */
+function drawRef(lx,where,rr){if(!refImg||!vx.ref.on||(mode!=='convert'&&!(mode==='anim'&&rr))||(where==='under')!==!!vx.ref.under)return;const [ox,oy,Z]=rr||[0,0,W],iw=refImg.naturalWidth,ih=refImg.naturalHeight,s=Math.min(Z/iw,Z/ih);lx.save();lx.globalAlpha=vx.ref.op/100;lx.imageSmoothingEnabled=true;lx.drawImage(refImg,ox+(Z-iw*s)/2,oy+(Z-ih*s)/2,iw*s,ih*s);lx.restore()}
 $('vxRefFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,512/Math.max(im.width,im.height));c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',.85);ls.set('dot32:ref',d);const j=new Image();j.onload=()=>{refImg=j;vx.ref.on=true;vxSave();toast('참고 이미지를 깔았어요')};j.src=d};im.src=URL.createObjectURL(f)});
 $('vxRefClear').onclick=()=>{refImg=null;try{localStorage.removeItem('dot32:ref')}catch(e){}vxSave()};
 $('vxRefOn').addEventListener('change',()=>{vx.ref.on=$('vxRefOn').checked;vxSave()});
@@ -27,7 +28,7 @@ function renderVx(){$('vxStep').value=String(vx.step);$('vxSnap').checked=vx.sna
  for(const [k,g] of guidesN().entries()){const b=document.createElement('button');b.type='button';b.className='sb chip';b.textContent=`${g.o==='v'?'세로':'가로'} ${g.p} ✕`;b.onclick=()=>{guidesN().splice(k,1);vxSave()};box.appendChild(b)}}
 $('bView').onclick=()=>{renderVx();$('vset').hidden=false};
 /* ---------- 단축키 ---------- */
-const KEY_DEF={view:'h',pen:'b',erase:'e',fill:'g',line:'l',rect:'u',pick:'i',sel:'m',lasso:'q',wand:'w',swap:'r',reduce:'d',smudge:'s',grad:'j'};
+const KEY_DEF={view:'h',pen:'b',erase:'e',fill:'g',line:'l',rect:'u',pick:'i',sel:'m',lasso:'q',wand:'w',swap:'r',reduce:'d',smudge:'s',grad:'j',vpen:'p',vbrush:'y',vsel:'a',vshape:'o'};
 let keymap={...KEY_DEF};try{const v=JSON.parse(ls.get('dot32:keys')||'null');if(v)for(const t in KEY_DEF)if(typeof v[t]==='string'&&v[t].length===1)keymap[t]=v[t]}catch(e){}
 const keyTool=k=>Object.keys(keymap).find(t=>keymap[t]===k)||(k==='v'&&!Object.values(keymap).includes('v')?'view':null);
 let keyWait=null;

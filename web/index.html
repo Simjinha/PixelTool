@@ -21,6 +21,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="i-hand" viewBox="0 0 16 16"><path d="M5 9V4.5a1 1 0 0 1 2 0V8V3a1 1 0 0 1 2 0v5V4a1 1 0 0 1 2 0v4.5V6a1 1 0 0 1 2 0v4c0 3-2 4.5-4.5 4.5C6.5 14.5 5.5 13.6 4.6 12L3 9.3a1 1 0 0 1 1.7-1z"/></symbol>
+    <symbol id="i-vpen" viewBox="0 0 16 16"><path d="M2 13c3-1 3-8 7-9 M9 4l4-2 M9 4l-1 4"/><rect x="1" y="12" width="2.4" height="2.4"/><rect x="7.8" y="2.8" width="2.4" height="2.4"/></symbol>
     <symbol id="i-pen" viewBox="0 0 16 16"><path d="M3 13l.8-3.2L11 2.6 13.4 5l-7.2 7.2z M9.6 4l2.4 2.4"/></symbol>
     <symbol id="i-erase" viewBox="0 0 16 16"><path d="M7 13.5h7 M2.8 10.2l6.4-6.4 3.8 3.8-5.9 5.9H5.6z M5.8 7.2l3.8 3.8"/></symbol>
     <symbol id="i-fill" viewBox="0 0 16 16"><path d="M2.5 8.2L7.8 3l5 5-5.3 5.2z M2.5 8.2h10.3 M14 10.5c.7 1.3.7 2.4 0 3"/></symbol>
@@ -32,6 +33,10 @@
     <symbol id="i-wand" viewBox="0 0 16 16"><path d="M2.5 13.5l7-7 M9.5 6.5l1.5 1.5 M11 2v2 M14 5h-2 M13.2 2.8l-1.4 1.4 M8.5 2.6l.9.9"/></symbol>
     <symbol id="i-reduce" viewBox="0 0 16 16"><path d="M3 4.5h2v2H3z M3 9.5h2v2H3z M7 7h2v2H7z M11 6h2.5v4H11z"/><path d="M5.5 5.5 7 7.3 M5.5 10.5 7 8.7 M9.3 8h1.4"/></symbol>
     <symbol id="i-smudge" viewBox="0 0 16 16"><path d="M9.5 2.5c1.6 0 2.5 1.2 2.5 2.6 0 1.6-1.4 2.4-1.4 4v1.4H8.4V9.1c0-1.6-1.4-2.4-1.4-4 0-1.4.9-2.6 2.5-2.6z M8.4 12h2.2v1.5H8.4z M2 13.5c1.5-.5 2.6-1.6 3.4-3"/></symbol>
+    <symbol id="i-vbrush" viewBox="0 0 16 16"><path d="M2.5 12.5c2-5 4.5 1 7-4s3-4 4-4"/><circle cx="2.5" cy="12.5" r="1.2" fill="currentColor"/><circle cx="13.5" cy="4.5" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-vsel" viewBox="0 0 16 16"><path d="M3 2.5l8.5 5-3.8.9 2.3 4.1-1.6.9-2.3-4.1L3.6 12z" fill="currentColor"/></symbol>
+    <symbol id="i-vshape" viewBox="0 0 16 16"><rect x="2" y="2.5" width="7" height="7" rx=".5"/><circle cx="10.5" cy="10.5" r="3.5"/></symbol>
+    <symbol id="i-shade" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/></symbol>
     <symbol id="i-grad" viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="9" rx="1"/><path d="M5 3.5v9 M8 3.5v9 M11 3.5v9" stroke-dasharray="1.5 1.5"/></symbol>
     <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5.5h10l-2.5-2.5 M13.5 10.5h-10l2.5 2.5"/></symbol>
     <symbol id="i-pose" viewBox="0 0 16 16"><path d="M8 1.8v12.4 M1.8 8h12.4 M6 3.8l2-2 2 2 M6 12.2l2 2 2-2 M3.8 6l-2 2 2 2 M12.2 6l2 2-2 2"/></symbol>
@@ -63,6 +68,7 @@
     </div>
     <button class="btn" id="openImg" type="button" title="이미지 파일 열기 (Ctrl+O) · 끌어다 놓기, 붙여넣기도 돼요">이미지 열기</button>
     <button class="btn qs" id="qsBtn" type="button" title="지금 보이는 그림을 원래 크기 투명 PNG로 바로 저장"><span>PNG 빠른 저장</span><small id="qsInfo"></small></button>
+    <button class="btn" id="spaceBtn" type="button" title="여러 그림·동작·텍스처·레벨을 한 공간에 놓고 슬라이스로 한 번에 내보내요">작업 공간</button>
     <button class="btn pri" id="exportBtn" type="button" title="PNG · JSON · 스프라이트 시트 (Ctrl+E)">내보내기</button>
   </header>
 
@@ -82,17 +88,33 @@
     <button type="button" class="tb only-c" data-t="smudge" title="문지르기 붓 (S) · 끄는 방향으로 색을 밀어 섞어요" aria-label="문지르기 붓"><svg><use href="#i-smudge"/></svg><kbd>S</kbd></button>
     <button type="button" class="tb only-c" data-t="reduce" title="색 줄이기 붓 (D) · 문지른 곳의 비슷한 색을 합쳐요" aria-label="색 줄이기 붓"><svg><use href="#i-reduce"/></svg><kbd>D</kbd></button>
     <button type="button" class="tb only-c" data-t="swap" title="색 바꾸기 (R)" aria-label="색 바꾸기"><svg><use href="#i-swap"/></svg><kbd>R</kbd></button>
+    <button type="button" class="tb only-c" data-t="vpen" title="벡터 펜 (P) · 눌러 점, 끌어 곡선. 언제든 점·핸들을 다시 고칠 수 있어요" aria-label="벡터 펜"><svg><use href="#i-vpen"/></svg><kbd>P</kbd></button>
+    <button type="button" class="tb only-c" data-t="vbrush" title="벡터 붓 (Y) · 그으면 매끈한 곡선으로 정리돼요" aria-label="벡터 붓"><svg><use href="#i-vbrush"/></svg><kbd>Y</kbd></button>
+    <button type="button" class="tb only-c" data-t="vsel" title="선 고르기 (A) · 벡터 선을 골라 옮기고 키우고 돌려요" aria-label="선 고르기"><svg><use href="#i-vsel"/></svg><kbd>A</kbd></button>
+    <button type="button" class="tb only-c" data-t="vshape" title="벡터 도형 (O) · 직선·사각형·원" aria-label="벡터 도형"><svg><use href="#i-vshape"/></svg><kbd>O</kbd></button>
     <button type="button" class="tb only-a" data-a="pose" title="자세 잡기 · 부위 끌기 (P)" aria-label="자세 잡기"><svg><use href="#i-pose"/></svg><kbd>P</kbd></button>
     <button type="button" class="tb only-a" data-a="pen" title="이 장 칸 고치기 · 연필 (B)" aria-label="이 장 연필"><svg><use href="#i-pen"/></svg><kbd>B</kbd></button>
     <button type="button" class="tb only-a" data-a="erase" title="이 장 칸 지우기 (E)" aria-label="이 장 지우개"><svg><use href="#i-erase"/></svg><kbd>E</kbd></button>
     <button type="button" class="tb only-a" data-a="pick" title="스포이드 (I)" aria-label="이 장 스포이드"><svg><use href="#i-pick"/></svg><kbd>I</kbd></button>
+    <button type="button" class="tb only-a" data-a="fill" title="채우기 (G)" aria-label="채우기"><svg><use href="#i-fill"/></svg><kbd>G</kbd></button>
+    <button type="button" class="tb only-a" data-a="line" title="직선 (L)" aria-label="직선"><svg><use href="#i-line"/></svg><kbd>L</kbd></button>
+    <button type="button" class="tb only-a" data-a="rect" title="사각형 (U) · Shift는 속 채우기" aria-label="사각형"><svg><use href="#i-rect"/></svg><kbd>U</kbd></button>
+    <button type="button" class="tb only-a" data-a="shade" title="명암 붓 (N) · 램프 한 단계 어둡게, 오른쪽 버튼은 밝게" aria-label="명암 붓"><svg><use href="#i-shade"/></svg><kbd>N</kbd></button>
+    <button type="button" class="tb only-a" data-a="sel" title="사각 선택 (M)" aria-label="사각 선택"><svg><use href="#i-sel"/></svg><kbd>M</kbd></button>
+    <button type="button" class="tb only-a" data-a="lasso" title="올가미 선택 (Q)" aria-label="올가미 선택"><svg><use href="#i-lasso"/></svg><kbd>Q</kbd></button>
+    <button type="button" class="tb only-a" data-a="wand" title="마술봉 선택 (W)" aria-label="마술봉 선택"><svg><use href="#i-wand"/></svg><kbd>W</kbd></button>
+    <button type="button" class="tb only-a" data-a="grad" title="그라데이션 (J)" aria-label="그라데이션"><svg><use href="#i-grad"/></svg><kbd>J</kbd></button>
+    <button type="button" class="tb only-a" data-a="smudge" title="문지르기 붓 (S)" aria-label="문지르기 붓"><svg><use href="#i-smudge"/></svg><kbd>S</kbd></button>
+    <button type="button" class="tb only-a" data-a="reduce" title="색 줄이기 붓 (D)" aria-label="색 줄이기 붓"><svg><use href="#i-reduce"/></svg><kbd>D</kbd></button>
+    <button type="button" class="tb only-a" data-a="swap" title="색 바꾸기 (R)" aria-label="색 바꾸기"><svg><use href="#i-swap"/></svg><kbd>R</kbd></button>
+    <button type="button" class="tb only-a" data-a="vpen" title="벡터 펜 (K) · 벡터 레이어에" aria-label="벡터 펜"><svg><use href="#i-vpen"/></svg><kbd>K</kbd></button>
     <span class="tbsp"></span>
   </aside>
 
   <!-- 가운데: 도구 옵션 줄 · 캔버스 · 상태 줄 -->
   <main class="center">
     <div class="ctx" id="ctx" aria-label="도구 옵션">
-      <div class="cg only-c flow" data-for="pen erase fill line rect">
+      <div class="cg only-c only-ca flow" data-for="pen erase fill line rect" data-afor="pen erase fill line rect shade">
         <span class="cl">붓</span>
         <div class="seg mini" id="brSize"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button></div>
         <span class="cl">무늬</span>
@@ -114,26 +136,36 @@
         <output id="selInfo" class="cl"></output>
         <button class="sb" id="selMenuBtn" type="button">선택 메뉴</button><button class="sb" id="selNoneBtn" type="button">선택 풀기</button><span class="chips" id="selSaved"></span>
       </div>
-      <div class="cg only-c" data-for="grad">
+      <div class="cg only-c only-ca" data-for="grad" data-afor="grad">
         <div class="seg mini" id="grShape"><button type="button" data-v="lin">선형</button><button type="button" data-v="rad">원형</button></div>
         <span class="cl">단계</span><input type="range" id="grSteps" min="2" max="12" step="1" class="short"><output id="grStepsV" class="cl"></output>
         <label class="ck"><input type="checkbox" id="grDither">바둑판 섞기</label><canvas id="grPrev" class="grprev"></canvas>
       </div>
-      <div class="cg only-c" data-for="smudge">
+      <div class="cg only-c only-ca" data-for="smudge" data-afor="smudge">
         <span class="cl">붓</span>
         <div class="seg mini" id="smSize"><button type="button" data-v="1">1</button><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button></div>
         <span class="cl">세기</span><input type="range" id="smStr" min="10" max="100" step="5" class="short"><output id="smStrV" class="cl"></output>
         <label class="ck"><input type="checkbox" id="smPal">그림에 있는 색만</label>
       </div>
-      <div class="cg only-c" data-for="reduce">
+      <div class="cg only-c only-ca" data-for="reduce" data-afor="reduce">
         <span class="cl">붓</span>
         <div class="seg mini" id="rdSize"><button type="button" data-v="1">1</button><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="9">9</button></div>
         <span class="cl">비슷한 정도</span><input type="range" id="rdTol" min="1" max="30" step="1" class="short"><output id="rdTolV" class="cl"></output>
       </div>
-      <div class="cg only-c" data-for="swap">
+      <div class="cg only-c only-ca" data-for="swap" data-afor="swap">
         <span class="cl">비슷한 정도</span><input type="range" id="swTol" min="0" max="120" step="5" value="30" class="short"><output id="swTolV" class="cl"></output>
         <label class="ck"><input type="checkbox" id="swKeep" checked>명암 차이 살리기</label>
-        <label class="ck"><input type="checkbox" id="swAll">모든 레이어</label>
+        <label class="ck only-c"><input type="checkbox" id="swAll">모든 레이어</label><label class="ck only-a"><input type="checkbox" id="aswAll">이 동작 모든 장</label>
+      </div>
+      <div class="cg only-c only-ca flow" data-for="vpen vbrush vsel vshape" data-afor="vpen" id="vecBar">
+        <span class="seg mini only-c" id="vtShapeG" hidden><span class="seg mini" id="vtShape"><button type="button" data-v="line">직선</button><button type="button" data-v="rect">사각형</button><button type="button" data-v="ell">원</button></span></span><span class="cl">두께</span><div class="seg mini" id="vecW"><button type="button" data-v="0" title="선 없이 채우기만">없음</button><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button></div>
+        <label class="ck"><input type="checkbox" id="vecSnap">점을 칸 가운데에</label><span class="only-c"><label class="ck" id="vtLinkL" hidden title="끄면 누른 선 하나만 골라요. 켠 채로 Alt+클릭해도 하나만"><input type="checkbox" id="vtLink" checked>이어진 선도 같이</label><label class="ck"><input type="checkbox" id="vtFill">채우기(보조색)</label><label class="ck"><input type="checkbox" id="vtClosed">닫기</label><button class="sb" id="vtCol" type="button" title="고른 선에 주색(채우기는 보조색)">색 입히기</button><button class="sb" id="vtFront" type="button">맨 앞</button><button class="sb" id="vtBack" type="button">맨 뒤</button><button class="sb" id="vtDup" type="button" title="Ctrl+D">복제</button><button class="sb" id="vtDel" type="button" title="Delete">지우기</button><output class="cl" id="vtInfo"></output></span>
+        <button class="sb" id="vecEnd" type="button">선 끝내기</button>
+        <span class="cl" id="vecNote"></span>
+      </div>
+      <div class="cg only-a" data-afor="sel lasso wand" hidden>
+        <button class="sb" id="aSelAll" type="button" title="Ctrl+A">전체</button><button class="sb" id="aCopy" type="button" title="Ctrl+C">복사</button><button class="sb" id="aCut" type="button" title="Ctrl+X">잘라내기</button><button class="sb" id="aPaste" type="button" title="Ctrl+V · 복사한 자리 그대로">붙이기</button><button class="sb" id="aPasteAll" type="button" title="Ctrl+Shift+V">모든 장에 붙이기</button><button class="sb" id="aSelDel" type="button" title="Delete">지우기</button><button class="sb" id="aFlipH" type="button">좌우 뒤집기</button><button class="sb" id="aFlipV" type="button">상하 뒤집기</button><button class="sb" id="aSelNone" type="button" title="Esc">선택 풀기</button><button class="sb" id="aScale" type="button">크기…</button><button class="sb" id="aVec" type="button" title="고른 칸을 같은 모양의 벡터 레이어로">벡터로</button><button class="sb" id="aVecS" type="button" title="계단 모서리를 줄여서 벡터로">벡터로 (매끈)</button>
+        <label class="ck"><input type="checkbox" id="awCont" checked>마술봉: 이어진 곳만</label><output id="aSelInfo" class="cl" style="min-width:6em"></output>
       </div>
       <p class="ctxnote" id="edNote"></p>
       <div class="cg only-a">
@@ -157,7 +189,7 @@
       <button class="vb" id="bGrid" type="button" aria-pressed="true" title="격자 (#)">격자</button>
       <button class="vb" id="bThird" type="button" aria-pressed="true"><span id="bThirdT">원본</span></button>
       <button class="vb only-c" id="bCmp" type="button" aria-pressed="false" title="원본·적용 직전·버전과 좌우로 나눠 비교 (분할선을 끌어요)">비교</button>
-      <button class="vb only-c" id="bView" type="button" title="격자 간격·안내선·참고 이미지">보기 설정</button>
+      <button class="vb only-c only-ca" id="bView" type="button" title="격자 간격·안내선·참고 이미지">보기 설정</button>
       <button class="vb" id="bKeys" type="button" title="단축키 표와 바꾸기">단축키</button>
       <button class="vb only-a" id="bBones" type="button" aria-pressed="true">골격 선</button>
       <span class="sep"></span>
@@ -206,7 +238,20 @@
         <div class="ramp" id="ramp" aria-label="명암 단계"></div>
         <div class="row"><button class="sb" id="rampSave" type="button">이 명암 줄 저장</button></div>
         <div class="ramps" id="ramps"></div>
-        <p class="hint">주색을 가운데 두고 어두운 3단계(푸른빛 쪽)와 밝은 3단계(노란빛 쪽)를 만들어요. 줄 안의 색을 눌러도 기본색은 그대로예요.</p>
+        <p class="hint">주색을 가운데 두고 어두운 단계(푸른빛 쪽)와 밝은 단계(노란빛 쪽)를 자동으로 만들어요(휴 시프트). 줄 안의 색을 눌러도 기본색은 그대로예요.</p>
+        <details class="hsbox" id="hsBox"><summary>휴 시프트 설정</summary>
+          <div class="hsgrid">
+            <div class="f"><div class="lab"><span>단계 수 (어두운 쪽 · 밝은 쪽 각각)</span></div><div class="seg mini" id="hsN"><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5</button></div></div>
+            <h4>DARK · 어두운 쪽 (단계마다)</h4>
+            <div class="f"><div class="lab"><span>색조 Hue (푸른빛 쪽 °)</span><output id="hsDhV"></output></div><input type="range" id="hsDh" min="-30" max="30" step="1"></div><div class="f"><div class="lab"><span>채도 Sat (%)</span><output id="hsDsV"></output></div><input type="range" id="hsDs" min="-30" max="40" step="1"></div><div class="f"><div class="lab"><span>명도 Light (%)</span><output id="hsDlV"></output></div><input type="range" id="hsDl" min="2" max="30" step="1"></div><div class="f"><div class="lab"><span>가중치 Multiplier</span><output id="hsDmV"></output></div><input type="range" id="hsDm" min="50" max="200" step="5"></div>
+            <h4>LIGHT · 밝은 쪽 (단계마다)</h4>
+            <div class="f"><div class="lab"><span>색조 Hue (노란빛 쪽 °)</span><output id="hsLhV"></output></div><input type="range" id="hsLh" min="-30" max="30" step="1"></div><div class="f"><div class="lab"><span>채도 Sat (%)</span><output id="hsLsV"></output></div><input type="range" id="hsLs" min="-40" max="30" step="1"></div><div class="f"><div class="lab"><span>명도 Light (%)</span><output id="hsLlV"></output></div><input type="range" id="hsLl" min="2" max="30" step="1"></div>
+          </div>
+          <label class="ck big"><input type="checkbox" id="hsLink">캔버스에 칠한 같은 색과 연동 (값을 바꾸면 그림 속 램프 색도 같이 바뀌어요)</label>
+          <p class="note" id="hsLinkN"></p>
+          <div class="row"><button class="sb" id="hsReset" type="button">기본값으로</button></div>
+          <p class="hint">가중치가 1보다 크면 어두운 단계로 갈수록 변화가 커져요. 색조 값을 음수로 하면 반대쪽(어두운 쪽은 따뜻하게, 밝은 쪽은 차갑게)으로 돌아요.</p>
+        </details>
         <h3>내 팔레트</h3>
         <div class="row"><button class="sb" id="palsFromPic" type="button">그림 색 저장</button><button class="sb" id="palsFromRamp" type="button">명암 줄 저장</button><label class="sb upl">파일 불러오기<input type="file" id="palsFile" accept=".hex,.gpl,.txt,text/plain" hidden></label></div>
         <div id="palsList" class="palslist"></div><p class="note" id="palsEmpty">저장한 팔레트가 없어요. .hex·.gpl 파일도 불러올 수 있어요.</p>
@@ -238,10 +283,13 @@
         <ul class="lylist" id="lyList"></ul>
         <div class="lybar">
           <button class="sb" id="lyAdd" type="button" title="새 레이어">＋ 새로</button>
+          <button class="sb" id="lyAddVec" type="button" title="새 벡터 레이어">＋ 벡터</button>
           <button class="sb" id="lyDup" type="button">복제</button>
           <button class="sb" id="lyUp" type="button" aria-label="위로">▲</button>
           <button class="sb" id="lyDown" type="button" aria-label="아래로">▼</button>
           <button class="sb" id="lyMerge" type="button">아래로 합치기</button>
+          <button class="sb" id="dszOpen" type="button" title="고른 곳 또는 이 레이어의 도트를 원하는 크기로">도트 크기…</button>
+          <button class="sb" id="lyVec" type="button" title="고른 곳(없으면 이 레이어)을 같은 모양의 벡터 레이어로">도트 → 벡터</button>
           <button class="sb" id="lyDel" type="button">지우기</button>
         </div>
         <div class="lyprops" id="lyProps">
@@ -253,6 +301,29 @@
             <div class="row"><output id="lpMaskN" class="note"></output><button class="sb" id="lpMaskClear" type="button">가리기 모두 풀기</button><button class="sb" id="lpMaskApply" type="button">가린 칸 정말 지우기</button></div></div>
           <div class="row" id="lpGrpRow"><button class="sb" id="lpGroup" type="button">아래 레이어와 묶기</button><button class="sb" id="lpUngroup" type="button">묶음에서 빼기</button></div>
         </div>
+        <details class="vecbox" id="vecBox" open hidden><summary>벡터 레이어</summary>
+          <p class="note" id="vpInfo"></p>
+          <p class="hint" id="vpEmpty">벡터 펜(P)으로 캔버스를 눌러 선을 그려요.</p>
+          <div id="vpProps">
+            <div class="row"><input type="color" id="vpCol" aria-label="선 색"><button class="sb" id="vpUseCur" type="button">주색 쓰기</button><span class="cl">두께</span><div class="seg mini" id="vpW"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button></div></div>
+            <label class="ck"><input type="checkbox" id="vpPP">픽셀 퍼펙트 (ㄱ자 꺾임 없이 1칸 선)</label>
+            <label class="ck"><input type="checkbox" id="vpClosed">닫힌 선</label>
+            <div class="row"><label class="ck"><input type="checkbox" id="vpFill">속 채우기</label><input type="color" id="vpFillC" aria-label="채우기 색"><button class="sb" id="vpDel" type="button">이 선 지우기</button></div>
+          </div>
+          <h4>레이어 변형 (늘 새로 찍어서 뭉개지지 않아요)</h4>
+          <div class="f"><div class="lab"><span>회전</span><output id="vxRotV"></output></div><input type="range" id="vxRot" min="-180" max="180" step="1"></div><div class="f"><div class="lab"><span>크기</span><output id="vxSV"></output></div><input type="range" id="vxS" min="25" max="400" step="5"></div><div class="f"><div class="lab"><span>가로 이동</span><output id="vxXV"></output></div><input type="range" id="vxX" min="-32" max="32" step="1"></div><div class="f"><div class="lab"><span>세로 이동</span><output id="vxYV"></output></div><input type="range" id="vxY" min="-32" max="32" step="1"></div>
+          <div class="row"><button class="sb" id="vxReset" type="button">변형 초기화</button><button class="sb" id="vecBake" type="button" title="지금 모습 그대로 보통 픽셀 레이어로 바꿔요">픽셀로 굽기</button></div>
+          <h4>동작 파츠</h4>
+          <label class="ck big"><input type="checkbox" id="vaOn">동작 파츠로 쓰기 (애니메이션에서 장마다 따로 돌리고 옮겨요)</label>
+          <div id="vaOpts" class="row"><span class="cl">붙일 부위</span><select id="vaPart"><option value="">없음</option></select><select id="vaZ"><option value="front">그림 앞</option><option value="back">그림 뒤</option></select></div>
+        </details>
+        <details class="modbox" id="modBox" open><summary>모디파이어 <small class="note" id="modSum"></small></summary>
+          <p class="note" id="modFor"></p>
+          <div id="modTgtRow" hidden><div class="seg mini" id="modTgt" role="group" aria-label="모디파이어를 걸 곳"><button type="button" data-v="layer">이 레이어</button><button type="button" data-v="group">묶음 전체</button></div></div>
+          <div class="row"><button class="sb" id="modAddColor" type="button">＋ 색 수정</button><button class="sb" id="modAddOutline" type="button">＋ 외곽선</button><button class="sb" id="modBake" type="button" title="지금 보이는 결과를 칸에 써 넣고 모디파이어를 비워요">그림에 굽기</button></div>
+          <div id="modList" class="modlist"></div>
+          <p class="hint" id="modEmpty">원본 칸은 그대로 두고 보이는 결과에만 색 수정·외곽선을 걸어요. 체크로 켜고 끄고, 위에 있는 것부터 차례로 적용돼요. 그리거나 동작을 재생해도 바로 따라가요. 슬라이더를 두 번 누르면 처음 값으로 돌아가요.</p>
+        </details>
         <details class="mvsize"><summary>다른 크기로 옮기기</summary>
           <div class="row"><select id="mvN"><option value="32">32×32</option><option value="64">64×64</option><option value="128" selected>128×128</option></select><select id="mvAnchor"><option value="center">가운데</option><option value="bottom">바닥에 붙이기</option></select><button class="sb" id="mvGo" type="button">옮기기</button></div>
           <p class="hint">지금 보이는 그림을 늘리거나 줄이지 않고 다른 크기 캔버스에 새 레이어로 넣어요. 그 크기의 바탕은 숨겨 둬요(레이어 탭에서 다시 켤 수 있어요).</p>
@@ -369,7 +440,7 @@
       <button type="button" data-tab="pose" aria-pressed="true">자세</button>
       <button type="button" data-tab="face" aria-pressed="false">표정·효과</button>
       <button type="button" data-tab="anim" aria-pressed="false">동작</button>
-      <button type="button" data-tab="acol" aria-pressed="false">칸 고치기</button>
+      <button type="button" data-tab="acol" aria-pressed="false">칸·레이어</button>
     </div>
     <div class="tabbody only-a">
       <section class="pane" data-pane="pose">
@@ -379,6 +450,13 @@
           <button type="button" data-p="head"><span><i style="background:#ff3d7f"></i>머리</span></button><button type="button" data-p="body"><span><i style="background:#2f7bff"></i>몸</span></button><button type="button" data-p="armL"><span><i style="background:#ffb000"></i>왼팔</span></button><button type="button" data-p="armR"><span><i style="background:#ff6a00"></i>오른팔</span></button>
           <button type="button" data-p="legL"><span><i style="background:#16b77a"></i>왼다리</span></button><button type="button" data-p="legR"><span><i style="background:#7a4dff"></i>오른다리</span></button><button type="button" data-p="earL" data-ear><span><i style="background:#e040fb"></i>왼귀</span></button><button type="button" data-p="earR" data-ear><span><i style="background:#00b8d4"></i>오른귀</span></button>
         </div>
+        <details class="vabox" id="vaBox" open hidden><summary>벡터 파츠 (이 장)</summary>
+          <div class="row"><select id="vaL" aria-label="벡터 파츠"></select></div>
+          <div class="f"><div class="lab"><span>회전</span><output id="vaRotV"></output></div><input type="range" id="vaRot" min="-180" max="180" step="1"></div><div class="f"><div class="lab"><span>크기</span><output id="vaSV"></output></div><input type="range" id="vaS" min="25" max="300" step="5"></div><div class="f"><div class="lab"><span>가로 이동</span><output id="vaXV"></output></div><input type="range" id="vaX" min="-32" max="32" step="0.5"></div><div class="f"><div class="lab"><span>세로 이동</span><output id="vaYV"></output></div><input type="range" id="vaY" min="-32" max="32" step="0.5"></div>
+          <p class="note" id="vaKeys"></p>
+          <div class="row"><button class="sb" id="vaKeyDel" type="button">이 장 키 지우기</button><button class="sb" id="vaKeyAll" type="button">키 모두 지우기</button></div>
+          <p class="hint">값을 바꾼 장이 키가 되고, 키 사이 장은 자동으로 이어져요. 슬라이더를 두 번 누르면 처음 값으로 돌아가요.</p>
+        </details>
         <div class="posegrid">
           <div class="dpad" id="dpad">
             <span></span><button type="button" data-d="0,-1" aria-label="위로 한 칸">↑</button><span></span>
@@ -414,10 +492,24 @@
         <div class="row"><button class="sb" id="aNew" type="button">새 동작</button><button class="sb" id="aDup" type="button">이 동작 복제</button><button class="sb" id="aDel" type="button">기본값으로</button></div>
         <div class="f"><div class="lab"><span>이 장 길이</span><output id="fDurV"></output></div><input type="range" id="fDur" min="40" max="1000" step="10"></div>
         <div class="row"><button class="sb" id="aFast" type="button">전체 빠르게</button><button class="sb" id="aSlow" type="button">전체 느리게</button></div>
+        <h3>이 동작 저장</h3>
+        <p class="note" id="asInfo"></p>
+        <div class="row"><span class="cl">배율</span><div class="seg mini" id="asK"><button type="button" data-v="1">1×</button><button type="button" data-v="2">2×</button><button type="button" data-v="4">4×</button><button type="button" data-v="8">8×</button></div></div>
+        <div class="row"><button class="sb" id="asGif" type="button">GIF</button><button class="sb" id="asPng" type="button">가로 줄 PNG</button><button class="sb" id="asFile" type="button" title="장·레이어·표정을 그대로 담은 파일. 다른 작업에서 불러올 수 있어요">동작 파일</button></div>
+        <div class="row"><button class="sb" id="asOpen" type="button">동작 파일 불러오기…</button><input type="file" id="asIn" accept=".json,application/json" hidden><button class="sb" id="asZip" type="button">모든 동작 따로 저장 (ZIP)</button></div>
+        <p class="hint">GIF·PNG는 미리보기 그대로(위치 옮김·효과·레이어 포함)예요. 동작 파일을 다른 캐릭터 작업에서 불러오면 같은 움직임을 새 동작으로 더해요.</p>
       </section>
 
       <section class="pane" data-pane="acol">
-        <p class="hint">왼쪽 도구에서 연필·지우개·스포이드를 고르면 캔버스에서 이 장의 칸만 고쳐요. 다른 장에는 영향이 없어요.</p>
+        <h3>레이어</h3>
+        <ul class="lylist" id="alList" aria-label="애니메이션 레이어"></ul>
+        <div class="row"><button class="sb" id="alAdd" type="button">+ 레이어</button><button class="sb" id="alUp" type="button" aria-label="레이어 위로">▲ 위로</button><button class="sb" id="alDn" type="button" aria-label="레이어 아래로">▼ 아래로</button><button class="sb" id="alDel" type="button">지우기</button></div>
+        <div class="f"><div class="lab"><span>불투명도</span><output id="alOpV"></output></div><input type="range" id="alOp" min="0" max="100" step="5" aria-label="레이어 불투명도"></div>
+        <label class="ck"><input type="checkbox" id="alSh">모든 장 공통 (한 번 그리면 모든 장에 보여요)</label>
+        <div class="row"><button class="sb" id="alCopy" type="button">이 장 그림을 모든 장에 복사</button><button class="sb" id="alAddVec" type="button">+ 벡터 레이어</button><button class="sb" id="alBake" type="button">픽셀로 굽기</button></div>
+        <div class="row"><button class="sb" id="aAdj" type="button">색 조정…</button><button class="sb" id="aDsz" type="button">도트 크기…</button></div>
+        <div id="aModSlot"></div>
+        <p class="hint">캐릭터보다 위에 있는 레이어는 앞에, 아래에 있는 레이어는 뒤에 그려요. 연필·지우개는 고른 레이어에 칠하고, 캐릭터를 고르면 예전처럼 이 장의 캐릭터 칸을 고쳐요.</p>
         <p class="note" id="fpInfo"></p>
         <div class="row"><button class="sb" id="fpClear" type="button">이 장 고친 칸 지우기</button></div>
         <h3>그림에 쓴 색</h3>
@@ -466,6 +558,20 @@
     <h3>색 균형</h3><div class="f"><div class="lab"><span>청록 ↔ 빨강</span><output id="aj_crV"></output></div><input type="range" id="aj_cr" min="-100" max="100" step="1" value="0"></div><div class="f"><div class="lab"><span>자홍 ↔ 초록</span><output id="aj_cgV"></output></div><input type="range" id="aj_cg" min="-100" max="100" step="1" value="0"></div><div class="f"><div class="lab"><span>노랑 ↔ 파랑</span><output id="aj_cbV"></output></div><input type="range" id="aj_cb" min="-100" max="100" step="1" value="0"></div>
     <h3>밝기 곡선</h3><div class="f"><div class="lab"><span>어두운 곳</span><output id="aj_csV"></output></div><input type="range" id="aj_cs" min="-100" max="100" step="1" value="0"></div><div class="f"><div class="lab"><span>중간</span><output id="aj_cmV"></output></div><input type="range" id="aj_cm" min="-100" max="100" step="1" value="0"></div><div class="f"><div class="lab"><span>밝은 곳</span><output id="aj_chV"></output></div><input type="range" id="aj_ch" min="-100" max="100" step="1" value="0"></div>
     <div class="row"><button class="btn pri" id="ajOk" type="button">적용</button><button class="btn" id="ajCancel" type="button">취소</button><button class="btn" id="ajReset" type="button">막대 처음으로</button></div>
+  </div>
+</div>
+<!-- 도트 크기 -->
+<div class="ov dock" id="dsz" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="dszT">
+    <div class="shead"><h2 id="dszT">도트 크기 바꾸기</h2><span class="sp"></span><button class="ib" type="button" data-close aria-label="닫기">✕</button></div>
+    <p class="hint">대상: <b id="dszTarget"></b>. 칸을 섞지 않고 가까운(많은) 칸 색을 가져와서 도트가 흐려지지 않아요. 가운데 자리는 그대로예요.</p>
+    <div class="seg wrap" id="dszTgt"><button type="button" data-v="sel">고른 곳</button><button type="button" data-v="layer">이 레이어</button><button type="button" data-v="all">모든 레이어</button></div>
+    <div class="f"><div class="lab"><span>크기</span><output id="dszPV"></output></div><input type="range" id="dszP" min="10" max="400" step="5" value="100" aria-label="크기 %"></div>
+    <div class="row" id="dszPre"><button class="sb" type="button" data-p="25">25%</button><button class="sb" type="button" data-p="50">50%</button><button class="sb" type="button" data-p="75">75%</button><button class="sb" type="button" data-p="150">150%</button><button class="sb" type="button" data-p="200">200%</button><button class="sb" type="button" data-p="300">300%</button></div>
+    <div class="row"><span class="cl">가로</span><input type="number" class="txt num" id="dszW" min="1" aria-label="가로 칸 수"><span class="cl">세로</span><input type="number" class="txt num" id="dszH" min="1" aria-label="세로 칸 수"><label class="ck"><input type="checkbox" id="dszLock" checked>비율 유지</label></div>
+    <label class="ck"><input type="checkbox" id="dszLine" checked>줄일 때 선 살리기 (가장 어두운 색을 먼저 남겨요)</label>
+    <p class="note" id="dszOut"></p>
+    <div class="row"><button class="btn pri" id="dszOk" type="button">적용</button><button class="btn" id="dszCancel" type="button">취소</button></div>
   </div>
 </div>
 <!-- 색상만 정리 -->
@@ -526,6 +632,51 @@
   </div>
 </div>
 <!-- 내보내기 -->
+<div class="ov wsov" id="ws" hidden>
+  <div class="wsbox" role="dialog" aria-modal="true" aria-labelledby="wsT">
+    <header class="wshead"><h2 id="wsT">작업 공간</h2>
+      <div class="seg" id="wsTools" aria-label="작업 공간 도구">
+        <button type="button" data-t="move" title="옮기기 (V)">옮기기</button><button type="button" data-t="hand" title="화면 옮기기 (H, Space)">손</button><button type="button" data-t="slice" title="슬라이스 (K)">슬라이스</button><button type="button" data-t="tile" title="타일 등록 (T)">타일 등록</button><button type="button" data-t="draw" title="그리기·타일 놓기 (B)">그리기</button><button type="button" data-t="erase" title="지우기 (E)">지우기</button><button type="button" data-t="pick" title="스포이드 (I)">스포이드</button>
+      </div>
+      <span class="wscol" id="wsCol" title="주색"></span>
+      <button class="sb" id="wsUndo" type="button" aria-label="되돌리기">↶</button><button class="sb" id="wsRedo" type="button" aria-label="다시 하기">↷</button>
+      <button class="sb" id="wsPlay" type="button" aria-pressed="true">❚❚ 멈춤</button><button class="sb" id="wsFit" type="button">전체 보기</button><output id="wsZ" class="note"></output>
+      <span class="sp"></span><button class="ib" id="wsClose" type="button" aria-label="닫기">✕</button>
+    </header>
+    <div class="wsmain">
+      <div class="wscanvas"><canvas id="wsC"></canvas><p class="wshint" id="wsHint"></p></div>
+      <aside class="wsside">
+        <div class="tabs" id="wsTabs" role="tablist"><button type="button" data-tab="bd" aria-pressed="true">보드</button><button type="button" data-tab="sl" aria-pressed="false">슬라이스 · 내보내기</button><button type="button" data-tab="tl" aria-pressed="false">타일 · 레벨</button></div>
+        <section class="pane on" data-wpane="bd">
+          <h3>보드 더하기</h3>
+          <div class="row"><button class="sb" id="wsAddCur" type="button">＋ 지금 그림</button></div>
+          <div class="row"><select id="wsAnim" aria-label="동작"></select><button class="sb" id="wsAddAnim" type="button">＋ 동작</button></div>
+          <div class="row"><select id="wsWork" aria-label="다른 작업"></select><select id="wsWorkN" aria-label="크기"><option>32</option><option selected>64</option><option>128</option></select><button class="sb" id="wsAddWork" type="button">＋ 다른 작업</button></div>
+          <div class="row"><input type="number" id="wsPixW" value="32" min="4" max="256" aria-label="가로"><span class="cl">×</span><input type="number" id="wsPixH" value="32" min="4" max="256" aria-label="세로"><button class="sb" id="wsAddPix" type="button">＋ 빈 텍스처</button></div>
+          <div class="row"><input type="number" id="wsMapW" value="20" min="1" max="64" aria-label="가로 칸"><span class="cl">×</span><input type="number" id="wsMapH" value="12" min="1" max="64" aria-label="세로 칸"><span class="cl">칸</span><select id="wsMapG" aria-label="칸 크기"><option value="8">8px</option><option value="16" selected>16px</option><option value="32">32px</option></select><button class="sb" id="wsAddMap" type="button">＋ 레벨</button></div>
+          <h3>보드</h3><ul class="wslist" id="wsBoards"></ul><p class="note" id="wsBoardsEmpty">보드가 없어요.</p>
+          <p class="hint">한 작업 안에 캐릭터·동작·텍스처·레벨을 마음대로 놓아요. 다른 작업의 그림은 그 작업에 저장된 모습으로 보여요.</p>
+        </section>
+        <section class="pane" data-wpane="sl" hidden>
+          <div class="row"><button class="btn pri" id="wsZip" type="button">모두 내보내기 (ZIP)</button></div>
+          <ul class="wslist" id="wsSlices"></ul><p class="note" id="wsSlicesEmpty">슬라이스 도구(K)로 보드 위를 끌어 내보낼 영역을 만들어요.</p>
+          <p class="hint">움직이는 보드(동작·애니메이션 타일이 있는 레벨)는 GIF나 시트로, 나머지는 PNG로 내보내요. 배율은 정수배라 픽셀이 그대로예요.</p>
+        </section>
+        <section class="pane" data-wpane="tl" hidden>
+          <h3>타일 등록</h3>
+          <div class="row"><span class="cl">칸</span><select id="wsTileGrid"><option value="8">8</option><option value="16" selected>16</option><option value="32">32</option></select><span class="cl">장 수</span><input type="number" id="wsTileN" value="1" min="1" max="16" aria-label="애니메이션 장 수"><span class="cl">장마다</span><input type="number" id="wsTileD" value="150" min="40" max="2000" step="10" aria-label="장 길이 ms"><span class="cl">ms</span></div>
+          <p class="hint">타일 등록 도구(T)로 그림 위를 끌어요. 장 수가 2 이상이면 오른쪽으로 이어진 같은 크기 칸들을 차례로 넘기는 애니메이션 타일이 돼요. 동작 보드에서 고르면 동작 그대로 움직여요.</p>
+          <h3>모든 타일</h3><ul class="tiles" id="wsTiles"></ul><p class="note" id="wsTilesEmpty">아직 타일이 없어요.</p>
+          <div class="row"><span class="cl">돌리기</span><div class="seg mini" id="wsRot"><button type="button" data-v="0">0°</button><button type="button" data-v="90">90°</button><button type="button" data-v="180">180°</button><button type="button" data-v="270">270°</button></div></div>
+          <div class="row"><span class="cl">크기</span><div class="seg mini" id="wsScale"><button type="button" data-v="1">1×</button><button type="button" data-v="2">2×</button><button type="button" data-v="3">3×</button><button type="button" data-v="4">4×</button></div><label class="ck"><input type="checkbox" id="wsFlip">좌우 뒤집기</label><button class="sb" id="wsTileDel" type="button">타일 지우기</button></div>
+          <div id="wsMapBox" hidden><h3>레벨 레이어 · <span id="wsMapName"></span></h3><ul class="wslist" id="wsMapLy"></ul>
+            <div class="row"><button class="sb" id="wsLyAdd" type="button">＋ 레이어</button><button class="sb" id="wsLyUp" type="button" aria-label="위로">▲</button><button class="sb" id="wsLyDown" type="button" aria-label="아래로">▼</button><button class="sb" id="wsLyDel" type="button">지우기</button></div>
+            <p class="hint">고른 레이어에 타일을 놓아요(그리기 B). R = 90° 돌리기, F = 뒤집기, 오른쪽 버튼 = 지우기. 위 레이어가 앞에 보여요.</p></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</div>
 <div class="ov" id="ex" hidden>
   <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="exT">
     <div class="shead"><h2 id="exT">내보내기</h2><button class="ib" type="button" data-close aria-label="닫기">✕</button></div>
@@ -566,7 +717,9 @@
         <div class="f"><span class="lab">여는 방법</span>
           <div class="seg wrap" id="impMode"><button type="button" data-v="keep">그대로 열기</button><button type="button" data-v="tidy">색상만 정리</button><button type="button" data-v="conv">도트로 변환</button></div>
           <p class="hint" id="impModeHint"></p></div>
-        <div class="f"><span class="lab">출력 크기</span><div class="seg" id="impN"><button type="button" data-n="32">32×32</button><button type="button" data-n="64">64×64</button><button type="button" data-n="128">128×128</button></div></div>
+        <div class="f"><span class="lab">캔버스 크기</span><div class="seg wrap" id="impN"><button type="button" data-n="32">32×32</button><button type="button" data-n="64">64×64</button><button type="button" data-n="128">128×128</button><button type="button" data-n="orig" id="impOrig">원본 크기</button><button type="button" data-n="custom">직접 지정</button></div>
+          <div id="impCustom" hidden><div class="row"><span class="cl">가로</span><input type="number" class="num" id="impCW" min="1" max="256"><span class="cl">세로</span><input type="number" class="num" id="impCH" min="1" max="256"><span class="cl" id="impAncL">놓을 자리</span><div class="anc" id="impAnc"><button type="button" data-x="0" data-y="0" aria-label="놓을 자리 1"></button><button type="button" data-x="1" data-y="0" aria-label="놓을 자리 2"></button><button type="button" data-x="2" data-y="0" aria-label="놓을 자리 3"></button><button type="button" data-x="0" data-y="1" aria-label="놓을 자리 4"></button><button type="button" data-x="1" data-y="1" aria-label="놓을 자리 5"></button><button type="button" data-x="2" data-y="1" aria-label="놓을 자리 6"></button><button type="button" data-x="0" data-y="2" aria-label="놓을 자리 7"></button><button type="button" data-x="1" data-y="2" aria-label="놓을 자리 8"></button><button type="button" data-x="2" data-y="2" aria-label="놓을 자리 9"></button></div></div></div>
+          <p class="hint" id="impNHint"></p></div>
         <div id="impConv">
           <label class="ck"><input type="checkbox" id="impRaw">이미 도트 그림이에요 (색을 섞지 않고 픽셀 그대로 칸에 옮기기)</label>
           <label class="ck" id="impRawFxRow"><input type="checkbox" id="impRawFx">도트에도 색 줄이기·보정 쓰기</label>
@@ -581,6 +734,18 @@
   </div>
 </div>
 <!-- 크기 바꾸기: 지금 크기에 그린 게 있고 새 크기는 비었을 때 -->
+<div class="ov" id="cvs" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cvsT">
+    <div class="shead"><h2 id="cvsT">캔버스 크기</h2><button class="ib" type="button" data-close aria-label="닫기">✕</button></div>
+    <p class="hint">그림을 늘이거나 줄이지 않고, 기준점에 맞춰 캔버스를 넓히거나 잘라요. 가로·세로는 1~256칸까지 자유롭게 정해요.</p>
+    <div class="row"><span class="cl">가로</span><input type="number" class="num" id="cvW" min="1" max="256"><span class="cl">세로</span><input type="number" class="num" id="cvH" min="1" max="256"></div>
+    <div class="row cvpre" id="cvPre"><button class="sb" type="button" data-v="16x16">16×16</button><button class="sb" type="button" data-v="24x24">24×24</button><button class="sb" type="button" data-v="32x32">32×32</button><button class="sb" type="button" data-v="48x48">48×48</button><button class="sb" type="button" data-v="64x64">64×64</button><button class="sb" type="button" data-v="96x96">96×96</button><button class="sb" type="button" data-v="128x128">128×128</button><button class="sb" type="button" data-v="160x144">160×144</button><button class="sb" type="button" data-v="256x224">256×224</button><button class="sb" type="button" data-v="64x32">64×32</button><button class="sb" type="button" data-v="32x48">32×48</button></div>
+    <div class="row"><span class="cl">기준점</span><div class="anc" id="cvAnc"><button type="button" data-x="0" data-y="0" aria-label="기준점 1"></button><button type="button" data-x="1" data-y="0" aria-label="기준점 2"></button><button type="button" data-x="2" data-y="0" aria-label="기준점 3"></button><button type="button" data-x="0" data-y="1" aria-label="기준점 4"></button><button type="button" data-x="1" data-y="1" aria-label="기준점 5"></button><button type="button" data-x="2" data-y="1" aria-label="기준점 6"></button><button type="button" data-x="0" data-y="2" aria-label="기준점 7"></button><button type="button" data-x="1" data-y="2" aria-label="기준점 8"></button><button type="button" data-x="2" data-y="2" aria-label="기준점 9"></button></div></div>
+    <p class="note" id="cvInfo"></p>
+    <div id="cvWarn" hidden><p class="note warn">그 크기 칸에 이미 그린 그림이 있어요. 바꾸면 그 그림 위에 덮어써요(되돌리기로 돌아갈 수 있어요).</p><label class="ck"><input type="checkbox" id="cvOver">덮어써도 괜찮아요</label></div>
+    <div class="row"><button class="btn pri" id="cvGo" type="button">바꾸기</button><button class="btn" type="button" data-close>취소</button></div>
+  </div>
+</div>
 <div class="ov" id="nAsk" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nAskT">
     <h2 id="nAskT">크기를 바꿀까요?</h2>
@@ -607,11 +772,11 @@
     <button type="button" data-act="reduce">색 줄이기</button><button type="button" data-act="adjust">색 조정</button><button type="button" data-act="outline">외곽선 두르기</button><button type="button" data-act="layer">새 레이어로 떼어 내기</button>
     <button type="button" data-act="invert">선택 반전</button><button type="button" data-act="none">선택 풀기</button>
     <button type="button" data-act="grow">1칸 넓히기</button><button type="button" data-act="shrink">1칸 줄이기</button><button type="button" data-act="save">선택 저장</button><button type="button" data-act="cropOut">선택 밖 지우기</button>
-    <button type="button" data-act="protect">보호하기</button><button type="button" data-act="unprotect">보호 풀기</button><button type="button" data-act="tidy">색상만 정리</button>
+    <button type="button" data-act="protect">보호하기</button><button type="button" data-act="unprotect">보호 풀기</button><button type="button" data-act="tidy">색상만 정리</button><button type="button" data-act="vecExact" title="같은 색 덩어리마다 채운 벡터 선으로. 찍으면 원래 도트와 똑같아요">벡터로 (모양 그대로)</button><button type="button" data-act="vecSmooth" title="계단 모서리를 줄여 키우거나 돌릴 때 매끈해요">벡터로 (매끈하게)</button>
   </div>
   <details class="smx" id="xfOpt"><summary>모양 바꾸기 (돌리기·크기·기울이기)</summary>
     <div class="smgrid"><button type="button" data-act="rotL">왼쪽으로 90°</button><button type="button" data-act="rotR">오른쪽으로 90°</button><button type="button" data-act="rot180">반 바퀴</button>
-    <button type="button" data-act="up2">2배로 키우기</button><button type="button" data-act="down2">반으로 줄이기</button><button type="button" data-act="skewL">왼쪽으로 기울이기</button><button type="button" data-act="skewR">오른쪽으로 기울이기</button></div>
+    <button type="button" data-act="up2">2배로 키우기</button><button type="button" data-act="down2">반으로 줄이기</button><button type="button" data-act="skewL">왼쪽으로 기울이기</button><button type="button" data-act="skewR">오른쪽으로 기울이기</button><button type="button" data-act="scaleFree">크기 자유롭게…</button></div>
     <p class="hint">칸을 섞지 않고 옮기기만 해서 도트가 흐려지지 않아요.</p>
   </details>
   <div class="smtone">
@@ -639,11 +804,23 @@
 <script src="js/tone.js"></script>
 <script src="js/brushprev.js"></script>
 <script src="js/layers2.js"></script>
+<script src="js/mods.js"></script>
+<script src="js/hueshift.js"></script>
+<script src="js/vector.js"></script>
+<script src="js/vanim.js"></script>
+<script src="js/alayers.js"></script>
+<script src="js/gifzip.js"></script>
+<script src="js/space.js"></script>
+<script src="js/canvas.js"></script>
 <script src="js/selx.js"></script>
 <script src="js/adjust.js"></script>
 <script src="js/grad.js"></script>
 <script src="js/pals.js"></script>
 <script src="js/viewx.js"></script>
+<script src="js/apaint.js"></script>
+<script src="js/asave.js"></script>
+<script src="js/dscale.js"></script>
+<script src="js/vtools.js"></script>
 <script src="js/input.js"></script>
 <script src="js/flow.js"></script>
 <script src="js/fx.js"></script>
