@@ -77,7 +77,9 @@ function ensureSize(n){if(!SIZES.includes(n)){SIZES.push(n);SIZES.sort((a,b)=>a-
 function resetSizes(){for(const n of SIZES.slice())if(!STD.includes(n)){delete editsBy[n];delete undoBy[n];delete rigBy[n];delete lyBy[n];delete protBy[n]}SIZES.length=0;SIZES.push(...STD)}
 /* 쓸 수 있는 영역(가로·세로)과 이름표 */
 const rectOf=n=>{const r=lyBy[n]&&lyBy[n].rect;return r?[clamp(r.w,1,n),clamp(r.h,1,n)]:[n,n]};
-const cwh=()=>rectOf(N);
+/* rectOverride: 불러오기 창 미리보기처럼 잠깐 다른 영역으로 계산할 때 */
+let rectOverride=null,rectNext=null;/* rectNext: 새 이미지를 지금 작업에 넣을 때 정할 영역 */
+const cwh=()=>rectOverride||rectOf(N);
 const szL=n=>rectOf(n).join('×');
 /* fin(N×N)을 쓸 수 있는 영역만큼 잘라요(내보내기용) */
 function cropFin(px){const [w,h]=cwh();px=px||fin;if(w===N&&h===N)return new Uint8ClampedArray(px);const o=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)o.set(px.subarray(y*N*4,(y*N+w)*4),y*w*4);return o}

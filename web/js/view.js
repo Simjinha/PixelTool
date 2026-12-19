@@ -1,6 +1,8 @@
 /* ---------- pipeline ---------- */
 /* 변환 한 번(지금 N·S·src 기준). out에 결과를 쓰고, 그림 상자(bb)와 그대로 옮긴 배율(ex)을 돌려줘요. 불러오기 창의 미리보기도 이걸 써요. */
-function convertInto(out){
+function convertInto(out){const [cw0,ch0]=cwh();if((cw0<N||ch0<N)&&!(S.raw&&S.exact&&!S.rawFx))return convertRect(out,cw0,ch0);return convertSq(out)}
+/* 정사각 칸 전체(N×N)에 변환 */
+function convertSq(out){
  const d=new Uint8ClampedArray(src.data);
  bgFound=S.bg?removeBg(d,src.w,src.h):null;
  const bb=bbox(d,src.w,src.h);
@@ -23,6 +25,14 @@ function run(){
  ls.set('dot32:set',JSON.stringify(S));
  if(typeof syncFlow==='function')syncFlow();
 }
+/* 가로·세로가 다른 캔버스: 쓸 영역(w×h)에 들어가는 가장 큰 정사각 크기로 변환한 뒤, 그림을 영역 가운데(바닥 맞춤이면 아래)에 놓아요. */
+function convertRect(out,w,h){const N0=N,ro=rectOverride;let n=Math.max(w,h),res=null,tmp=null,bb=null;
+ try{rectOverride=null;for(let k=0;k<5;k++){N=n;tmp=new Uint8ClampedArray(n*n*4);res=convertSq(tmp);bb=null;let x0=n,y0=n,x1=-1,y1=-1;for(let i=0;i<n*n;i++)if(tmp[i*4+3]){const x=i%n,y=(i/n)|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  if(x1<0)break;bb={x0,y0,w:x1-x0+1,h:y1-y0+1};if(bb.w<=w&&bb.h<=h)break;const nn=Math.max(4,Math.floor(n*Math.min(w/bb.w,h/bb.h)));if(nn>=n)break;n=nn}}
+ finally{N=N0;rectOverride=ro}
+ convXf=null;if(!bb)return res;const pad=Math.min(padN(),Math.max(0,h-bb.h)),ox=Math.floor((w-bb.w)/2),oy=S.align==='bottom'?Math.max(0,h-bb.h-pad):Math.floor((h-bb.h)/2);
+ for(let y=0;y<bb.h;y++)for(let x=0;x<bb.w;x++){const X=ox+x,Y=oy+y;if(X>=w||Y>=h)continue;const q=((bb.y0+y)*n+bb.x0+x)*4;out.set(tmp.subarray(q,q+4),(Y*N+X)*4)}
+ return res}
 let raf=0;const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(run)};
 function commit(){
  fin=new Uint8ClampedArray(N*N*4);
@@ -39,6 +49,7 @@ function commit(){
  rigDirty=true;
  if(mode==='anim')refreshAnim();else{render();if(mode==='rig')drawStage()}
  ls.set('dot32:sprite'+N,spriteJSON());
+ if(typeof renderSizes==='function')renderSizes();
 }
 
 /* ---------- drawing ---------- */

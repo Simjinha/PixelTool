@@ -135,7 +135,7 @@ function setSrc(im,name,sample,keep){
  if(sample){srcPx=null;srcFile=null;srcInfo=null}
  srcName=name;isSample=sample;srcVer++;
  $('fname').textContent=(sample?'예시 이미지 (직접 그린 2등신 캐릭터) · ':name+' · 원본 ')+iw+'×'+ih+(!sample&&srcInfo?(srcInfo.transparent?' · 투명 배경':' · 불투명 배경'):'');
- if(!keep){dropFloat();sel=null;for(const n of SIZES){editsBy[n].clear();undoBy[n].length=0;rigBy[n]=null;lyBy[n]=newLy();protBy[n].clear()}redoSt=[];ly=lyBy[N];R=null;if(typeof convEnd==='function')convEnd()}
+ if(!keep){dropFloat();sel=null;for(const n of SIZES){editsBy[n].clear();undoBy[n].length=0;rigBy[n]=null;lyBy[n]=newLy();protBy[n].clear()}redoSt=[];ly=lyBy[N];if(rectNext){ly.rect={...rectNext}}rectNext=null;R=null;if(typeof convEnd==='function')convEnd()}
  run();saveSoon();
 }
 /* 그림 부분(불투명)의 긴 변이 160픽셀 이하면 이미 도트 그림으로 봐요. 이런 그림을 다시 칸에 나눠 색을 고르면 선이 두꺼워지고 밝은 색이 빠져요. */
