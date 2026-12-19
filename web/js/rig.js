@@ -157,7 +157,7 @@ function buildFrame(fr){
  if(fr.px&&fr.px.d){const f=N/fr.px.n,u=Math.max(1,f);for(const key in fr.px.d){const [x0,y0]=key.split(',').map(Number),c=fr.px.d[key],cc=c?unhex(c):null;
   for(let a=0;a<u;a++)for(let bb=0;bb<u;bb++){const x=Math.floor(x0*f)+bb,y=Math.floor(y0*f)+a;if(x<0||y<0||x>=N||y>=N)continue;const q=(y*N+x)*4;if(cc){out[q]=cc[0];out[q+1]=cc[1];out[q+2]=cc[2];out[q+3]=255;if(!ids[y*N+x])ids[y*N+x]=PARTS.indexOf('body')+1}else{out[q+3]=0;ids[y*N+x]=0}}}}
  if(typeof vecFrame==='function')vecFrame(fr,out,ids);
- return{px:out,ids};
+ return typeof alCompose==='function'?alCompose(fr,{px:out,ids}):{px:out,ids};
 }
 function composite(fr,withFx=true){
  const s=sc(),m=6*s,V=N+2*m,B=buildFrame(fr),rt=fr.root||[0,0],ox=m+Math.round(rt[0]*s),oy=m+Math.round(rt[1]*s),out=new Uint8ClampedArray(V*V*4),oid=new Uint8Array(V*V);

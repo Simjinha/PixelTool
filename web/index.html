@@ -415,7 +415,7 @@
       <button type="button" data-tab="pose" aria-pressed="true">자세</button>
       <button type="button" data-tab="face" aria-pressed="false">표정·효과</button>
       <button type="button" data-tab="anim" aria-pressed="false">동작</button>
-      <button type="button" data-tab="acol" aria-pressed="false">칸 고치기</button>
+      <button type="button" data-tab="acol" aria-pressed="false">칸·레이어</button>
     </div>
     <div class="tabbody only-a">
       <section class="pane" data-pane="pose">
@@ -470,7 +470,13 @@
       </section>
 
       <section class="pane" data-pane="acol">
-        <p class="hint">왼쪽 도구에서 연필·지우개·스포이드를 고르면 캔버스에서 이 장의 칸만 고쳐요. 다른 장에는 영향이 없어요.</p>
+        <h3>레이어</h3>
+        <ul class="lylist" id="alList" aria-label="애니메이션 레이어"></ul>
+        <div class="row"><button class="sb" id="alAdd" type="button">+ 레이어</button><button class="sb" id="alUp" type="button" aria-label="레이어 위로">▲ 위로</button><button class="sb" id="alDn" type="button" aria-label="레이어 아래로">▼ 아래로</button><button class="sb" id="alDel" type="button">지우기</button></div>
+        <div class="f"><div class="lab"><span>불투명도</span><output id="alOpV"></output></div><input type="range" id="alOp" min="0" max="100" step="5" aria-label="레이어 불투명도"></div>
+        <label class="ck"><input type="checkbox" id="alSh">모든 장 공통 (한 번 그리면 모든 장에 보여요)</label>
+        <div class="row"><button class="sb" id="alCopy" type="button">이 장 그림을 모든 장에 복사</button></div>
+        <p class="hint">캐릭터보다 위에 있는 레이어는 앞에, 아래에 있는 레이어는 뒤에 그려요. 연필·지우개는 고른 레이어에 칠하고, 캐릭터를 고르면 예전처럼 이 장의 캐릭터 칸을 고쳐요.</p>
         <p class="note" id="fpInfo"></p>
         <div class="row"><button class="sb" id="fpClear" type="button">이 장 고친 칸 지우기</button></div>
         <h3>그림에 쓴 색</h3>
@@ -755,6 +761,7 @@
 <script src="js/hueshift.js"></script>
 <script src="js/vector.js"></script>
 <script src="js/vanim.js"></script>
+<script src="js/alayers.js"></script>
 <script src="js/gifzip.js"></script>
 <script src="js/space.js"></script>
 <script src="js/canvas.js"></script>

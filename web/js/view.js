@@ -268,7 +268,7 @@ function syncInspector(){
  for(const b of $('fMouthS').children)b.setAttribute('aria-pressed',String(b.dataset.v===(fr.mouth||'')));
  $('fBlush').checked=!!fr.blush;
  syncFace(fr);
- {const n=fr.px&&fr.px.d?Object.keys(fr.px.d).length:0;$('fpInfo').textContent=n?`이 장에서 고친 칸 ${n}개`:'이 장에서 고친 칸 없음';$('fpClear').disabled=!n;
+ {renderAL();
   palButtons($('fpPal'),[...colorsOf(fin).keys()].sort((x,y)=>luma(unhex(x))-luma(unhex(y))));
   for(const b of document.querySelectorAll('.tb[data-a]'))b.setAttribute('aria-pressed',String(b.dataset.a===aTool));}
  $('fFx').value=fr.fx||'';
@@ -277,7 +277,7 @@ function syncInspector(){
  {const a=curA();$('poseFr').textContent=`${fi%a.frames.length+1} / ${a.frames.length}장 · ${a.frames[fi%a.frames.length].d}ms`}
  $('fReset').disabled=!OFFKEYS.some(k=>fr[k])&&!fr.rot;$('jReset').disabled=!(rigBy[N]&&rigBy[N].joints&&Object.keys(rigBy[N].joints).length);
  $('fineL').hidden=N===32||aTool!=='pose';
- $('aNote').textContent=aTool==='pose'?'부위를 끌어 옮기고, 관절(큰 점)·뼈대 끝(작은 점)을 끌어 관절 자리와 회전을 바꿔요. Space를 누른 채 끌면 화면이 움직여요.':aTool==='pick'?'누르면 그 색을 주색으로, 오른쪽 버튼은 보조색으로 골라요.':'이 장의 칸만 고쳐요. 오른쪽 버튼은 보조색이에요. 다른 장에는 영향이 없어요.';
+ $('aNote').textContent=aTool==='pose'?'부위를 끌어 옮기고, 관절(큰 점)·뼈대 끝(작은 점)을 끌어 관절 자리와 회전을 바꿔요. Space를 누른 채 끌면 화면이 움직여요.':aTool==='pick'?'누르면 그 색을 주색으로, 오른쪽 버튼은 보조색으로 골라요.':(alCur().id==='char'?'이 장의 캐릭터 칸만 고쳐요.':`'${alCur().name}' 레이어에 칠해요${alCur().sh?' (모든 장 공통)':' (이 장만)'}.`)+' 오른쪽 버튼은 보조색이에요.';
  const v=fr[selK]||[0,0];$('selOff').textContent=`${PNAME[selK]} (${v[0]}, ${v[1]})`;
  {const ks=rotKeys(selK),on=ks.length>0,deg=on&&fr.rot&&fr.rot[ks[0]]||0;for(const id of ['rotL','rotR'])$(id).disabled=!on;$('rotZ').disabled=!on||!ks.some(k=>fr.rot&&fr.rot[k]);$('rotV').textContent=on?`${PNAME[selK]} ${deg>0?'+':''}${deg}°`:'(머리·몸·팔·다리·귀)'}
  syncUndo();$('fDel').disabled=a.frames.length<2;$('fLeft').disabled=fi===0;$('fRight').disabled=fi>=a.frames.length-1;$('fTween').disabled=tweenTarget()<0;
@@ -348,11 +348,12 @@ $('fBlush').addEventListener('change',e=>editA(()=>{const fr=curF();if(e.target.
 let paintA=null;
 const paintMode=()=>mode==='anim'&&aTool!=='pose';
 function setATool(t){aTool=t;document.body.dataset.tool=t;if(t!=='pose'&&!document.querySelector('[data-tabs=a] [aria-pressed=true][data-tab=acol]'))showTab('a','acol');render();syncInspector()}
-$('fpClear').onclick=()=>{const fr=curF();if(!fr.px)return;editA(()=>{delete fr.px})};
+$('fpClear').onclick=()=>alClear();
 /* 장 하나의 칸 고치기: 화면 칸(V 격자) → 이 장 그림 칸(N 격자, 전체 위치 오프셋 뺀 자리) */
 function framePt(e,fr){const C=composite(fr,false),s=sc(),rt=fr.root||[0,0],p=posG(e,C.V),X=Math.floor(p.x),Y=Math.floor(p.y);return{C,X,Y,x:X-C.m-Math.round(rt[0]*s),y:Y-C.m-Math.round(rt[1]*s)}}
 function paintAt(e){const fr=curF(),P=framePt(e,fr);if(P.x<0||P.y<0||P.x>=N||P.y>=N)return;
  if(aTool==='pick'||e.altKey){const j=(P.Y*P.C.V+P.X)*4;if(P.C.px[j+3]){const c=[P.C.px[j],P.C.px[j+1],P.C.px[j+2]];if(e.button===2)setCur2(c);else{setCur(c);setATool(typeof aPickBack!=='undefined'&&aPickBack&&aPickBack!=='pick'?aPickBack:'pen')}}return}
+ if(alPaint(fr,P.x,P.y,aTool==='erase',hex(paintA&&paintA.c2?cur2:cur)))return;
  if(!fr.px||fr.px.n!==N){const old=fr.px,d={};if(old&&old.d){const f=N/old.n,u=Math.max(1,f);for(const k in old.d){const [x,y]=k.split(',').map(Number);for(let a=0;a<u;a++)for(let b=0;b<u;b++)d[(Math.floor(x*f)+b)+','+(Math.floor(y*f)+a)]=old.d[k]}}fr.px={n:N,d}}
  const k=P.x+','+P.y,v=aTool==='erase'?'':hex(paintA&&paintA.c2?cur2:cur);if(fr.px.d[k]===v)return;fr.px.d[k]=v;render();drawStage();syncInspector()}
 $('fMouthS').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;editA(()=>{const fr=curF();if(b.dataset.v)fr.mouth=b.dataset.v;else delete fr.mouth})});

@@ -8,4 +8,5 @@ node phase3.js   # 작업 공간 · 슬라이스 내보내기 · 타일 빌더 (
 node canvas.js   # 캔버스 크기 자유롭게
 node import.js   # 열기 창 원본 크기 · 직접 지정
 node bones.js    # 애니메이션 고개 · 몸통 기울이기
+node alayers.js  # 애니메이션 레이어
 ```
