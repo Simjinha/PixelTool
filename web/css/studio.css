@@ -17,7 +17,7 @@ kbd{font:600 9px/1 ui-monospace,Menlo,monospace;opacity:.6}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
 
 /* 작업 공간별로 보이는 것 */
-body:not([data-mode=convert]) .only-c,body:not([data-mode=rig]) .only-r,body:not([data-mode=anim]) .only-a,
+body:not([data-mode=convert]):not([data-mode=anim]) .only-ca,body:not([data-mode=convert]) .only-c:not(.only-ca),body:not([data-mode=rig]) .only-r,body:not([data-mode=anim]) .only-a,
 body[data-mode=convert] .not-c,body[data-mode=rig] .not-r,body:not(.raw) .only-raw,body.raw:not(.rawfx) .not-raw,body.raw .raw-off{display:none!important}
 
 /* ---------- 틀 ---------- */
@@ -208,7 +208,7 @@ details[open]{padding-bottom:10px}
 .wi.on{border-color:var(--acc)}
 .wi img{width:56px;height:56px;image-rendering:pixelated;border-radius:6px;background:repeating-conic-gradient(#d9d6de 0 25%,#fff 0 50%) 0 0/8px 8px}
 .wmid{display:grid;gap:2px}
-.toast{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);z-index:30;padding:8px 14px;border-radius:8px;background:var(--ink);color:var(--panel);font-weight:600;font-size:13px;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.toast{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);z-index:30;padding:8px 14px;border-radius:8px;background:var(--ink);color:var(--panel);font-weight:600;font-size:13px;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.3);pointer-events:none}
 
 /* 좁은 화면: 한 줄로 쌓고 페이지를 스크롤해요 */
 @media (max-width:900px){
@@ -303,3 +303,37 @@ input.num{width:64px;height:30px;border:1px solid var(--line);border-radius:6px;
 .verlist img{width:48px;height:48px;image-rendering:pixelated;background:repeating-conic-gradient(#d9d6de 0 25%,#fff 0 50%) 0 0/8px 8px;grid-row:span 2}
 .verlist .txt{width:100%}.verlist .row{grid-column:2;margin:0;gap:4px}.verlist .row .sb{padding:0 8px}
 @media (max-width:700px){.status{overflow-x:auto}.status .vb,.status output{flex-shrink:0}}
+/* 모디파이어 · 휴 시프트 */
+.modlist{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.modc{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--panel)}
+.modc.off{opacity:.55}
+.modh{display:flex;align-items:center;gap:6px}.modh b{flex:1;font-size:13px}.modh .sb{min-height:24px;padding:0 7px}
+.modc .row{flex-wrap:wrap;gap:4px}.modc input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:4px}
+.hsgrid h4{margin:8px 0 2px;font-size:12px;color:var(--muted)}
+.vecbox h4,.vabox h4{margin:10px 0 2px;font-size:12px;color:var(--muted)}
+.vecbox input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:4px}
+body[data-tool=vpen] #lcd{cursor:crosshair}
+/* 작업 공간 */
+.wsov{padding:0;place-items:stretch}
+.wsbox{display:flex;flex-direction:column;width:100%;height:100%;background:var(--panel)}
+.wshead{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}.wshead h2{margin:0 8px 0 0;font-size:16px}.wshead .sp{flex:1}
+.wscol{width:22px;height:22px;border-radius:5px;border:1px solid var(--line)}
+.wsmain{flex:1;display:flex;min-height:0}
+.wscanvas{flex:1;position:relative;min-width:0}#wsC{width:100%;height:100%;display:block;touch-action:none;cursor:default}
+#wsC[data-tool=hand]{cursor:grab}#wsC[data-tool=slice],#wsC[data-tool=tile],#wsC[data-tool=draw],#wsC[data-tool=erase],#wsC[data-tool=pick]{cursor:crosshair}
+.wshint{position:absolute;left:10px;bottom:6px;margin:0;color:#d8d0de;font-size:12px;pointer-events:none;text-shadow:0 1px 2px #000}
+.wsside{width:360px;border-left:1px solid var(--line);overflow:auto}
+.wslist{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.wsrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:5px 6px;border:1px solid var(--line);border-radius:6px}.wsrow.on{border-color:var(--acc);background:var(--hover)}
+.wsrow .txt{flex:1 1 120px;min-width:0}.wsrow .sb{min-height:24px;padding:0 7px}
+.slrow{flex-wrap:nowrap;align-items:flex-start}.slth{width:56px;height:56px;object-fit:contain;image-rendering:pixelated;background:repeating-conic-gradient(#e8e2ea 0 25%,#fff 0 50%) 0 0/8px 8px;border-radius:4px;cursor:pointer;flex:none}
+.slbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.slbody .row{margin-top:2px;gap:4px}
+.tiles{list-style:none;margin:6px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border:1px solid var(--line);border-radius:6px;cursor:pointer;font-size:11px;text-align:center}.tile.on{border-color:var(--acc);background:var(--hover)}
+.tile canvas{width:48px;height:48px;object-fit:contain;image-rendering:pixelated;background:repeating-conic-gradient(#e8e2ea 0 25%,#fff 0 50%) 0 0/8px 8px}
+#ws input[type=number]{width:56px}
+@media (max-width:760px){.wsmain{flex-direction:column}.wsside{width:auto;height:42vh;border-left:0;border-top:1px solid var(--line)}}
+#ws .row select{width:auto;flex:0 1 auto;max-width:100%}#ws .slbody .txt{flex:none;height:28px}
+#ws input[type=number]{width:60px;height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink);padding:0 6px}
+.anc{display:grid;grid-template-columns:repeat(3,26px);gap:3px}.anc button{width:26px;height:26px;border:1px solid var(--line);border-radius:4px;background:var(--panel2)}.anc button[aria-pressed=true]{background:var(--acc);border-color:var(--acc)}
+.cvpre .sb{min-height:24px;padding:0 7px}.note.warn{color:#c0392b}

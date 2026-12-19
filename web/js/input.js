@@ -24,12 +24,12 @@ function drawShape(b,fillIt){const L=shape.L;writeLayer(L,shape.base,layerArr(L)
 lcd.addEventListener('pointerdown',e=>{
  if(pan)return;if(e.button===1){startPan(e);midPick={x:e.clientX,y:e.clientY,ev:{clientX:e.clientX,clientY:e.clientY,altKey:false,button:0}};return}
  if(spaceDown||(mode==='convert'&&tool==='view')){startPan(e);return}
- if(paintMode()){e.preventDefault();pause();ensureRig();if(aTool!=='pick'&&!e.altKey)pushA();paintA={c2:e.button===2};try{lcd.setPointerCapture(e.pointerId)}catch(err){}paintAt(e);return}
+ if(paintMode()){e.preventDefault();pause();ensureRig();try{lcd.setPointerCapture(e.pointerId)}catch(err){}if(aTool==='pick'||(e.altKey&&aTool!=='vpen'&&!apIsSel(aTool))){paintA={c2:e.button===2};paintAt(e);return}apDown(e);return}
  if(mode==='anim'){e.preventDefault();pause();ensureRig();const fr=curF(),C=composite(fr),p=posG(e,C.V),X=Math.floor(p.x),Y=Math.floor(p.y);
-  if(view.bones){const defs=boneDefs(),rad=Math.max(1,13/p.cell);let best=null,bd=rad;for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const q=jointPos(fr,C.m,part,d.j),dd=Math.hypot(q[0]-p.x,q[1]-p.y);if(dd<=bd){bd=dd;best={part,d}}}
+  if(view.bones){const defs=boneDefs(),rad=Math.max(1,13/p.cell);let best=null,bd=rad;for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const q=jointPos(fr,C.m,part,d.j,defs),dd=Math.hypot(q[0]-p.x,q[1]-p.y);if(dd<=bd){bd=dd;best={part,d}}}
    if(best){selK=best.part;const r=rigBy[N];dragJ={part:best.part,V:C.V,sx:p.x,sy:p.y,orig:best.d.j.slice(),prev:JSON.stringify(r.joints||null),pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();syncInspector();return}
-   bd=Math.max(.9,11/p.cell);best=null;for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const q=jointPos(fr,C.m,part,rotEnd(fr,part,d)),dd=Math.hypot(q[0]-p.x,q[1]-p.y);if(dd<=bd){bd=dd;best={part,d}}}
-   if(best){selK=best.part;const jq=jointPos(fr,C.m,best.part,best.d.j);dragR={part:best.part,V:C.V,jq,a0:Math.atan2(p.y-jq[1],p.x-jq[0])-(fr.rot&&fr.rot[best.part]||0)*Math.PI/180,orig:(fr.rot&&fr.rot[best.part])||0,pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();syncInspector();return}}
+   bd=Math.max(.9,11/p.cell);best=null;for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const q=jointPos(fr,C.m,part,d.e,defs),dd=Math.hypot(q[0]-p.x,q[1]-p.y);if(dd<=bd){bd=dd;best={part,d}}}
+   if(best){selK=best.part;const jq=jointPos(fr,C.m,best.part,best.d.j,defs);dragR={part:best.part,V:C.V,jq,a0:Math.atan2(p.y-jq[1],p.x-jq[0])-(fr.rot&&fr.rot[best.part]||0)*Math.PI/180,orig:(fr.rot&&fr.rot[best.part])||0,pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();syncInspector();return}}
   const id=X>=0&&Y>=0&&X<C.V&&Y<C.V?C.ids[Y*C.V+X]:0;
   if(id>0&&id<=PARTS.length){const part=PARTS[id-1];if(!(GROUP[selK]&&GROUP[selK].includes(part)))selK=part}
   dragA={k:selK,sx:p.x,sy:p.y,V:C.V,orig:(fr[selK]||[0,0]).slice(),pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}
@@ -60,7 +60,7 @@ lcd.addEventListener('pointerdown',e=>{
 });
 lcd.addEventListener('pointermove',e=>{
  if(pan)return;
- if(paintA){if(aTool!=='pick')paintAt(e);return}
+ if(paintA)return;if(apS){apMove(e);return}
  if(shape){const p=cellAt(e);if(!p||(shape.b&&p.x===shape.b.x&&p.y===shape.b.y&&shape.f===e.shiftKey))return;shape.b=p;shape.f=e.shiftKey;drawShape(p,e.shiftKey);return}
  if(mode==='anim'&&dragR){const p=posG(e,dragR.V);let dg=(Math.atan2(p.y-dragR.jq[1],p.x-dragR.jq[0])-dragR.a0)*180/Math.PI;dg=((dg+540)%360)-180;const nv=clamp(Math.round(dg/ROT_STEP)*ROT_STEP,-ROT_MAX,ROT_MAX),fr=curF();if(nv===(fr.rot&&fr.rot[dragR.part]||0))return;if(!dragR.pushed){pushA();dragR.pushed=true}setRot(fr,dragR.part,nv);render();drawStage();syncInspector();return}
  if(mode==='anim'&&dragJ){const p=posG(e,dragJ.V),nx=clamp(Math.round((dragJ.orig[0]+p.x-dragJ.sx)*2)/2,0,N),ny=clamp(Math.round((dragJ.orig[1]+p.y-dragJ.sy)*2)/2,0,N),r=rigBy[N],cur=r.joints&&r.joints[dragJ.part];
@@ -86,7 +86,7 @@ function endSelDrag(){const d=selDrag;selDrag=null;
  if(d.kind==='lasso'){sel=d.base;if(d.far&&d.pts.length>=3){sel=combineSel(polyMask(d.pts),d.op)}else if(d.op==='new')sel=null}
  else if(d.kind==='rect'&&(!d.moved||!d.far)&&d.op==='new')sel=null;
  render();sideSel();if(sel)showSelMenu(...menuAt);else hideSelMenu()}
-const stop=()=>{drawing=false;if(grDrag){const g=grDrag;grDrag=null;grFill(g.a,g.b)}if(rdStroke)rdEnd();if(smStroke)smEnd();if(shape){shape=null;render()}gCand=null;if(selDrag){endSelDrag()}if(paintA){paintA=null;saveA();refreshAnim()}if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
+const stop=()=>{drawing=false;if(grDrag){const g=grDrag;grDrag=null;grFill(g.a,g.b)}if(rdStroke)rdEnd();if(smStroke)smEnd();if(shape){shape=null;render()}gCand=null;if(selDrag){endSelDrag()}if(paintA){paintA=null;refreshAnim()}if(apS)apUp();if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
 lcd.addEventListener('pointerup',stop);lcd.addEventListener('pointercancel',stop);
 
 $('bBg').onclick=()=>{view.bg=(view.bg+1)%BGS.length;render()};
@@ -135,7 +135,7 @@ function setSrc(im,name,sample,keep){
  if(sample){srcPx=null;srcFile=null;srcInfo=null}
  srcName=name;isSample=sample;srcVer++;
  $('fname').textContent=(sample?'예시 이미지 (직접 그린 2등신 캐릭터) · ':name+' · 원본 ')+iw+'×'+ih+(!sample&&srcInfo?(srcInfo.transparent?' · 투명 배경':' · 불투명 배경'):'');
- if(!keep){dropFloat();sel=null;for(const n of SIZES){editsBy[n].clear();undoBy[n].length=0;rigBy[n]=null;lyBy[n]=newLy();protBy[n].clear()}redoSt=[];ly=lyBy[N];R=null;if(typeof convEnd==='function')convEnd()}
+ if(!keep){dropFloat();sel=null;for(const n of SIZES){editsBy[n].clear();undoBy[n].length=0;rigBy[n]=null;lyBy[n]=newLy();protBy[n].clear()}redoSt=[];ly=lyBy[N];if(rectNext){ly.rect={...rectNext}}rectNext=null;R=null;if(typeof convEnd==='function')convEnd()}
  run();saveSoon();
 }
 /* 그림 부분(불투명)의 긴 변이 160픽셀 이하면 이미 도트 그림으로 봐요. 이런 그림을 다시 칸에 나눠 색을 고르면 선이 두꺼워지고 밝은 색이 빠져요. */
@@ -183,7 +183,7 @@ function rigJSON(){const r=ensureRig(),map=[];
  const anims=AN.map(a=>'    '+JSON.stringify(a.id)+': {"name": '+JSON.stringify(a.name)+', "loop": '+!!a.loop+', "frames": [\n'+a.frames.map(f=>'      '+JSON.stringify(f)).join(',\n')+'\n    ]}').join(',\n');
  const t=JSON.stringify(head,null,2);
  return t.slice(0,-2)+',\n  "partMap": [\n'+map.map(s=>'    "'+s+'"').join(',\n')+'\n  ],\n  "anims": {\n'+anims+'\n  }\n}\n';}
-function pngCanvas(scale){const t=document.createElement('canvas');t.width=t.height=N;t.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(fin),N,N),0,0);if(scale===1)return t;const c=document.createElement('canvas');c.width=c.height=N*scale;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(t,0,0,N*scale,N*scale);return c}
+function pngCanvas(scale){const [cw,ch]=cwh(),t=document.createElement('canvas');t.width=cw;t.height=ch;t.getContext('2d').putImageData(new ImageData(cropFin(),cw,ch),0,0);if(scale===1)return t;const c=document.createElement('canvas');c.width=cw*scale;c.height=ch*scale;const x=c.getContext("2d");x.imageSmoothingEnabled=false;x.drawImage(t,0,0,cw*scale,ch*scale);return c}
 let dlP=null;const getDL=()=>dlP||(dlP=(window.claude&&window.claude.use?window.claude.use('downloads'):Promise.resolve(null)).catch(()=>null));
 /* 바로 내려받기: <a download> + blob 주소. 맨 바깥 창(파일로 열기·일반 사이트)에서는 이것만 씀. */
 const topWin=(()=>{try{return window.top===window}catch(e){return false}})();
@@ -214,7 +214,7 @@ $('cpR').onclick=()=>copy(rigJSON(),fileBase()+'_rig.json');
 $('ovClose').onclick=()=>{$('ov').hidden=true};
 for(const o of document.querySelectorAll('.ov')){o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-close]'))o.hidden=true})}
 /* 내보내기 창 */
-function openExport(){pause();ensureRig();$('saveN').textContent=`지금 크기 ${N}×${N} 기준으로 내보내요. 크기는 위쪽 줄에서 바꿔요.`;$('ex').hidden=false;drawSheet();$('ex').querySelector('[data-close]').focus()}
+function openExport(){pause();ensureRig();$('saveN').textContent=`지금 크기 ${szL(N)} 기준으로 내보내요. 크기는 위쪽 줄에서 바꿔요.`;$('ex').hidden=false;drawSheet();$('ex').querySelector('[data-close]').focus()}
 $('exportBtn').onclick=openExport;
 
 let tt=0;function toast(m,ms){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},ms||Math.max(2400,m.length*70))}
@@ -237,7 +237,8 @@ const touches=new Map();let pinch=null,pinchHold=false;
 function cancelStroke(){
  if(drawing||shape){drawing=false;shape=null;undoEdit();redoSt.pop()}
  if(selDrag){if(selDrag.kind==='move'&&flt){undoEdit();redoSt.pop()}else sel=selDrag.base;selDrag=null}
- const ap=(paintA)||(dragA&&dragA.pushed)||(dragR&&dragR.pushed)||(dragJ&&dragJ.pushed);paintA=null;dragA=null;dragR=null;dragJ=null;if(ap){undoAnim();aRedo.pop()}
+ if(apS){const S=apS;apS=null;if(S.t!=='sel'&&S.t!=='lasso'&&S.t!=='wand'||S.move){undoAnim();aRedo.pop()}}
+ const ap=(dragA&&dragA.pushed)||(dragR&&dragR.pushed)||(dragJ&&dragJ.pushed);paintA=null;dragA=null;dragR=null;dragJ=null;if(ap){undoAnim();aRedo.pop()}
  rdStroke=null;grDrag=null;if(smStroke){smStroke=null;undoEdit();redoSt.pop()}gCand=null;dragG=null;dragE=null;render()}
 const tmid=()=>{const [a,b]=[...touches.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1}};
 window.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!vport.contains(e.target))return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});

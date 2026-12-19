@@ -146,12 +146,17 @@ function xfFor(bb){const P=padN(),inner=N-2*P,bw=bb.x1-bb.x0,bh=bb.y1-bb.y0,k=Ma
  return{bb,k,ox:Math.round((N-cw)/2),oy:S.align==='bottom'?N-P-Math.ceil(ch):Math.round((N-ch)/2)}}
 /* 그대로 열기(S.exact): 원본이 지금 크기와 꼭 같거나(또는 f배로 키운 도트라 f로 나누면 같으면) 칸에 1:1로 옮겨요.
    여백·정렬·배경 지우기·알파 문턱을 안 거쳐서 반투명 칸의 RGBA까지 그대로예요. 맞지 않으면 0(→ 예전 방식). */
-function exactF(P){if(!P)return 0;if(P.w===N&&P.h===N)return 1;if(P.w%N||P.h%N||P.w!==P.h)return 0;const f=P.w/N;
+/* 원본이 (W×H)를 f배로 키운 도트인지(같은 색 f×f 덩어리). 맞으면 f, 아니면 0. 기본 W×H = 지금 쓸 영역. */
+function exactF(P,W,H){if(!P)return 0;if(W===undefined)[W,H]=cwh();if(P.w===W&&P.h===H)return 1;if(P.w%W||P.h%H||P.w/W!==P.h/H)return 0;const f=P.w/W;
  const d=P.data;for(let y=0;y<P.h;y+=f)for(let x=0;x<P.w;x+=f){const o=(y*P.w+x)*4;for(let dy=0;dy<f;dy++)for(let dx=0;dx<f;dx++){const q=((y+dy)*P.w+x+dx)*4;if(d[q]!==d[o]||d[q+1]!==d[o+1]||d[q+2]!==d[o+2]||d[q+3]!==d[o+3])return 0}}return f}
-function exactCopy(out){const P=srcPx&&srcPx.im===srcIm?srcPx:src,f=exactF(P);if(!f)return 0;
- for(let y=0;y<N;y++)for(let x=0;x<N;x++){const q=(y*f*P.w+x*f)*4,o=(y*N+x)*4;out[o]=P.data[q];out[o+1]=P.data[q+1];out[o+2]=P.data[q+2];out[o+3]=P.data[q+3]}return f}
+/* 크기와 상관없이 f배로 키운 도트인지: 가로·세로를 나누는 가장 큰 f(8~2). 아니면 1. */
+function dotF(P){if(!P)return 1;for(let f=8;f>=2;f--){if(P.w%f||P.h%f)continue;if(exactF(P,P.w/f,P.h/f))return f}return 1}
+/* 그대로 옮기기. 쓸 영역과 딱 맞으면(또는 그 f배) 1:1, S.exPlace면 크기가 달라도 기준점(S.exA)에 맞춰 1:1로 놓고 넘치는 곳은 잘라요. */
+function exactCopy(out){const P=srcPx&&srcPx.im===srcIm?srcPx:src,[W,H]=cwh();let f=exactF(P,W,H),ox=0,oy=0,pw=W,ph=H;
+ if(!f){if(!S.exPlace||!P)return 0;f=dotF(P);pw=P.w/f;ph=P.h/f;const a=S.exA||[1,1];ox=Math.round((W-pw)*a[0]/2);oy=Math.round((H-ph)*a[1]/2)}
+ for(let y=0;y<ph;y++)for(let x=0;x<pw;x++){const X=x+ox,Y=y+oy;if(X<0||Y<0||X>=W||Y>=H)continue;const q=(y*f*P.w+x*f)*4,o=(Y*N+X)*4;out[o]=P.data[q];out[o+1]=P.data[q+1];out[o+2]=P.data[q+2];out[o+3]=P.data[q+3]}return f}
 /* 지금보다 큰 크기 중 도트가 줄지 않고 들어가는 가장 작은 크기. 없으면 0. */
-const fitN=(cw,ch)=>SIZES.find(n=>n>N&&Math.max(cw,ch)<=n)||0;
+const fitN=(cw,ch)=>STD.find(n=>n>N&&Math.max(cw,ch)<=n)||0;
 function showRawInfo(){const el=$('rawHint');
  if(!S.raw||!rawInfo){el.textContent='켜면 색을 줄이거나 섞지 않고 픽셀을 그대로 칸에 옮겨요. 크게 키워 저장한 도트도 원래 크기로 알아서 되돌려요.';return}
  if(rawInfo.exact){el.textContent=`원본을 ${N}×${N} 칸에 1:1로 그대로 옮겼어요`+(rawInfo.f>1?` (${rawInfo.f}배로 키운 도트라 원래 크기로 되돌렸어요)`:'')+'. 여백·배경 지우기·반투명 처리를 하지 않아요. 색 정리·선 다듬기는 돼요.';return}

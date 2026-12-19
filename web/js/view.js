@@ -1,6 +1,8 @@
 /* ---------- pipeline ---------- */
 /* 변환 한 번(지금 N·S·src 기준). out에 결과를 쓰고, 그림 상자(bb)와 그대로 옮긴 배율(ex)을 돌려줘요. 불러오기 창의 미리보기도 이걸 써요. */
-function convertInto(out){
+function convertInto(out){const [cw0,ch0]=cwh();if((cw0<N||ch0<N)&&!(S.raw&&S.exact&&!S.rawFx))return convertRect(out,cw0,ch0);return convertSq(out)}
+/* 정사각 칸 전체(N×N)에 변환 */
+function convertSq(out){
  const d=new Uint8ClampedArray(src.data);
  bgFound=S.bg?removeBg(d,src.w,src.h):null;
  const bb=bbox(d,src.w,src.h);
@@ -23,6 +25,14 @@ function run(){
  ls.set('dot32:set',JSON.stringify(S));
  if(typeof syncFlow==='function')syncFlow();
 }
+/* 가로·세로가 다른 캔버스: 쓸 영역(w×h)에 들어가는 가장 큰 정사각 크기로 변환한 뒤, 그림을 영역 가운데(바닥 맞춤이면 아래)에 놓아요. */
+function convertRect(out,w,h){const N0=N,ro=rectOverride;let n=Math.max(w,h),res=null,tmp=null,bb=null;
+ try{rectOverride=null;for(let k=0;k<5;k++){N=n;tmp=new Uint8ClampedArray(n*n*4);res=convertSq(tmp);bb=null;let x0=n,y0=n,x1=-1,y1=-1;for(let i=0;i<n*n;i++)if(tmp[i*4+3]){const x=i%n,y=(i/n)|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  if(x1<0)break;bb={x0,y0,w:x1-x0+1,h:y1-y0+1};if(bb.w<=w&&bb.h<=h)break;const nn=Math.max(4,Math.floor(n*Math.min(w/bb.w,h/bb.h)));if(nn>=n)break;n=nn}}
+ finally{N=N0;rectOverride=ro}
+ convXf=null;if(!bb)return res;const pad=Math.min(padN(),Math.max(0,h-bb.h)),ox=Math.floor((w-bb.w)/2),oy=S.align==='bottom'?Math.max(0,h-bb.h-pad):Math.floor((h-bb.h)/2);
+ for(let y=0;y<bb.h;y++)for(let x=0;x<bb.w;x++){const X=ox+x,Y=oy+y;if(X>=w||Y>=h)continue;const q=((bb.y0+y)*n+bb.x0+x)*4;out.set(tmp.subarray(q,q+4),(Y*N+X)*4)}
+ return res}
 let raf=0;const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(run)};
 function commit(){
  fin=new Uint8ClampedArray(N*N*4);
@@ -32,10 +42,14 @@ function commit(){
  if(S.outline==='none'||!src){if(oi>=0){if(ly.act===ly.L[oi].id)ly.act='base';ly.L.splice(oi,1);lyKey=''}}
  else{if(oi<0){ly.L.push({id:'Lol'+N,name:'외곽선',vis:true,auto:'outline',d:new Map()});lyKey=''}else if(oi!==ly.L.length-1){ly.L.push(ly.L.splice(oi,1)[0]);lyKey=''}
   if(ly.act===ly.L[ly.L.length-1].id)ly.act='base'}
- compositeLayers(fin);
+ const F0=fin.slice();compositeLayers(fin);
+ {const [w,h]=cwh();if(w<N||h<N)for(let i=0;i<N*N;i++)if(i%N>=w||((i/N)|0)>=h)fin[i*4+3]=0}
+ if(typeof finBy!=='undefined')finBy[N]=fin;
+ finA=null;if(ly.L.some(l=>l.kind==='vector'&&l.vanim)){finA=F0;compositeLayers(finA,false,true)}
  rigDirty=true;
  if(mode==='anim')refreshAnim();else{render();if(mode==='rig')drawStage()}
  ls.set('dot32:sprite'+N,spriteJSON());
+ if(typeof renderSizes==='function')renderSizes();
 }
 
 /* ---------- drawing ---------- */
@@ -57,10 +71,12 @@ function render(){
  if(r&&rsel&&!/^(eye|mouth)/.test(rsel)){const pi=PARTS.indexOf(rsel)+1;lx.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<N*N;i++){if(!fin[i*4+3]||R.pm[i]===pi)continue;lx.fillRect(...cell(i%N,(i/N)|0))}}
  if(view.grid){const st=(typeof vx!=='undefined'?vx.step:8);for(let k=1;k<N;k++){lx.fillStyle=st&&k%st===0?B.g8:B.g;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}}
  if(typeof drawGuides==='function')drawGuides(lx,e,lw);
+ {const [rw,rh]=cwh();if(rw<N||rh<N){lx.fillStyle='rgba(27,15,23,.55)';lx.fillRect(e(rw),0,W-e(rw),W);lx.fillRect(0,e(rh),e(rw),W-e(rh));lx.strokeStyle='#d4145a';lx.lineWidth=2*lw;lx.strokeRect(0,0,e(rw),e(rh))}}
  if(mode==='convert'&&tool==='swap'&&swapHover&&swapHover.pl.show&&!view.orig){const m=swapHover.pl.show.m;lx.fillStyle='rgba(212,20,90,.5)';for(let i=0;i<N*N;i++)if(m[i])lx.fillRect(...cell(i%N,(i/N)|0));lx.strokeStyle='#d4145a';lx.lineWidth=2*lw;const [hx,hy,hw,hh]=cell(swapHover.p.x,swapHover.p.y);lx.strokeRect(hx,hy,hw,hh)}
  if(typeof drawMask==='function')drawMask(lx,cell,lw);
  if(typeof drawFxOver==='function')drawFxOver(lx,cell,lw);
  if(typeof drawGrad==='function'&&mode==='convert')drawGrad(lx,e,lw);
+ if(typeof drawVec==='function'&&mode==='convert')drawVec(lx,e,lw);
  if(typeof drawFoot==='function')drawFoot(lx,e,cell,lw);
  if(rdStroke&&mode==='convert'){lx.fillStyle='rgba(212,20,90,.45)';const M=rdStroke.M;for(let i=0;i<N*N;i++)if(M[i])lx.fillRect(...cell(i%N,(i/N)|0))}
  {const pv=mode==='convert'&&!view.orig&&pmPreview();if(pv&&pv.size){lx.fillStyle='rgba(212,20,90,.55)';for(let i=0;i<N*N;i++){const q=i*4;if(fin[q+3]&&pv.has(hex([fin[q],fin[q+1],fin[q+2]])))lx.fillRect(...cell(i%N,(i/N)|0))}}}
@@ -86,13 +102,17 @@ function render(){
  drawNav(id);
  const cols=colorsOf(fin);let filled=0;for(let i=0;i<N*N;i++)if(fin[i*4+3])filled++;
  if(mode==='anim'){const a=curA(),f=fi%a.frames.length;$('stat').textContent=`${a.name} ${f+1}/${a.frames.length} · ${a.frames[f].d}ms · ${PNAME[selK]} 고름`}
- else if(r){$('stat').textContent=`${N}×${N} · 부위 ${R.cnt.filter(Boolean).length}개 · 칠한 칸 ${filled}/${N*N}`;sideRig()}
+ else if(r){$('stat').textContent=`${szL(N)} · 부위 ${R.cnt.filter(Boolean).length}개 · 칠한 칸 ${filled}/${N*N}`;sideRig()}
  else{$('stat').textContent=`${view.orig?'원본 보는 중':'배경 '+B.n} · 격자 ${view.grid?'켬':'끔'} · 색 ${cols.size}개 · 칠한 칸 ${filled}/${N*N}`;sideConvert(cols)}
  if(typeof afterRender==='function')afterRender(cols.size);
 }
 function selIds(){const g=[...(GROUP[selK]||[selK]),...(KIDS[selK]||[])];return new Set(g.map(p=>PARTS.indexOf(p)+1))}
 /* ---------- 골격 선 (팔·다리·귀): 부위 도트의 바깥 상자에서 관절(시작점)과 끝점을 뽑아요. 좌표는 칸 단위, 칸의 가운데 기준. ---------- */
-const BONE_PARTS=['armL','armR','legL','legR','earL','earR'];
+/* 머리·몸통 선: 머리는 목(아래 가운데)이, 몸통은 엉덩이(아래 가운데)가 관절이에요. 몸통을 기울이면 머리·팔·귀가, 머리를 기울이면 귀가 같이 돌아요(PARENT). */
+const BONE_PARTS=['body','head','armL','armR','legL','legR','earL','earR'];
+const PARENT={head:'body',armL:'body',armR:'body',earL:'head',earR:'head'};
+/* 부위 원래 좌표 pt를 자기 회전 → 부모 회전 순서로 돌린 자리 */
+function chainPt(fr,defs,part,pt){let x=pt[0],y=pt[1];for(let p=part;p;p=PARENT[p]){const dg=fr.rot&&fr.rot[p],d=defs[p];if(!dg||!d)continue;const a=dg*Math.PI/180,c=Math.cos(a),n=Math.sin(a),dx=x-d.j[0],dy=y-d.j[1];x=d.j[0]+dx*c-dy*n;y=d.j[1]+dx*n+dy*c}return[x,y]}
 function boneDefs(){
  const out={};if(!R)return out;
  for(const part of BONE_PARTS){const pi=PARTS.indexOf(part)+1;let x0=N,y0=N,x1=-1,y1=-1;
@@ -100,20 +120,22 @@ function boneDefs(){
   if(x1<0)continue;const cx=(x0+x1+1)/2;
   /* 팔: 위 가운데가 어깨, 아래 가운데가 끝 / 다리: 위 가운데가 엉덩이, 아래 가운데가 끝 / 귀: 머리에 붙은 아래 가운데가 뿌리, 위 가운데가 끝 */
   if(part[0]==='a'||part[0]==='l')out[part]={j:[cx,y0],e:[cx,y1+1]};
+  else if(part==='body')out[part]={j:[cx,y1+1],e:[cx,y1+1-(y1+1-y0)*.7]};
   else out[part]={j:[cx,y1+1],e:[cx,y0]};
   const jo=rigBy[N]&&rigBy[N].joints&&rigBy[N].joints[part];if(jo){out[part].j=jo.slice();out[part].moved=true}}
  return out;
 }
 const ROT_STEP=15,ROT_MAX=120;
-const rotEnd=(fr,part,d)=>{const a=(fr.rot&&fr.rot[part]||0)*Math.PI/180,c=Math.cos(a),n=Math.sin(a),dx=d.e[0]-d.j[0],dy=d.e[1]-d.j[1];return[d.j[0]+dx*c-dy*n,d.j[1]+dx*n+dy*c]};
-function setRot(fr,k,deg){deg=clamp(Math.round(deg/ROT_STEP)*ROT_STEP,-ROT_MAX,ROT_MAX);const ks=(GROUP[k]||[k]).filter(p=>BONE_PARTS.includes(p));for(const p of ks){fr.rot=fr.rot||{};if(deg)fr.rot[p]=deg;else delete fr.rot[p]}if(fr.rot&&!Object.keys(fr.rot).length)delete fr.rot}
-const rotKeys=k=>(GROUP[k]||[k]).filter(p=>BONE_PARTS.includes(p));
-const jointPos=(fr,m,part,pt)=>{const s=sc(),rt=fr.root||[0,0],o=off(fr,part);return[m+Math.round(rt[0]*s)+o[0]+pt[0],m+Math.round(rt[1]*s)+o[1]+pt[1]]};
+/* 상체를 고르면 몸통을 기울이고, 전체 위치는 예전처럼 팔·다리·귀를 같이 돌려요 */
+const ROTG={upper:['body'],root:['armL','armR','legL','legR','earL','earR']};
+function setRot(fr,k,deg){deg=clamp(Math.round(deg/ROT_STEP)*ROT_STEP,-ROT_MAX,ROT_MAX);const ks=rotKeys(k);for(const p of ks){fr.rot=fr.rot||{};if(deg)fr.rot[p]=deg;else delete fr.rot[p]}if(fr.rot&&!Object.keys(fr.rot).length)delete fr.rot}
+function rotKeys(k){return(ROTG[k]||GROUP[k]||[k]).filter(p=>BONE_PARTS.includes(p))}
+const jointPos=(fr,m,part,pt0,defs)=>{const s=sc(),rt=fr.root||[0,0],o=off(fr,part),pt=chainPt(fr,defs||boneDefs(),part,pt0);return[m+Math.round(rt[0]*s)+o[0]+pt[0],m+Math.round(rt[1]*s)+o[1]+pt[1]]};
 function drawBones(fr,m,e,lw){
  const s=sc(),rt=fr.root||[0,0],ox=m+Math.round(rt[0]*s),oy=m+Math.round(rt[1]*s),defs=boneDefs(),sel=new Set(GROUP[selK]||[selK]);
  const P=(part,pt)=>{const o=off(fr,part);return[e(ox+o[0]+pt[0]),e(oy+o[1]+pt[1])]};
  lx.lineCap='round';
- for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const rr=rotEnd(fr,part,d),a=P(part,d.j),b=P(part,rr),on=sel.has(part)||selK==='root',col=PCOL[part];
+ for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const a=P(part,chainPt(fr,defs,part,d.j)),b=P(part,chainPt(fr,defs,part,d.e)),on=sel.has(part)||selK==='root',col=PCOL[part];
   lx.globalAlpha=on?1:.55;
   lx.strokeStyle='#ffffff';lx.lineWidth=(on?7:5)*lw;lx.beginPath();lx.moveTo(a[0],a[1]);lx.lineTo(b[0],b[1]);lx.stroke();
   lx.strokeStyle=col;lx.lineWidth=(on?4:3)*lw;lx.beginPath();lx.moveTo(a[0],a[1]);lx.lineTo(b[0],b[1]);lx.stroke();
@@ -126,12 +148,15 @@ function drawBones(fr,m,e,lw){
 function renderAnim(B,lw){
  const a=curA(),f=fi%a.frames.length,fr=a.frames[f],C=composite(fr),V=C.V,m=C.m,e=k=>Math.round(k*W/V),cell=(x,y)=>[e(x),e(y),e(x+1)-e(x),e(y+1)-e(y)];
  for(let y=0;y<V;y++)for(let x=0;x<V;x++){lx.fillStyle=(x+y)&1?B.b:B.a;lx.fillRect(...cell(x,y))}
+ const rr=[e(m),e(m),e(m+N)-e(m)];if(typeof drawRef==='function')drawRef(lx,'under',rr);
  const sh=shadowRect(fr,m);if(sh){lx.fillStyle='rgba(41,51,31,.22)';for(let x=sh.x;x<sh.x+sh.w;x++)for(let y=sh.y;y<sh.y+sh.h;y++)lx.fillRect(...cell(x,y))}
  if(view.onion&&a.frames.length>1){const P=composite(a.frames[(f-1+a.frames.length)%a.frames.length],false).px;lx.globalAlpha=.3;for(let j=0;j<V*V;j++){if(!P[j*4+3])continue;lx.fillStyle=`rgb(${P[j*4]},${P[j*4+1]},${P[j*4+2]})`;lx.fillRect(...cell(j%V,(j/V)|0))}lx.globalAlpha=1}
  for(let j=0;j<V*V;j++){const p=j*4;if(!C.px[p+3])continue;lx.fillStyle=`rgb(${C.px[p]},${C.px[p+1]},${C.px[p+2]})`;lx.fillRect(...cell(j%V,(j/V)|0))}
+ if(typeof drawRef==='function')drawRef(lx,'over',rr);
  const want=paintMode()?new Set():selIds();lx.globalAlpha=.4;for(let j=0;j<V*V;j++){if(!want.has(C.ids[j]))continue;lx.fillStyle=selK==='root'?'#ffffff':PCOL[PARTS[C.ids[j]-1]];lx.fillRect(...cell(j%V,(j/V)|0))}lx.globalAlpha=1;
  if(view.grid)for(let k=1;k<V;k++){lx.fillStyle=(k-m)%8?B.g:B.g8;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}
  lx.setLineDash([4*lw,3*lw]);lx.lineWidth=1.5*lw;lx.strokeStyle=view.bg===3?'rgba(255,255,255,.6)':'rgba(41,51,31,.65)';lx.strokeRect(e(m),e(m),e(m+N)-e(m),e(m+N)-e(m));lx.setLineDash([]);
+ if(typeof apOverlay==='function')apOverlay(e,lw,m,fr);
  if(view.bones&&!paintMode())drawBones(fr,m,e,lw);
 }
 /* 색 견본 줄: 왼쪽 클릭 = 주색, 오른쪽 클릭 = 보조색 */
@@ -164,7 +189,7 @@ function sideRig(){const r=rigBy[N];$('selCells').textContent=rsel?selName(rsel)
  syncUndo()}
 function pushRig(){const r=rigBy[N];if(!r)return;rigRedo.length=0;rigUndo.push({N,r:JSON.stringify(r)});if(rigUndo.length>60)rigUndo.shift()}
 function undoRig(redo){const from=redo?rigRedo:rigUndo,to=redo?rigUndo:rigRedo;while(from.length&&from[from.length-1].N!==N)from.pop();const u=from.pop();if(!u)return;to.push({N,r:JSON.stringify(rigBy[N])});
- const r=JSON.parse(u.r);rigBy[N]=r;if(r)R=prep(fin,r);else{R=null;rigDirty=true}render();drawStage()}
+ const r=JSON.parse(u.r);rigBy[N]=r;if(r)R=prep(finR(),r);else{R=null;rigDirty=true}render();drawStage()}
 /* 2단계: 고른 칸의 경계만 한 칸씩 옮겨요. 칸 구분(부위 지도)은 그대로 보여요. */
 function adjustSel(dx,dy){const r=rigBy[N];if(!rsel||!r)return;pushRig();const [aT,aB]=armRows(r),g=(k,v)=>setGuide(k,v);
  if(rsel==='eye0'||rsel==='eye1'||rsel==='mouth'){const rc=rsel==='mouth'?r.mouthR:(r.eyeR||[])[+rsel[3]];if(!rc)return;rc.x0+=dx;rc.y0+=dy;clampRect(rc);r.mf=true;rigChanged();return}
@@ -235,6 +260,7 @@ function buildTimeline(){
 }
 function markTimeline(){const kids=$('tl').children;for(let i=0;i<kids.length;i++)kids[i].setAttribute('aria-pressed',String(i===fi%kids.length));const k=kids[fi%Math.max(1,kids.length)];if(k&&mode==='anim'){const tl=$('tl'),l=k.offsetLeft-tl.offsetLeft;if(l<tl.scrollLeft||l+k.offsetWidth>tl.scrollLeft+tl.clientWidth)tl.scrollTo({left:l-8})}}
 function syncInspector(){
+ if(typeof syncVA==='function')syncVA();
  const a=curA(),fr=curF(),isDef=DEF_ANIMS.some(d=>d.id===a.id);
  if(document.activeElement!==$('aName'))$('aName').value=a.name;
  $('aLoop').checked=!!a.loop;
@@ -245,7 +271,7 @@ function syncInspector(){
  for(const b of $('fMouthS').children)b.setAttribute('aria-pressed',String(b.dataset.v===(fr.mouth||'')));
  $('fBlush').checked=!!fr.blush;
  syncFace(fr);
- {const n=fr.px&&fr.px.d?Object.keys(fr.px.d).length:0;$('fpInfo').textContent=n?`이 장에서 고친 칸 ${n}개`:'이 장에서 고친 칸 없음';$('fpClear').disabled=!n;
+ {renderAL();
   palButtons($('fpPal'),[...colorsOf(fin).keys()].sort((x,y)=>luma(unhex(x))-luma(unhex(y))));
   for(const b of document.querySelectorAll('.tb[data-a]'))b.setAttribute('aria-pressed',String(b.dataset.a===aTool));}
  $('fFx').value=fr.fx||'';
@@ -254,9 +280,9 @@ function syncInspector(){
  {const a=curA();$('poseFr').textContent=`${fi%a.frames.length+1} / ${a.frames.length}장 · ${a.frames[fi%a.frames.length].d}ms`}
  $('fReset').disabled=!OFFKEYS.some(k=>fr[k])&&!fr.rot;$('jReset').disabled=!(rigBy[N]&&rigBy[N].joints&&Object.keys(rigBy[N].joints).length);
  $('fineL').hidden=N===32||aTool!=='pose';
- $('aNote').textContent=aTool==='pose'?'부위를 끌어 옮기고, 관절(큰 점)·뼈대 끝(작은 점)을 끌어 관절 자리와 회전을 바꿔요. Space를 누른 채 끌면 화면이 움직여요.':aTool==='pick'?'누르면 그 색을 주색으로, 오른쪽 버튼은 보조색으로 골라요.':'이 장의 칸만 고쳐요. 오른쪽 버튼은 보조색이에요. 다른 장에는 영향이 없어요.';
+ $('aNote').textContent=aTool==='pose'?'부위를 끌어 옮기고, 관절(큰 점)·뼈대 끝(작은 점)을 끌어 관절 자리와 회전을 바꿔요. Space를 누른 채 끌면 화면이 움직여요.':aTool==='pick'?'누르면 그 색을 주색으로, 오른쪽 버튼은 보조색으로 골라요.':(typeof apNote==='function'&&apNote())||(alCur().id==='char'?'이 장의 캐릭터 칸만 고쳐요.':`'${alCur().name}' 레이어에 칠해요${alCur().sh?' (모든 장 공통)':' (이 장만)'}.`)+' 오른쪽 버튼은 보조색이에요.';
  const v=fr[selK]||[0,0];$('selOff').textContent=`${PNAME[selK]} (${v[0]}, ${v[1]})`;
- {const ks=rotKeys(selK),on=ks.length>0,deg=on&&fr.rot&&fr.rot[ks[0]]||0;for(const id of ['rotL','rotR'])$(id).disabled=!on;$('rotZ').disabled=!on||!ks.some(k=>fr.rot&&fr.rot[k]);$('rotV').textContent=on?`${PNAME[selK]} ${deg>0?'+':''}${deg}°`:'(팔·다리·귀만)'}
+ {const ks=rotKeys(selK),on=ks.length>0,deg=on&&fr.rot&&fr.rot[ks[0]]||0;for(const id of ['rotL','rotR'])$(id).disabled=!on;$('rotZ').disabled=!on||!ks.some(k=>fr.rot&&fr.rot[k]);$('rotV').textContent=on?`${PNAME[selK]} ${deg>0?'+':''}${deg}°`:'(머리·몸·팔·다리·귀)'}
  syncUndo();$('fDel').disabled=a.frames.length<2;$('fLeft').disabled=fi===0;$('fRight').disabled=fi>=a.frames.length-1;$('fTween').disabled=tweenTarget()<0;
 }
 function editA(fn){pause();pushA();fn();saveA();refreshAnim()}
@@ -325,11 +351,12 @@ $('fBlush').addEventListener('change',e=>editA(()=>{const fr=curF();if(e.target.
 let paintA=null;
 const paintMode=()=>mode==='anim'&&aTool!=='pose';
 function setATool(t){aTool=t;document.body.dataset.tool=t;if(t!=='pose'&&!document.querySelector('[data-tabs=a] [aria-pressed=true][data-tab=acol]'))showTab('a','acol');render();syncInspector()}
-$('fpClear').onclick=()=>{const fr=curF();if(!fr.px)return;editA(()=>{delete fr.px})};
+$('fpClear').onclick=()=>alClear();
 /* 장 하나의 칸 고치기: 화면 칸(V 격자) → 이 장 그림 칸(N 격자, 전체 위치 오프셋 뺀 자리) */
 function framePt(e,fr){const C=composite(fr,false),s=sc(),rt=fr.root||[0,0],p=posG(e,C.V),X=Math.floor(p.x),Y=Math.floor(p.y);return{C,X,Y,x:X-C.m-Math.round(rt[0]*s),y:Y-C.m-Math.round(rt[1]*s)}}
 function paintAt(e){const fr=curF(),P=framePt(e,fr);if(P.x<0||P.y<0||P.x>=N||P.y>=N)return;
  if(aTool==='pick'||e.altKey){const j=(P.Y*P.C.V+P.X)*4;if(P.C.px[j+3]){const c=[P.C.px[j],P.C.px[j+1],P.C.px[j+2]];if(e.button===2)setCur2(c);else{setCur(c);setATool(typeof aPickBack!=='undefined'&&aPickBack&&aPickBack!=='pick'?aPickBack:'pen')}}return}
+ if(alPaint(fr,P.x,P.y,aTool==='erase',hex(paintA&&paintA.c2?cur2:cur)))return;
  if(!fr.px||fr.px.n!==N){const old=fr.px,d={};if(old&&old.d){const f=N/old.n,u=Math.max(1,f);for(const k in old.d){const [x,y]=k.split(',').map(Number);for(let a=0;a<u;a++)for(let b=0;b<u;b++)d[(Math.floor(x*f)+b)+','+(Math.floor(y*f)+a)]=old.d[k]}}fr.px={n:N,d}}
  const k=P.x+','+P.y,v=aTool==='erase'?'':hex(paintA&&paintA.c2?cur2:cur);if(fr.px.d[k]===v)return;fr.px.d[k]=v;render();drawStage();syncInspector()}
 $('fMouthS').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;editA(()=>{const fr=curF();if(b.dataset.v)fr.mouth=b.dataset.v;else delete fr.mouth})});
