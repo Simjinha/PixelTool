@@ -24,7 +24,7 @@ function drawShape(b,fillIt){const L=shape.L;writeLayer(L,shape.base,layerArr(L)
 lcd.addEventListener('pointerdown',e=>{
  if(pan)return;if(e.button===1){startPan(e);midPick={x:e.clientX,y:e.clientY,ev:{clientX:e.clientX,clientY:e.clientY,altKey:false,button:0}};return}
  if(spaceDown||(mode==='convert'&&tool==='view')){startPan(e);return}
- if(paintMode()){e.preventDefault();pause();ensureRig();if(aTool!=='pick'&&!e.altKey)pushA();paintA={c2:e.button===2};try{lcd.setPointerCapture(e.pointerId)}catch(err){}paintAt(e);return}
+ if(paintMode()){e.preventDefault();pause();ensureRig();try{lcd.setPointerCapture(e.pointerId)}catch(err){}if(aTool==='pick'||(e.altKey&&aTool!=='vpen'&&!apIsSel(aTool))){paintA={c2:e.button===2};paintAt(e);return}apDown(e);return}
  if(mode==='anim'){e.preventDefault();pause();ensureRig();const fr=curF(),C=composite(fr),p=posG(e,C.V),X=Math.floor(p.x),Y=Math.floor(p.y);
   if(view.bones){const defs=boneDefs(),rad=Math.max(1,13/p.cell);let best=null,bd=rad;for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const q=jointPos(fr,C.m,part,d.j,defs),dd=Math.hypot(q[0]-p.x,q[1]-p.y);if(dd<=bd){bd=dd;best={part,d}}}
    if(best){selK=best.part;const r=rigBy[N];dragJ={part:best.part,V:C.V,sx:p.x,sy:p.y,orig:best.d.j.slice(),prev:JSON.stringify(r.joints||null),pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();syncInspector();return}
@@ -60,7 +60,7 @@ lcd.addEventListener('pointerdown',e=>{
 });
 lcd.addEventListener('pointermove',e=>{
  if(pan)return;
- if(paintA){if(aTool!=='pick')paintAt(e);return}
+ if(paintA)return;if(apS){apMove(e);return}
  if(shape){const p=cellAt(e);if(!p||(shape.b&&p.x===shape.b.x&&p.y===shape.b.y&&shape.f===e.shiftKey))return;shape.b=p;shape.f=e.shiftKey;drawShape(p,e.shiftKey);return}
  if(mode==='anim'&&dragR){const p=posG(e,dragR.V);let dg=(Math.atan2(p.y-dragR.jq[1],p.x-dragR.jq[0])-dragR.a0)*180/Math.PI;dg=((dg+540)%360)-180;const nv=clamp(Math.round(dg/ROT_STEP)*ROT_STEP,-ROT_MAX,ROT_MAX),fr=curF();if(nv===(fr.rot&&fr.rot[dragR.part]||0))return;if(!dragR.pushed){pushA();dragR.pushed=true}setRot(fr,dragR.part,nv);render();drawStage();syncInspector();return}
  if(mode==='anim'&&dragJ){const p=posG(e,dragJ.V),nx=clamp(Math.round((dragJ.orig[0]+p.x-dragJ.sx)*2)/2,0,N),ny=clamp(Math.round((dragJ.orig[1]+p.y-dragJ.sy)*2)/2,0,N),r=rigBy[N],cur=r.joints&&r.joints[dragJ.part];
@@ -86,7 +86,7 @@ function endSelDrag(){const d=selDrag;selDrag=null;
  if(d.kind==='lasso'){sel=d.base;if(d.far&&d.pts.length>=3){sel=combineSel(polyMask(d.pts),d.op)}else if(d.op==='new')sel=null}
  else if(d.kind==='rect'&&(!d.moved||!d.far)&&d.op==='new')sel=null;
  render();sideSel();if(sel)showSelMenu(...menuAt);else hideSelMenu()}
-const stop=()=>{drawing=false;if(grDrag){const g=grDrag;grDrag=null;grFill(g.a,g.b)}if(rdStroke)rdEnd();if(smStroke)smEnd();if(shape){shape=null;render()}gCand=null;if(selDrag){endSelDrag()}if(paintA){paintA=null;saveA();refreshAnim()}if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
+const stop=()=>{drawing=false;if(grDrag){const g=grDrag;grDrag=null;grFill(g.a,g.b)}if(rdStroke)rdEnd();if(smStroke)smEnd();if(shape){shape=null;render()}gCand=null;if(selDrag){endSelDrag()}if(paintA){paintA=null;refreshAnim()}if(apS)apUp();if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
 lcd.addEventListener('pointerup',stop);lcd.addEventListener('pointercancel',stop);
 
 $('bBg').onclick=()=>{view.bg=(view.bg+1)%BGS.length;render()};
@@ -237,7 +237,8 @@ const touches=new Map();let pinch=null,pinchHold=false;
 function cancelStroke(){
  if(drawing||shape){drawing=false;shape=null;undoEdit();redoSt.pop()}
  if(selDrag){if(selDrag.kind==='move'&&flt){undoEdit();redoSt.pop()}else sel=selDrag.base;selDrag=null}
- const ap=(paintA)||(dragA&&dragA.pushed)||(dragR&&dragR.pushed)||(dragJ&&dragJ.pushed);paintA=null;dragA=null;dragR=null;dragJ=null;if(ap){undoAnim();aRedo.pop()}
+ if(apS){const S=apS;apS=null;if(S.t!=='sel'&&S.t!=='lasso'&&S.t!=='wand'||S.move){undoAnim();aRedo.pop()}}
+ const ap=(dragA&&dragA.pushed)||(dragR&&dragR.pushed)||(dragJ&&dragJ.pushed);paintA=null;dragA=null;dragR=null;dragJ=null;if(ap){undoAnim();aRedo.pop()}
  rdStroke=null;grDrag=null;if(smStroke){smStroke=null;undoEdit();redoSt.pop()}gCand=null;dragG=null;dragE=null;render()}
 const tmid=()=>{const [a,b]=[...touches.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1}};
 window.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!vport.contains(e.target))return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});

@@ -17,7 +17,7 @@ kbd{font:600 9px/1 ui-monospace,Menlo,monospace;opacity:.6}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
 
 /* 작업 공간별로 보이는 것 */
-body:not([data-mode=convert]) .only-c,body:not([data-mode=rig]) .only-r,body:not([data-mode=anim]) .only-a,
+body:not([data-mode=convert]):not([data-mode=anim]) .only-ca,body:not([data-mode=convert]) .only-c:not(.only-ca),body:not([data-mode=rig]) .only-r,body:not([data-mode=anim]) .only-a,
 body[data-mode=convert] .not-c,body[data-mode=rig] .not-r,body:not(.raw) .only-raw,body.raw:not(.rawfx) .not-raw,body.raw .raw-off{display:none!important}
 
 /* ---------- 틀 ---------- */

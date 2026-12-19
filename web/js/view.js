@@ -148,12 +148,15 @@ function drawBones(fr,m,e,lw){
 function renderAnim(B,lw){
  const a=curA(),f=fi%a.frames.length,fr=a.frames[f],C=composite(fr),V=C.V,m=C.m,e=k=>Math.round(k*W/V),cell=(x,y)=>[e(x),e(y),e(x+1)-e(x),e(y+1)-e(y)];
  for(let y=0;y<V;y++)for(let x=0;x<V;x++){lx.fillStyle=(x+y)&1?B.b:B.a;lx.fillRect(...cell(x,y))}
+ const rr=[e(m),e(m),e(m+N)-e(m)];if(typeof drawRef==='function')drawRef(lx,'under',rr);
  const sh=shadowRect(fr,m);if(sh){lx.fillStyle='rgba(41,51,31,.22)';for(let x=sh.x;x<sh.x+sh.w;x++)for(let y=sh.y;y<sh.y+sh.h;y++)lx.fillRect(...cell(x,y))}
  if(view.onion&&a.frames.length>1){const P=composite(a.frames[(f-1+a.frames.length)%a.frames.length],false).px;lx.globalAlpha=.3;for(let j=0;j<V*V;j++){if(!P[j*4+3])continue;lx.fillStyle=`rgb(${P[j*4]},${P[j*4+1]},${P[j*4+2]})`;lx.fillRect(...cell(j%V,(j/V)|0))}lx.globalAlpha=1}
  for(let j=0;j<V*V;j++){const p=j*4;if(!C.px[p+3])continue;lx.fillStyle=`rgb(${C.px[p]},${C.px[p+1]},${C.px[p+2]})`;lx.fillRect(...cell(j%V,(j/V)|0))}
+ if(typeof drawRef==='function')drawRef(lx,'over',rr);
  const want=paintMode()?new Set():selIds();lx.globalAlpha=.4;for(let j=0;j<V*V;j++){if(!want.has(C.ids[j]))continue;lx.fillStyle=selK==='root'?'#ffffff':PCOL[PARTS[C.ids[j]-1]];lx.fillRect(...cell(j%V,(j/V)|0))}lx.globalAlpha=1;
  if(view.grid)for(let k=1;k<V;k++){lx.fillStyle=(k-m)%8?B.g:B.g8;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}
  lx.setLineDash([4*lw,3*lw]);lx.lineWidth=1.5*lw;lx.strokeStyle=view.bg===3?'rgba(255,255,255,.6)':'rgba(41,51,31,.65)';lx.strokeRect(e(m),e(m),e(m+N)-e(m),e(m+N)-e(m));lx.setLineDash([]);
+ if(typeof apOverlay==='function')apOverlay(e,lw,m,fr);
  if(view.bones&&!paintMode())drawBones(fr,m,e,lw);
 }
 /* 색 견본 줄: 왼쪽 클릭 = 주색, 오른쪽 클릭 = 보조색 */
@@ -277,7 +280,7 @@ function syncInspector(){
  {const a=curA();$('poseFr').textContent=`${fi%a.frames.length+1} / ${a.frames.length}장 · ${a.frames[fi%a.frames.length].d}ms`}
  $('fReset').disabled=!OFFKEYS.some(k=>fr[k])&&!fr.rot;$('jReset').disabled=!(rigBy[N]&&rigBy[N].joints&&Object.keys(rigBy[N].joints).length);
  $('fineL').hidden=N===32||aTool!=='pose';
- $('aNote').textContent=aTool==='pose'?'부위를 끌어 옮기고, 관절(큰 점)·뼈대 끝(작은 점)을 끌어 관절 자리와 회전을 바꿔요. Space를 누른 채 끌면 화면이 움직여요.':aTool==='pick'?'누르면 그 색을 주색으로, 오른쪽 버튼은 보조색으로 골라요.':(alCur().id==='char'?'이 장의 캐릭터 칸만 고쳐요.':`'${alCur().name}' 레이어에 칠해요${alCur().sh?' (모든 장 공통)':' (이 장만)'}.`)+' 오른쪽 버튼은 보조색이에요.';
+ $('aNote').textContent=aTool==='pose'?'부위를 끌어 옮기고, 관절(큰 점)·뼈대 끝(작은 점)을 끌어 관절 자리와 회전을 바꿔요. Space를 누른 채 끌면 화면이 움직여요.':aTool==='pick'?'누르면 그 색을 주색으로, 오른쪽 버튼은 보조색으로 골라요.':(typeof apNote==='function'&&apNote())||(alCur().id==='char'?'이 장의 캐릭터 칸만 고쳐요.':`'${alCur().name}' 레이어에 칠해요${alCur().sh?' (모든 장 공통)':' (이 장만)'}.`)+' 오른쪽 버튼은 보조색이에요.';
  const v=fr[selK]||[0,0];$('selOff').textContent=`${PNAME[selK]} (${v[0]}, ${v[1]})`;
  {const ks=rotKeys(selK),on=ks.length>0,deg=on&&fr.rot&&fr.rot[ks[0]]||0;for(const id of ['rotL','rotR'])$(id).disabled=!on;$('rotZ').disabled=!on||!ks.some(k=>fr.rot&&fr.rot[k]);$('rotV').textContent=on?`${PNAME[selK]} ${deg>0?'+':''}${deg}°`:'(머리·몸·팔·다리·귀)'}
  syncUndo();$('fDel').disabled=a.frames.length<2;$('fLeft').disabled=fi===0;$('fRight').disabled=fi>=a.frames.length-1;$('fTween').disabled=tweenTarget()<0;
