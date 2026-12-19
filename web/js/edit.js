@@ -138,6 +138,8 @@ syncBrush();
    sel = {x,y,w,h,m}: 바깥 상자와 그 안의 선택 지도(m[w*h], 1 = 고름). 사각 선택도 지도로 다뤄요.
    옮기거나 뒤집을 때는 고른 칸을 들어 올려(flt) 아래(under) 위에 다시 찍어요. */
 let sel=null,flt=null,clip=null,selDrag=null,selMode='new',wandCont=true;
+let wandLine=true,wandTol=30;try{const v=JSON.parse(ls.get('dot32:wl')||'null');if(v){wandLine=v.on!==false;if(v.tol>=0&&v.tol<=60)wandTol=v.tol}}catch(e){}
+const wlPrefs=()=>ls.set('dot32:wl',JSON.stringify({on:wandLine,tol:wandTol}));
 const isSelTool=t=>t==='sel'||t==='lasso'||t==='wand';
 const rectSel=(x,y,w,h)=>({x,y,w,h,m:new Uint8Array(w*h).fill(1)});
 /* 선택 지도 ↔ 캔버스 전체 지도(N*N) */
@@ -165,7 +167,7 @@ function pasteClip(){if(!clip)return;if(!isSelTool(tool))setTool('sel');dropFloa
 function delSel(){if(!sel)return;lift();flt.px=new Uint8ClampedArray(flt.px.length);stamp();dropFloat();render()}
 function moveSel(dx,dy){if(!sel)return;lift();flt.x+=dx;flt.y+=dy;stamp()}
 const selCount=()=>sel?sel.m.reduce((a,b)=>a+b,0):0;
-function sideSel(){$('selInfo').textContent=sel?`${selCount()}칸 고름`+(flt?' · 옮기는 중':''):({sel:'끌어서 사각형으로 골라요',lasso:'모양을 따라 그리고 손을 떼요',wand:'같은 색 칸을 눌러요'}[tool]||'');
+function sideSel(){$('selInfo').textContent=sel?`${selCount()}칸 고름`+(flt?' · 옮기는 중':''):({sel:'끌어서 사각형으로 골라요',lasso:'모양을 따라 그리고 손을 떼요',wand:'같은 색 칸을 눌러요. 선을 누르면 이어진 선 전체'}[tool]||'');
  for(const b of $('selModeSeg').children)b.setAttribute('aria-pressed',String(b.dataset.v===selMode));$('wandCont').checked=wandCont;$('selMenuBtn').disabled=!sel&&!clip;$('selNoneBtn').disabled=!sel}
 $('selNoneBtn').onclick=()=>{dropFloat();sel=null;hideSelMenu();render();sideSel()};
 /* 고른 칸에 한꺼번에 적용: fn(A,i) 가 A(고른 레이어 픽셀)를 고쳐요. */
@@ -208,13 +210,28 @@ let menuAt=[0,0];
 $('selMenuBtn').onclick=()=>{const r=$('selMenuBtn').getBoundingClientRect();menuAt=[r.left,r.bottom];showSelMenu(...menuAt)};
 $('selModeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){selMode=b.dataset.v;sideSel()}});
 $('wandCont').addEventListener('change',e=>{wandCont=e.target.checked});
+function wlSync(){for(const id of ['wandLine','awLine'])if($(id))$(id).checked=wandLine;for(const id of ['wandTol','awTol'])if($(id))$(id).value=wandTol;for(const id of ['wandTolV','awTolV'])if($(id))$(id).textContent=wandTol?wandTol:'같은 색만'}
+for(const id of ['wandLine','awLine'])$(id).addEventListener('change',e=>{wandLine=e.target.checked;wlPrefs();wlSync()});
+for(const id of ['wandTol','awTol'])$(id).addEventListener('input',e=>{wandTol=+e.target.value;wlPrefs();wlSync()});wlSync();
 /* 올가미: 그린 모양 안에 칸 가운데가 들어간 칸(짝홀 규칙) */
 function polyMask(pts){const M=new Uint8Array(N*N);let x0=N,y0=N,x1=0,y1=0;for(const [x,y] of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
  for(let y=Math.max(0,Math.floor(y0));y<=Math.min(N-1,Math.ceil(y1));y++)for(let x=Math.max(0,Math.floor(x0));x<=Math.min(N-1,Math.ceil(x1));x++){const px=x+.5,py=y+.5;let ins=false;
   for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [xi,yi]=pts[i],[xj,yj]=pts[j];if((yi>py)!==(yj>py)&&px<(xj-xi)*(py-yi)/(yj-yi)+xi)ins=!ins}if(ins)M[y*N+x]=1}
  return M}
 /* 마술봉: 누른 칸과 같은 색(빈 칸이면 빈 칸)을, 이어진 곳만 또는 그림 전체에서 */
+/* 선 따라 고르기: 누른 칸이 가는 선(같은 색 4방향 덩어리 속이 거의 비어 있음)이면, 대각선까지 8방향으로 비슷한 색(OKLab 거리 ≤ tol)을 따라 선 전체를 골라요.
+   두꺼운 면이면 null → 원래 마술봉. inB(X,Y)는 고를 수 있는 칸인지. */
+function wandLineMask(A,x,y,inB){const i0=y*N+x,q0=i0*4;if(!A[q0+3])return null;const t=[A[q0],A[q0+1],A[q0+2]],key=q=>A[q]<<16|A[q+1]<<8|A[q+2],k0=key(q0);
+ const R=new Uint8Array(N*N),st=[i0];R[i0]=1;let n=1;const nb4=[[-1,0],[1,0],[0,-1],[0,1]];
+ while(st.length){const i=st.pop(),cx=i%N,cy=(i-cx)/N;for(const [dx,dy] of nb4){const X=cx+dx,Y=cy+dy;if(!inB(X,Y))continue;const j=Y*N+X;if(!R[j]&&A[j*4+3]&&key(j*4)===k0){R[j]=1;n++;st.push(j)}}}
+ let inner=0;for(let i=0;i<N*N;i++)if(R[i]){const cx=i%N,cy=(i-cx)/N;if(nb4.every(([dx,dy])=>{const X=cx+dx,Y=cy+dy;return inB(X,Y)&&R[Y*N+X]}))inner++}
+ if(n>=6&&inner/n>.3)return null;
+ const L0=lab(t),tol=wandTol/100,memo=new Map(),near=q=>{const k=key(q);let v=memo.get(k);if(v===undefined){const L=lab([A[q],A[q+1],A[q+2]]);v=Math.hypot(L[0]-L0[0],L[1]-L0[1],L[2]-L0[2])<=tol+1e-9;memo.set(k,v)}return v};
+ const M=new Uint8Array(N*N);M[i0]=1;st.push(i0);
+ while(st.length){const i=st.pop(),cx=i%N,cy=(i-cx)/N;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X=cx+dx,Y=cy+dy;if(!inB(X,Y))continue;const j=Y*N+X,q=j*4;if(!M[j]&&A[q+3]&&near(q)){M[j]=1;st.push(j)}}}
+ return M}
 function wandMask(p){const A=layerArr(actL()),i0=p.y*N+p.x,t=A.slice(i0*4,i0*4+4),same=i=>t[3]?(A[i*4+3]&&A[i*4]===t[0]&&A[i*4+1]===t[1]&&A[i*4+2]===t[2]):!A[i*4+3],M=new Uint8Array(N*N);
+ if(wandCont&&wandLine){const L=wandLineMask(A,p.x,p.y,(X,Y)=>X>=0&&Y>=0&&X<N&&Y<N);if(L)return L}
  if(!wandCont){for(let i=0;i<N*N;i++)if(same(i))M[i]=1;return M}
  const st=[i0];M[i0]=1;while(st.length){const i=st.pop(),x=i%N,y=(i-x)/N;for(const [X,Y] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){if(X<0||Y<0||X>=N||Y>=N)continue;const j=Y*N+X;if(!M[j]&&same(j)){M[j]=1;st.push(j)}}}
  return M}

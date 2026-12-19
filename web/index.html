@@ -132,7 +132,7 @@
       <button type="button" class="tg pickb not-r" id="pickBtn" aria-pressed="false" title="스포이드: 캔버스에서 색을 찍어 주색으로 (마우스 휠 누르기도 돼요)" aria-label="스포이드"><svg><use href="#i-pick"/></svg></button>
       <div class="cg only-c" data-for="sel lasso wand">
         <div class="seg mini" id="selModeSeg" aria-label="선택 방식"><button type="button" data-v="new" title="새로 고르기">새로</button><button type="button" data-v="add" title="지금 선택에 더하기 (Shift)">＋ 더하기</button><button type="button" data-v="sub" title="지금 선택에서 빼기 (Alt)">− 빼기</button></div>
-        <label class="ck" data-wand><input type="checkbox" id="wandCont" checked>이어진 곳만</label>
+        <label class="ck" data-wand><input type="checkbox" id="wandCont" checked>이어진 곳만</label><label class="ck" data-wand title="가는 선을 누르면 대각선으로 이어진 칸과 조금 다른 색까지 선 전체를 골라요. 면을 누르면 예전처럼"><input type="checkbox" id="wandLine" checked>선은 선 전체</label><span class="cl" data-wand>비슷한 색</span><input type="range" id="wandTol" data-wand min="0" max="60" step="2" value="30" class="short"><output id="wandTolV" class="cl" data-wand style="min-width:5.5em"></output>
         <output id="selInfo" class="cl"></output>
         <button class="sb" id="selMenuBtn" type="button">선택 메뉴</button><button class="sb" id="selNoneBtn" type="button">선택 풀기</button><span class="chips" id="selSaved"></span>
       </div>
@@ -165,7 +165,7 @@
       </div>
       <div class="cg only-a" data-afor="sel lasso wand" hidden>
         <button class="sb" id="aSelAll" type="button" title="Ctrl+A">전체</button><button class="sb" id="aCopy" type="button" title="Ctrl+C">복사</button><button class="sb" id="aCut" type="button" title="Ctrl+X">잘라내기</button><button class="sb" id="aPaste" type="button" title="Ctrl+V · 복사한 자리 그대로">붙이기</button><button class="sb" id="aPasteAll" type="button" title="Ctrl+Shift+V">모든 장에 붙이기</button><button class="sb" id="aSelDel" type="button" title="Delete">지우기</button><button class="sb" id="aFlipH" type="button">좌우 뒤집기</button><button class="sb" id="aFlipV" type="button">상하 뒤집기</button><button class="sb" id="aSelNone" type="button" title="Esc">선택 풀기</button><button class="sb" id="aScale" type="button">크기…</button><button class="sb" id="aVec" type="button" title="고른 칸을 같은 모양의 벡터 레이어로">벡터로</button><button class="sb" id="aVecS" type="button" title="계단 모서리를 줄여서 벡터로">벡터로 (매끈)</button>
-        <label class="ck"><input type="checkbox" id="awCont" checked>마술봉: 이어진 곳만</label><output id="aSelInfo" class="cl" style="min-width:6em"></output>
+        <label class="ck"><input type="checkbox" id="awCont" checked>마술봉: 이어진 곳만</label><label class="ck"><input type="checkbox" id="awLine" checked>선은 선 전체</label><span class="cl">비슷한 색</span><input type="range" id="awTol" min="0" max="60" step="2" value="30" class="short"><output id="awTolV" class="cl" style="min-width:5.5em"></output><output id="aSelInfo" class="cl" style="min-width:6em"></output>
       </div>
       <p class="ctxnote" id="edNote"></p>
       <div class="cg only-a">

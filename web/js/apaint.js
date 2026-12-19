@@ -52,7 +52,7 @@ function apDown(e){const fr=curF(),a=curA(),l=alCur(a),t=aTool,p=apPt(e);
  if(apIsSel(t)){
   if(apIn(p.x,p.y)&&!e.shiftKey&&!e.altKey&&(aflt?aflt.M[p.y*N+p.x]:M&&M[p.y*N+p.x])){apMoveStart(fr,l,p);return}
   const op=e.shiftKey?'add':e.altKey?'sub':'new';
-  if(t==='wand'){if(!apIn(p.x,p.y))return;const {A}=apGet(fr,l),R=awCont?apFlood(A,p.x,p.y,null):apSameAll(A,p.x,p.y,null);apSelCombine(R,op);apShow();return}
+  if(t==='wand'){if(!apIn(p.x,p.y))return;const {A}=apGet(fr,l),R=awCont?((wandLine&&wandLineMask(A,p.x,p.y,apIn))||apFlood(A,p.x,p.y,null)):apSameAll(A,p.x,p.y,null);apSelCombine(R,op);apShow();return}
   apS={t,op,fr,l,a:p,b:p,pts:[[p.fx,p.fy]]};aflt=null;return}
  if(!apIn(p.x,p.y)&&t!=='line'&&t!=='rect'&&t!=='grad')return;
  if(t==='swap'){apSwap(fr,l,p);return}
@@ -179,7 +179,7 @@ function apOverlay(e,lw,m,fr){if(mode!=='anim')return;const s=sc(),rt=fr.root||[
     const on2=sp&&avSel.k===ki,r=(on2?5:4)*lw;lx.fillStyle=on2?'#d4145a':avCur===pi&&ki===0&&path.pts.length>2?'#ffd400':'#ffffff';lx.fillRect(x-r,y-r,2*r,2*r);lx.lineWidth=1.5*lw;lx.strokeStyle='#1b0f17';lx.strokeRect(x-r,y-r,2*r,2*r)})});lx.restore()}}
 
 /* ----- 도구 고르기·옵션 줄 ----- */
-const AP_NOTE={sel:'끌어서 고르고, 고른 곳을 끌면 옮겨요. Shift 더하기 · Alt 빼기 · Ctrl+C/X/V 복사·잘라내기·붙이기',lasso:'모양을 따라 그리고 손을 떼요. 고른 곳을 끌면 옮겨요',wand:'같은 색 칸을 눌러 골라요',fill:'같은 색으로 이어진 곳을 채워요',line:'끌어서 직선',rect:'끌어서 사각형 (Shift는 속 채우기)',shade:'문지른 칸을 명암 램프 한 단계 어둡게, 오른쪽 버튼은 밝게',grad:'끌어서 주색 → 보조색 그라데이션. 선택한 곳이 있으면 그 안, 없으면 누른 칸과 이어진 같은 색',smudge:'끄는 방향으로 색을 밀어 섞어요',reduce:'문지른 곳의 비슷한 색을 손을 뗄 때 합쳐요',swap:'누른 칸 색(과 비슷한 색)을 주색으로 바꿔요',vpen:'눌러 점, 끌어 곡선. 첫 점을 누르면 닫혀요. Enter·오른쪽 버튼으로 선 끝내기, Delete로 점 지우기'};
+const AP_NOTE={sel:'끌어서 고르고, 고른 곳을 끌면 옮겨요. Shift 더하기 · Alt 빼기 · Ctrl+C/X/V 복사·잘라내기·붙이기',lasso:'모양을 따라 그리고 손을 떼요. 고른 곳을 끌면 옮겨요',wand:'같은 색 칸을 눌러 골라요. 선을 누르면 대각선·비슷한 색까지 이어진 선 전체를 골라요',fill:'같은 색으로 이어진 곳을 채워요',line:'끌어서 직선',rect:'끌어서 사각형 (Shift는 속 채우기)',shade:'문지른 칸을 명암 램프 한 단계 어둡게, 오른쪽 버튼은 밝게',grad:'끌어서 주색 → 보조색 그라데이션. 선택한 곳이 있으면 그 안, 없으면 누른 칸과 이어진 같은 색',smudge:'끄는 방향으로 색을 밀어 섞어요',reduce:'문지른 곳의 비슷한 색을 손을 뗄 때 합쳐요',swap:'누른 칸 색(과 비슷한 색)을 주색으로 바꿔요',vpen:'눌러 점, 끌어 곡선. 첫 점을 누르면 닫혀요. Enter·오른쪽 버튼으로 선 끝내기, Delete로 점 지우기'};
 function apNote(){const l=alCur(),where=l.id==='char'?'이 장의 캐릭터':`'${l.name}' 레이어${l.sh?'(모든 장 공통)':''}`;return AP_NOTE[aTool]?`${where} · ${AP_NOTE[aTool]}`:null}
 function apSyncCtx(){for(const g of document.querySelectorAll('.ctx [data-afor]'))if(mode==='anim')g.hidden=!g.dataset.afor.split(' ').includes(aTool);$('aswAll').checked=aswAll;$('awCont').checked=awCont;
  const s=$('aSelInfo');if(s)s.textContent=asel?`${asel.m.reduce((a,b)=>a+b,0)}칸 고름`:'';for(const id of ['aCopy','aCut','aSelDel','aFlipH','aFlipV','aSelNone'])$(id).disabled=!asel;for(const id of ['aPaste','aPasteAll'])$(id).disabled=!clip}
