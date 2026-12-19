@@ -33,6 +33,7 @@ function commit(){
  else{if(oi<0){ly.L.push({id:'Lol'+N,name:'외곽선',vis:true,auto:'outline',d:new Map()});lyKey=''}else if(oi!==ly.L.length-1){ly.L.push(ly.L.splice(oi,1)[0]);lyKey=''}
   if(ly.act===ly.L[ly.L.length-1].id)ly.act='base'}
  const F0=fin.slice();compositeLayers(fin);
+ {const [w,h]=cwh();if(w<N||h<N)for(let i=0;i<N*N;i++)if(i%N>=w||((i/N)|0)>=h)fin[i*4+3]=0}
  if(typeof finBy!=='undefined')finBy[N]=fin;
  finA=null;if(ly.L.some(l=>l.kind==='vector'&&l.vanim)){finA=F0;compositeLayers(finA,false,true)}
  rigDirty=true;
@@ -59,6 +60,7 @@ function render(){
  if(r&&rsel&&!/^(eye|mouth)/.test(rsel)){const pi=PARTS.indexOf(rsel)+1;lx.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<N*N;i++){if(!fin[i*4+3]||R.pm[i]===pi)continue;lx.fillRect(...cell(i%N,(i/N)|0))}}
  if(view.grid){const st=(typeof vx!=='undefined'?vx.step:8);for(let k=1;k<N;k++){lx.fillStyle=st&&k%st===0?B.g8:B.g;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}}
  if(typeof drawGuides==='function')drawGuides(lx,e,lw);
+ {const [rw,rh]=cwh();if(rw<N||rh<N){lx.fillStyle='rgba(27,15,23,.55)';lx.fillRect(e(rw),0,W-e(rw),W);lx.fillRect(0,e(rh),e(rw),W-e(rh));lx.strokeStyle='#d4145a';lx.lineWidth=2*lw;lx.strokeRect(0,0,e(rw),e(rh))}}
  if(mode==='convert'&&tool==='swap'&&swapHover&&swapHover.pl.show&&!view.orig){const m=swapHover.pl.show.m;lx.fillStyle='rgba(212,20,90,.5)';for(let i=0;i<N*N;i++)if(m[i])lx.fillRect(...cell(i%N,(i/N)|0));lx.strokeStyle='#d4145a';lx.lineWidth=2*lw;const [hx,hy,hw,hh]=cell(swapHover.p.x,swapHover.p.y);lx.strokeRect(hx,hy,hw,hh)}
  if(typeof drawMask==='function')drawMask(lx,cell,lw);
  if(typeof drawFxOver==='function')drawFxOver(lx,cell,lw);
@@ -89,7 +91,7 @@ function render(){
  drawNav(id);
  const cols=colorsOf(fin);let filled=0;for(let i=0;i<N*N;i++)if(fin[i*4+3])filled++;
  if(mode==='anim'){const a=curA(),f=fi%a.frames.length;$('stat').textContent=`${a.name} ${f+1}/${a.frames.length} · ${a.frames[f].d}ms · ${PNAME[selK]} 고름`}
- else if(r){$('stat').textContent=`${N}×${N} · 부위 ${R.cnt.filter(Boolean).length}개 · 칠한 칸 ${filled}/${N*N}`;sideRig()}
+ else if(r){$('stat').textContent=`${szL(N)} · 부위 ${R.cnt.filter(Boolean).length}개 · 칠한 칸 ${filled}/${N*N}`;sideRig()}
  else{$('stat').textContent=`${view.orig?'원본 보는 중':'배경 '+B.n} · 격자 ${view.grid?'켬':'끔'} · 색 ${cols.size}개 · 칠한 칸 ${filled}/${N*N}`;sideConvert(cols)}
  if(typeof afterRender==='function')afterRender(cols.size);
 }

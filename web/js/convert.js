@@ -151,7 +151,7 @@ function exactF(P){if(!P)return 0;if(P.w===N&&P.h===N)return 1;if(P.w%N||P.h%N||
 function exactCopy(out){const P=srcPx&&srcPx.im===srcIm?srcPx:src,f=exactF(P);if(!f)return 0;
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const q=(y*f*P.w+x*f)*4,o=(y*N+x)*4;out[o]=P.data[q];out[o+1]=P.data[q+1];out[o+2]=P.data[q+2];out[o+3]=P.data[q+3]}return f}
 /* 지금보다 큰 크기 중 도트가 줄지 않고 들어가는 가장 작은 크기. 없으면 0. */
-const fitN=(cw,ch)=>SIZES.find(n=>n>N&&Math.max(cw,ch)<=n)||0;
+const fitN=(cw,ch)=>STD.find(n=>n>N&&Math.max(cw,ch)<=n)||0;
 function showRawInfo(){const el=$('rawHint');
  if(!S.raw||!rawInfo){el.textContent='켜면 색을 줄이거나 섞지 않고 픽셀을 그대로 칸에 옮겨요. 크게 키워 저장한 도트도 원래 크기로 알아서 되돌려요.';return}
  if(rawInfo.exact){el.textContent=`원본을 ${N}×${N} 칸에 1:1로 그대로 옮겼어요`+(rawInfo.f>1?` (${rawInfo.f}배로 키운 도트라 원래 크기로 되돌렸어요)`:'')+'. 여백·배경 지우기·반투명 처리를 하지 않아요. 색 정리·선 다듬기는 돼요.';return}

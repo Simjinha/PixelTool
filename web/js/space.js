@@ -23,10 +23,10 @@ function animFrameAt(a,t){let r=t%animLen(a);for(let i=0;i<a.frames.length;i++){
 let animCache=new Map();/* 'n|anim|frame' → {w,h,px} (지금 크기에서 만든 장) */
 function animPx(b,i){const key=b.n+'|'+b.anim+'|'+i+'|'+animStamp;let v=animCache.get(key);if(v)return v;if(b.n!==N)return null;const a=animOf(b.anim);if(!a)return null;ensureRig();const C=composite(a.frames[i]);v={w:C.V,h:C.V,px:C.px};animCache.set(key,v);return v}
 let animStamp=0;
-function boardSize(b){if(b.kind==='pix'||b.kind==='map')return[b.w,b.h];if(b.kind==='anim'){const m=6*b.n/32;return[b.n+2*m,b.n+2*m]}return[b.n,b.n]}
+function boardSize(b){if(b.kind==='pix'||b.kind==='map')return[b.w,b.h];if(b.kind==='cur'&&lyBy[b.n])return rectOf(b.n);if(b.kind==='anim'){const m=6*b.n/32;return[b.n+2*m,b.n+2*m]}return[b.n,b.n]}
 /* 시간 t(ms)의 보드 그림 {w,h,px}. 못 그리면 null(자리 표시). depth = 타일 안 타일 막기 */
 function boardPx(b,t,depth=0){
- if(b.kind==='cur'){const p=b.n===N?fin:finBy[b.n];return p&&p.length===b.n*b.n*4?{w:b.n,h:b.n,px:p}:null}
+ if(b.kind==='cur'){const p=b.n===N?fin:finBy[b.n];if(!(p&&p.length===b.n*b.n*4))return null;const [w,h]=lyBy[b.n]?rectOf(b.n):[b.n,b.n];if(w===b.n&&h===b.n)return{w,h,px:p};const o=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)o.set(p.subarray(y*b.n*4,(y*b.n+w)*4),y*w*4);return{w,h,px:o}}
  if(b.kind==='work'){const o=otherWork[b.wid+'|'+b.n];if(o===undefined){otherWork[b.wid+'|'+b.n]=null;idbGet('w:'+b.wid).then(d=>{const p=d&&d.fb&&d.fb[b.n];otherWork[b.wid+'|'+b.n]=p&&p.length===b.n*b.n*4?{w:b.n,h:b.n,px:new Uint8ClampedArray(p)}:false;wsDraw()}).catch(()=>{otherWork[b.wid+'|'+b.n]=false})}return o||null}
  if(b.kind==='pix')return{w:b.w,h:b.h,px:b.px};
  if(b.kind==='anim'){const a=animOf(b.anim);return a?animPx(b,animFrameAt(a,t)):null}

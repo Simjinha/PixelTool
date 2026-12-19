@@ -183,7 +183,7 @@ function rigJSON(){const r=ensureRig(),map=[];
  const anims=AN.map(a=>'    '+JSON.stringify(a.id)+': {"name": '+JSON.stringify(a.name)+', "loop": '+!!a.loop+', "frames": [\n'+a.frames.map(f=>'      '+JSON.stringify(f)).join(',\n')+'\n    ]}').join(',\n');
  const t=JSON.stringify(head,null,2);
  return t.slice(0,-2)+',\n  "partMap": [\n'+map.map(s=>'    "'+s+'"').join(',\n')+'\n  ],\n  "anims": {\n'+anims+'\n  }\n}\n';}
-function pngCanvas(scale){const t=document.createElement('canvas');t.width=t.height=N;t.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(fin),N,N),0,0);if(scale===1)return t;const c=document.createElement('canvas');c.width=c.height=N*scale;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(t,0,0,N*scale,N*scale);return c}
+function pngCanvas(scale){const [cw,ch]=cwh(),t=document.createElement('canvas');t.width=cw;t.height=ch;t.getContext('2d').putImageData(new ImageData(cropFin(),cw,ch),0,0);if(scale===1)return t;const c=document.createElement('canvas');c.width=cw*scale;c.height=ch*scale;const x=c.getContext("2d");x.imageSmoothingEnabled=false;x.drawImage(t,0,0,cw*scale,ch*scale);return c}
 let dlP=null;const getDL=()=>dlP||(dlP=(window.claude&&window.claude.use?window.claude.use('downloads'):Promise.resolve(null)).catch(()=>null));
 /* 바로 내려받기: <a download> + blob 주소. 맨 바깥 창(파일로 열기·일반 사이트)에서는 이것만 씀. */
 const topWin=(()=>{try{return window.top===window}catch(e){return false}})();
@@ -214,7 +214,7 @@ $('cpR').onclick=()=>copy(rigJSON(),fileBase()+'_rig.json');
 $('ovClose').onclick=()=>{$('ov').hidden=true};
 for(const o of document.querySelectorAll('.ov')){o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-close]'))o.hidden=true})}
 /* 내보내기 창 */
-function openExport(){pause();ensureRig();$('saveN').textContent=`지금 크기 ${N}×${N} 기준으로 내보내요. 크기는 위쪽 줄에서 바꿔요.`;$('ex').hidden=false;drawSheet();$('ex').querySelector('[data-close]').focus()}
+function openExport(){pause();ensureRig();$('saveN').textContent=`지금 크기 ${szL(N)} 기준으로 내보내요. 크기는 위쪽 줄에서 바꿔요.`;$('ex').hidden=false;drawSheet();$('ex').querySelector('[data-close]').focus()}
 $('exportBtn').onclick=openExport;
 
 let tt=0;function toast(m,ms){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},ms||Math.max(2400,m.length*70))}

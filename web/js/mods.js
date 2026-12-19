@@ -68,7 +68,7 @@ function renderMods(force){const box=$('modList');if(!box||(modLive&&!force))ret
   const btn=(txt,lab,fn,dis)=>{const b=document.createElement('button');b.type='button';b.className='sb';b.textContent=txt;b.setAttribute('aria-label',lab);b.disabled=!!dis;b.onclick=()=>{modEdit(fn);modDone()};return b};
   head.append(on,t,btn('▲','위로(먼저 적용)',a=>{[a[k-1],a[k]]=[a[k],a[k-1]];return a},k===0),btn('▼','아래로(나중에 적용)',a=>{[a[k+1],a[k]]=[a[k],a[k+1]];return a},k===mods.length-1),btn('빼기',MOD_NAME[m.t]+' 빼기',a=>{a.splice(k,1);return a}));card.appendChild(head);
   const slider=(key,lab,min,max,unit)=>{const f=document.createElement('div');f.className='f';const l=document.createElement('div');l.className='lab';const s=document.createElement('span');s.textContent=lab;const o=document.createElement('output');o.textContent=(m[key]??0)+unit;l.append(s,o);
-   const r=document.createElement('input');r.type='range';r.min=min;r.max=max;r.step=1;r.value=m[key]??0;r.dataset.k=key;r.setAttribute('aria-label',MOD_NAME[m.t]+' '+lab);
+   const r=document.createElement('input');r.type='range';r.min=min;r.max=max;r.step=1;r.value=m[key]??0;r.setAttribute('aria-label',MOD_NAME[m.t]+' '+lab);
    r.addEventListener('input',()=>{o.textContent=r.value+unit;modEdit(a=>{a[k][key]=+r.value;return a},true)});r.addEventListener('change',()=>{modDone();renderMods(true)});
    r.addEventListener('dblclick',()=>{const d=MOD_DEF[m.t][key];r.value=d;o.textContent=d+unit;modEdit(a=>{a[k][key]=d;return a});modDone()});f.append(l,r);card.appendChild(f)};
   if(m.t==='color'){slider('h','색조 Hue',-180,180,'°');slider('s','채도 Saturation',-100,100,'');slider('l','명도 Lightness',-100,100,'');slider('c','대비 Contrast',-100,100,'');slider('o','불투명도 Opacity',0,100,'%');

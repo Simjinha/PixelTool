@@ -52,10 +52,9 @@ function syncUndo(){if(typeof renderHist==='function')renderHist();const u=$('gU
 $('gUndo').onclick=undoNow;$('gRedo').onclick=redoNow;
 function setN(n){
  if(n===N)return;if(typeof convApply==='function')convApply(true);if(typeof protNote==='function')protNote(n);rsel=null;dropFloat();sel=null;N=n;edits=editsBy[N];undoSt=undoBy[N];redoSt=[];ly=lyBy[N];R=null;rigDirty=true;acc=0;
- for(const b of $('resSeg').children)b.setAttribute('aria-pressed',String(+b.dataset.n===N));
- sizeCanvases();syncUI();run();
+ sizeCanvases();for(const b of $('resSeg').children)b.setAttribute('aria-pressed',String(+b.dataset.n===N));syncUI();run();
 }
-function sizeCanvases(){$('p1').width=$('p1').height=N}
+function sizeCanvases(){$('p1').width=$('p1').height=N;if(typeof renderSizes==='function')renderSizes()}
 $('resSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)askN(+b.dataset.n)});
 function setGuide(k,v){const r=rigBy[N];v=Math.round(v);
  if(k==='neck')r.neck=clamp(v,1,r.hip-1);else if(k==='hip')r.hip=clamp(v,r.neck+1,N-1);else if(k==='armL')r.armL=clamp(v,0,r.armR-1);else if(k==='armR')r.armR=clamp(v,r.armL+1,N);else if(k==='armT')r.armT=clamp(v,r.neck,(r.armB??N)-1);else if(k==='armB')r.armB=clamp(v,Math.max(r.neck,r.armT??r.neck)+1,N);else if(k==='ear')r.ear=clamp(v,0,r.neck-1);else if(k==='earX')r.earX=clamp(v,1,N-1);else r.split=clamp(v,r.armL,r.armR);
@@ -75,7 +74,7 @@ $('curC2').addEventListener('input',e=>{setCur2(unhex(e.target.value));render()}
 function swapColors(){const a=cur.slice();setCur(cur2);setCur2(a);if(mode==='anim')syncInspector();else render()}
 $('swapC').onclick=swapColors;
 /* 되돌리기 기록: 바뀐 레이어 하나만 담아요({li,m}). 레이어를 더하거나 지우는 일은 전체를 담아요({all,e,ly}). 예전 기록(Map)은 바탕. */
-const lyClone=o=>({bv:o.bv,act:o.act,bl:o.bl,...(o.bm?{bm:o.bm}:{}),gm:JSON.parse(JSON.stringify(o.gm||{})),L:o.L.map(l=>({...l,d:new Map(l.d),...(l.mask?{mask:new Set(l.mask)}:{})}))});
+const lyClone=o=>({bv:o.bv,act:o.act,bl:o.bl,...(o.rect?{rect:{...o.rect}}:{}),...(o.bm?{bm:o.bm}:{}),gm:JSON.parse(JSON.stringify(o.gm||{})),L:o.L.map(l=>({...l,d:new Map(l.d),...(l.mask?{mask:new Set(l.mask)}:{})}))});
 /* 작업 내역에 보일 이름: 바로 앞에 uLabel을 정해 두면 그걸, 아니면 지금 도구 이름을 써요. */
 let uLabel=null;const TOOL_NAME={pen:'연필',erase:'지우개',fill:'채우기',line:'직선',rect:'사각형',sel:'선택',lasso:'올가미',wand:'마술봉',swap:'색 바꾸기',reduce:'색 줄이기 붓',smudge:'문지르기',grad:'그라데이션',pick:'스포이드',view:'손',vpen:'벡터 펜'};
 const pushUndo=all=>{const L=actL();redoSt.length=0;const lb=uLabel||TOOL_NAME[tool]||'편집';uLabel=null;undoSt.push(all===true?{all:true,e:new Map(edits),ly:lyClone(ly),lb,t:Date.now()}:L?{li:L.id,m:new Map(L.d),...(L.mask?{mk:new Set(L.mask)}:{}),lb,t:Date.now()}:{li:'base',m:new Map(edits),lb,t:Date.now()});if(undoSt.length>80)undoSt.shift();if(typeof renderHist==='function')renderHist()};
@@ -122,7 +121,7 @@ function writeLayer(l,arr,prev){let n=0;if(l&&l.kind==='vector')return 0;const l
  return n}
 /* 칸 하나 칠하기. 투명 칸 잠금이면 비어 있던 칸에 칠하거나 칠한 칸을 비우지 않아요. 가리기 편집 중이면 칸 대신 가리기를 고쳐요(지우개 = 가리기, 연필 = 다시 보이기). */
 function cellOpaque(L,i){if(L)return L.d.has(i)&&L.d.get(i)[3]>0;const c=edits.get(i);return c?c[3]>0:base[i*4+3]>0}
-function setCell(i,c){const L=actL();if(L&&L.kind==='vector')return;
+function setCell(i,c){const L=actL();if(L&&L.kind==='vector')return;{const [w,h]=cwh();if(i%N>=w||((i/N)|0)>=h)return}
  if(L&&maskEdit){if(!L.mask)L.mask=new Set();if(c[3])L.mask.delete(i);else L.mask.add(i);return}
  if(L?L.lock:ly.bl){if(!cellOpaque(L,i)||!c[3])return}
  if(!L)edits.set(i,c);else if(c[3])L.d.set(i,c);else L.d.delete(i)}
@@ -279,8 +278,8 @@ $('rampSave').onclick=()=>{const r=rampOf(rampBase);if(ramps.some(x=>x.join()===
 let lySeq=0;const newLid=()=>'L'+Date.now().toString(36)+(lySeq++);
 const lyIdx=()=>ly.L.findIndex(l=>l.id===ly.act);
 const LPROPS=['op','blend','clip','lock','g','mods','kind','paths','xf','vanim','vpart','vz'];
-const serLy=o=>({bv:o.bv,act:o.act,bl:!!o.bl,...(o.bm&&o.bm.length?{bm:o.bm}:{}),gm:o.gm||{},L:o.L.map(l=>{const r={id:l.id,name:l.name,vis:l.vis,...(l.auto?{auto:l.auto}:{}),d:[...l.d]};for(const k of LPROPS)if(l[k]!==undefined)r[k]=l[k];if(l.mask&&l.mask.size)r.mask=[...l.mask];return r})});
-const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,...(l.auto?{auto:String(l.auto)}:{}),d:new Map(l.d||[]),...Object.fromEntries(LPROPS.filter(k=>l[k]!==undefined).map(k=>[k,l[k]])),...(Array.isArray(l.mask)?{mask:new Set(l.mask)}:{})}))};r.bl=!!o.bl;if(Array.isArray(o.bm))r.bm=o.bm;r.gm=o.gm&&typeof o.gm==='object'?o.gm:{};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
+const serLy=o=>({bv:o.bv,act:o.act,bl:!!o.bl,...(o.rect?{rect:{...o.rect}}:{}),...(o.bm&&o.bm.length?{bm:o.bm}:{}),gm:o.gm||{},L:o.L.map(l=>{const r={id:l.id,name:l.name,vis:l.vis,...(l.auto?{auto:l.auto}:{}),d:[...l.d]};for(const k of LPROPS)if(l[k]!==undefined)r[k]=l[k];if(l.mask&&l.mask.size)r.mask=[...l.mask];return r})});
+const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,...(l.auto?{auto:String(l.auto)}:{}),d:new Map(l.d||[]),...Object.fromEntries(LPROPS.filter(k=>l[k]!==undefined).map(k=>[k,l[k]])),...(Array.isArray(l.mask)?{mask:new Set(l.mask)}:{})}))};r.bl=!!o.bl;if(Array.isArray(o.bm))r.bm=o.bm;if(o.rect&&o.rect.w>0&&o.rect.h>0)r.rect={w:o.rect.w|0,h:o.rect.h|0};r.gm=o.gm&&typeof o.gm==='object'?o.gm:{};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
 const serU=u=>{const x=u instanceof Map?[...u]:u.conv?{conv:{...u.conv},...(u.all?{all:1,e:[...u.e],ly:serLy(u.ly),pr:[...(u.pr||[])]}:{})}:u.all?{all:1,e:[...u.e],ly:serLy(u.ly),...(u.ol!==undefined?{ol:u.ol}:{})}:{li:u.li,m:[...u.m],...(u.mk?{mk:[...u.mk]}:{})};if(!(u instanceof Map)&&u.lb){x.lb=u.lb;x.t=u.t}return x};
 const deU=u=>{try{if(Array.isArray(u))return new Map(u);const x=u.conv?{conv:{...DEF,...u.conv},...(u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly),pr:new Map(u.pr||[])}:{})}:u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly),...(u.ol!==undefined?{ol:String(u.ol)}:{})}:{li:u.li,m:new Map(u.m),...(Array.isArray(u.mk)?{mk:new Set(u.mk)}:{})};if(u.lb){x.lb=String(u.lb);x.t=u.t}return x}catch(e){return null}};
 function selectLayer(id){if(ly.act===id)return;const t=ly.L.find(l=>l.id===id);if(t&&t.auto){toast("외곽선 레이어는 지금 그림을 따라 자동으로 그려져서 직접 고칠 수 없어요. '그림에 합치기'로 합칠 수 있어요");return}dropFloat();ly.act=id;render()}

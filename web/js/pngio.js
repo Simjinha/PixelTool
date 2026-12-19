@@ -39,4 +39,4 @@ async function decodePNG(buf){try{
   else{const r=smp(y,x*CH),g=smp(y,x*CH+1),bb=smp(y,x*CH+2);out[q]=to8(r);out[q+1]=to8(g);out[q+2]=to8(bb);out[q+3]=ct===6?to8(smp(y,x*4+3)):tr&&r===tr[0]&&g===tr[1]&&bb===tr[2]?0:255}}
  return{w,h,data:out}}catch(e){console.warn('PNG 직접 읽기 실패',e);return null}}
 /* 지금 그림(fin)을 원래 크기 PNG Blob으로. 직접 만들 수 없으면 캔버스로. */
-async function png1Blob(){if(pngIOok){try{return await encodePNG(N,N,fin)}catch(e){console.warn(e)}}return new Promise(r=>pngCanvas(1).toBlob(r,'image/png'))}
+async function png1Blob(){if(pngIOok){try{const [w,h]=cwh();return await encodePNG(w,h,cropFin())}catch(e){console.warn(e)}}return new Promise(r=>pngCanvas(1).toBlob(r,'image/png'))}

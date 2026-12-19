@@ -679,6 +679,18 @@
   </div>
 </div>
 <!-- 크기 바꾸기: 지금 크기에 그린 게 있고 새 크기는 비었을 때 -->
+<div class="ov" id="cvs" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cvsT">
+    <div class="shead"><h2 id="cvsT">캔버스 크기</h2><button class="ib" type="button" data-close aria-label="닫기">✕</button></div>
+    <p class="hint">그림을 늘이거나 줄이지 않고, 기준점에 맞춰 캔버스를 넓히거나 잘라요. 가로·세로는 1~256칸까지 자유롭게 정해요.</p>
+    <div class="row"><span class="cl">가로</span><input type="number" class="num" id="cvW" min="1" max="256"><span class="cl">세로</span><input type="number" class="num" id="cvH" min="1" max="256"></div>
+    <div class="row cvpre" id="cvPre"><button class="sb" type="button" data-v="16x16">16×16</button><button class="sb" type="button" data-v="24x24">24×24</button><button class="sb" type="button" data-v="32x32">32×32</button><button class="sb" type="button" data-v="48x48">48×48</button><button class="sb" type="button" data-v="64x64">64×64</button><button class="sb" type="button" data-v="96x96">96×96</button><button class="sb" type="button" data-v="128x128">128×128</button><button class="sb" type="button" data-v="160x144">160×144</button><button class="sb" type="button" data-v="256x224">256×224</button><button class="sb" type="button" data-v="64x32">64×32</button><button class="sb" type="button" data-v="32x48">32×48</button></div>
+    <div class="row"><span class="cl">기준점</span><div class="anc" id="cvAnc"><button type="button" data-x="0" data-y="0" aria-label="기준점 1"></button><button type="button" data-x="1" data-y="0" aria-label="기준점 2"></button><button type="button" data-x="2" data-y="0" aria-label="기준점 3"></button><button type="button" data-x="0" data-y="1" aria-label="기준점 4"></button><button type="button" data-x="1" data-y="1" aria-label="기준점 5"></button><button type="button" data-x="2" data-y="1" aria-label="기준점 6"></button><button type="button" data-x="0" data-y="2" aria-label="기준점 7"></button><button type="button" data-x="1" data-y="2" aria-label="기준점 8"></button><button type="button" data-x="2" data-y="2" aria-label="기준점 9"></button></div></div>
+    <p class="note" id="cvInfo"></p>
+    <div id="cvWarn" hidden><p class="note warn">그 크기 칸에 이미 그린 그림이 있어요. 바꾸면 그 그림 위에 덮어써요(되돌리기로 돌아갈 수 있어요).</p><label class="ck"><input type="checkbox" id="cvOver">덮어써도 괜찮아요</label></div>
+    <div class="row"><button class="btn pri" id="cvGo" type="button">바꾸기</button><button class="btn" type="button" data-close>취소</button></div>
+  </div>
+</div>
 <div class="ov" id="nAsk" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nAskT">
     <h2 id="nAskT">크기를 바꿀까요?</h2>
@@ -743,6 +755,7 @@
 <script src="js/vanim.js"></script>
 <script src="js/gifzip.js"></script>
 <script src="js/space.js"></script>
+<script src="js/canvas.js"></script>
 <script src="js/selx.js"></script>
 <script src="js/adjust.js"></script>
 <script src="js/grad.js"></script>

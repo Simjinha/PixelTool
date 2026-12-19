@@ -16,7 +16,7 @@ function vInterp(a,id){const F=a.frames,keys=[];F.forEach((f,i)=>{if(f.vx&&f.vx[
   f.vx=f.vx||{};f.vx[id]={rot:+L('rot').toFixed(2),tx:+L('tx').toFixed(2),ty:+L('ty').toFixed(2),s:+L('s').toFixed(2),auto:true}})}
 let vaId=null,vaPushed=false;
 function syncVA(){const box=$('vaBox');if(!box)return;const Ls=vaLayers();box.hidden=!Ls.length;if(!Ls.length)return;
- if(!Ls.some(l=>l.id===vaId))vaId=Ls[0].id;const s=$('vaL');if(s.dataset.k!==Ls.map(l=>l.id+l.name).join()){s.dataset.k=Ls.map(l=>l.id+l.name).join();s.textContent='';for(const l of Ls){const o=document.createElement('option');o.value=l.id;o.textContent=l.name;s.appendChild(o)}}s.value=vaId;
+ if(!Ls.some(l=>l.id===vaId))vaId=Ls[0].id;const s=$('vaL');if(s.dataset.sk!==Ls.map(l=>l.id+l.name).join()){s.dataset.sk=Ls.map(l=>l.id+l.name).join();s.textContent='';for(const l of Ls){const o=document.createElement('option');o.value=l.id;o.textContent=l.name;s.appendChild(o)}}s.value=vaId;
  const a=curA(),fr=curF(),v={...VA0,...((fr.vx&&fr.vx[vaId])||{})};
  for(const [id,k,u] of [['vaRot','rot','°'],['vaS','s','%'],['vaX','tx','칸'],['vaY','ty','칸']]){if(document.activeElement!==$(id))$(id).value=v[k];$(id+'V').textContent=(+v[k]).toFixed(k==='s'||k==='rot'?0:1).replace(/\.0$/,'')+u}
  $('vaX').min=$('vaY').min=-N;$('vaX').max=$('vaY').max=N;

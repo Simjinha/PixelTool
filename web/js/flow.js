@@ -139,7 +139,7 @@ $('k').addEventListener('input',()=>{convTouch();S.k=KV[+$('k').value];syncUI();
 $('convN').addEventListener('click',e=>{const b=e.target.closest('button');if(b)askN(+b.dataset.n)});
 /* 크기 바꾸기: 크기마다 그린 칸·레이어·골격이 따로라, 지금 크기에 그린 게 있고 새 크기가 비어 있으면
    새 크기는 원본에서 새로 변환돼요(골격·동작 좌표도 새로). 원본 작업은 그대로 두고 사본 작업에서 진행할 수 있게 물어봐요. */
-const sizeData=n=>editsBy[n].size>0||lyBy[n].L.some(l=>!l.auto&&l.d.size)||!!rigBy[n];
+const sizeData=n=>!!editsBy[n]&&(editsBy[n].size>0||lyBy[n].L.some(l=>!l.auto&&l.d.size)||!!rigBy[n]);
 let nAskTo=0;
 function askN(n){if(n===N)return;
  if(ls.get('dot32:nask')==='no'||!sizeData(N)||sizeData(n)){setN(n);return}
@@ -167,7 +167,7 @@ function syncFlow(){
 const qsBase=()=>((isSample&&typeof workName!=='undefined'?workName:srcName)||'sprite').replace(/[^\w가-힣-]+/g,'_');
 const rgbCount=px=>{const m=new Set();for(let p=0;p<px.length;p+=4)if(px[p+3])m.add(px[p]<<16|px[p+1]<<8|px[p+2]);return m.size};
 function qsName(v){return `${qsBase()}_${N}x${N}_${rgbCount(fin)}c_v${String(v).padStart(2,'0')}.png`}
-function afterRender(nc){const el=$('qsInfo');if(el){el.textContent=`${N}×${N} · ${nc}색`;$('qsBtn').title=`지금 보이는 그림을 원래 크기(${N}×${N}) 투명 PNG로 저장해요. 다음 파일 이름: ${qsName(qsVer+1)}`}}
+function afterRender(nc){const el=$('qsInfo');if(el){el.textContent=`${szL(N)} · ${nc}색`;$('qsBtn').title=`지금 보이는 그림을 원래 크기(${szL(N)}) 투명 PNG로 저장해요. 다음 파일 이름: ${qsName(qsVer+1)}`}}
 async function quickSave(){if(convSess){$('qsAsk').hidden=false;$('qsApply').focus();return}
  dropFloat();qsVer++;const name=qsName(qsVer);saveSoon();
  const b=await png1Blob();offer(name,b,(n,bb)=>showPng(pngCanvas(1),n,bb))}

@@ -50,7 +50,7 @@ function labFit(L,C,h){const ok=c=>{const a=c*Math.cos(h),b=c*Math.sin(h),l=(L+.
  if(!ok(C)){let lo=0,hi=C;for(let i=0;i<14;i++){const mid=(lo+hi)/2;if(ok(mid))lo=mid;else hi=mid}C=lo}return labRgb([L,C*Math.cos(h),C*Math.sin(h)])}
 const dist=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const sc=()=>N/32;
+const sc=()=>Math.max(1,Math.round(N/32));
 /* 여백 칸 수: 32는 1칸씩, 64·128은 2칸씩까지만 늘려요(128에서 4칸은 그림이 너무 작아져요). */
 const padN=()=>S.pad*Math.min(sc(),2);
 
@@ -68,9 +68,19 @@ const srcCanvas=document.createElement('canvas');
 let base=new Uint8ClampedArray(N*N*4),fin=new Uint8ClampedArray(N*N*4);
 /* finA = 동작 파츠로 쓰는 벡터 레이어를 뺀 그림(골격·동작은 이걸 부위로 나누고, 벡터 파츠는 장마다 따로 그려 얹어요). 없으면 fin과 같아요. */
 let finA=null;const finR=()=>finA||fin;
+/* 기본 크기 STD + 직접 정한 크기(캔버스 크기 창). 그리기 칸은 늘 N×N 정사각형이고, 가로·세로가 다르면 ly.rect = {w,h} 바깥을 막아 둬요(왼쪽 위 기준). */
+const STD=[32,64,128];
 const SIZES=[32,64,128],editsBy={32:new Map(),64:new Map(),128:new Map()},undoBy={32:[],64:[],128:[]},rigBy={32:null,64:null,128:null};
 /* 레이어: 바탕(변환 결과 + 손본 칸) 위에 크기마다 따로 쌓는 레이어. L[0]이 바탕 바로 위. act = 지금 그리는 레이어('base' 또는 id). */
 const newLy=()=>({bv:true,act:'base',L:[]}),lyBy={32:newLy(),64:newLy(),128:newLy()};let ly=lyBy[32];
+function ensureSize(n){if(!SIZES.includes(n)){SIZES.push(n);SIZES.sort((a,b)=>a-b)}if(!editsBy[n])editsBy[n]=new Map();if(!undoBy[n])undoBy[n]=[];if(!(n in rigBy))rigBy[n]=null;if(!lyBy[n])lyBy[n]=newLy();if(!protBy[n])protBy[n]=new Map()}
+function resetSizes(){for(const n of SIZES.slice())if(!STD.includes(n)){delete editsBy[n];delete undoBy[n];delete rigBy[n];delete lyBy[n];delete protBy[n]}SIZES.length=0;SIZES.push(...STD)}
+/* 쓸 수 있는 영역(가로·세로)과 이름표 */
+const rectOf=n=>{const r=lyBy[n]&&lyBy[n].rect;return r?[clamp(r.w,1,n),clamp(r.h,1,n)]:[n,n]};
+const cwh=()=>rectOf(N);
+const szL=n=>rectOf(n).join('×');
+/* fin(N×N)을 쓸 수 있는 영역만큼 잘라요(내보내기용) */
+function cropFin(px){const [w,h]=cwh();px=px||fin;if(w===N&&h===N)return new Uint8ClampedArray(px);const o=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)o.set(px.subarray(y*N*4,(y*N+w)*4),y*w*4);return o}
 const stored=ls.get('dot32:step');
 let edits=editsBy[32],undoSt=undoBy[32],tool='pen',cur=[59,35,22,255],cur2=[255,255,255,255],mode=['convert','rig','anim'].includes(stored)?stored:'convert';
 /* 다시 실행 기록: 단계(그리기·골격·동작)마다 따로. 새로 고치면 비워요. */
