@@ -224,6 +224,11 @@ commit()
 - 참고 이미지: 그림 칸(N×N) 자리에 깔아요. 벡터 레이어: `{kind:'vector'}` 레이어, 장마다 `fr.ly[id]={n,paths}`, `vRaster`로 찍고 '픽셀로 굽기'로 바꿔요.
 - 기존 함수(setMode, setATool, syncCtx, undoAnim, openAdjust 등, modHost/modEdit/renderMods)는 apaint.js에서 감싸서 애니메이션 갈래만 더했어요.
 
+## 7.10 추가: 동작별 저장 (`web/js/asave.js`)
+- 동작 탭 '이 동작 저장': 지금 동작만 GIF · 가로 줄 PNG(배율 1/2/4/8×) · 동작 파일(`{type:'dot-anim',v:1,n,anim}`)로 내려받기. 그림은 `composite`(위치 옮김·효과·레이어 포함)라 미리보기와 같아요.
+- '동작 파일 불러오기': 다른 작업에서 새 동작으로 더해요(이름이 겹치면 숫자, 되돌리기 가능). 칸 데이터에 크기 n이 있어서 다른 크기 작업에서도 배율대로 보여요.
+- '모든 동작 따로 저장 (ZIP)': 동작마다 .gif · .png · .dotanim.json. 파일 이름은 동작 id(영문)로 써요(한글 파일 이름이 일부 환경에서 깨져서).
+
 ## 8. 테스트 계획
 - Phase 1: `tests/core/phase1.js`(Playwright) — 모디파이어 켜기/끄기 시 원본 칸 지도 불변, 외곽선 outer/inner/center 칸 수, 묶음 격리 합성, rec, 되돌리기, 저장·다시 열기, 휴 시프트 단계 수·연동 결과.
 - Phase 2: `tests/core/phase2.js` — 직선·곡선 연결성과 ㄱ자 꺾임 0, 회전 후 되돌리면 픽셀 그대로, 키 사이 보간.

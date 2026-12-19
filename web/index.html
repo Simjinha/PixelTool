@@ -484,6 +484,12 @@
         <div class="row"><button class="sb" id="aNew" type="button">새 동작</button><button class="sb" id="aDup" type="button">이 동작 복제</button><button class="sb" id="aDel" type="button">기본값으로</button></div>
         <div class="f"><div class="lab"><span>이 장 길이</span><output id="fDurV"></output></div><input type="range" id="fDur" min="40" max="1000" step="10"></div>
         <div class="row"><button class="sb" id="aFast" type="button">전체 빠르게</button><button class="sb" id="aSlow" type="button">전체 느리게</button></div>
+        <h3>이 동작 저장</h3>
+        <p class="note" id="asInfo"></p>
+        <div class="row"><span class="cl">배율</span><div class="seg mini" id="asK"><button type="button" data-v="1">1×</button><button type="button" data-v="2">2×</button><button type="button" data-v="4">4×</button><button type="button" data-v="8">8×</button></div></div>
+        <div class="row"><button class="sb" id="asGif" type="button">GIF</button><button class="sb" id="asPng" type="button">가로 줄 PNG</button><button class="sb" id="asFile" type="button" title="장·레이어·표정을 그대로 담은 파일. 다른 작업에서 불러올 수 있어요">동작 파일</button></div>
+        <div class="row"><button class="sb" id="asOpen" type="button">동작 파일 불러오기…</button><input type="file" id="asIn" accept=".json,application/json" hidden><button class="sb" id="asZip" type="button">모든 동작 따로 저장 (ZIP)</button></div>
+        <p class="hint">GIF·PNG는 미리보기 그대로(위치 옮김·효과·레이어 포함)예요. 동작 파일을 다른 캐릭터 작업에서 불러오면 같은 움직임을 새 동작으로 더해요.</p>
       </section>
 
       <section class="pane" data-pane="acol">
@@ -790,6 +796,7 @@
 <script src="js/pals.js"></script>
 <script src="js/viewx.js"></script>
 <script src="js/apaint.js"></script>
+<script src="js/asave.js"></script>
 <script src="js/input.js"></script>
 <script src="js/flow.js"></script>
 <script src="js/fx.js"></script>

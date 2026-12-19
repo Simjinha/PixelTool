@@ -10,4 +10,5 @@ node import.js   # 열기 창 원본 크기 · 직접 지정
 node bones.js    # 애니메이션 고개 · 몸통 기울이기
 node alayers.js  # 애니메이션 레이어
 node atools.js   # 애니메이션 화면 그리기 도구 12가지
+node asave.js    # 동작별 저장 (PIL 필요)
 ```
