@@ -43,7 +43,7 @@ async function loadFile(f){
  $('imp').hidden=false;impSync();$('impGo').focus()}
 function impS(){/* 이 창에서 고른 대로 만든 변환 설정. 같은 파일·같은 선택이면 늘 같은 설정(이전 작업 설정이 섞이지 않게 기본값에서 시작). */
  const {info,mode,k,corr,raw}=imp,s={...DEF,bg:!info.transparent};
- if(mode!=='conv')return{...s,raw:true,exact:true,bg:false,rawClean:false,...(imp.sz!=='std'?{exPlace:true,exA:imp.anc.slice()}:{})};
+ if(mode!=='conv')return{...s,raw:true,exact:true,bg:false,rawClean:false,...(impSz()!=='std'?{exPlace:true,exA:imp.anc.slice()}:{})};
  if(raw&&!imp.rawFx)return{...s,raw:true};
  if(raw)s.raw=s.rawFx=true;
  Object.assign(s,corr==='legacy'?{k:12,sat:15,con:10,bri:0}:{sat:0,con:0,bri:0,darkBoost:0,darkUni:false,lineFix:false});
@@ -58,24 +58,28 @@ function withTemp(n,s,im,px,fn){const o={N,S,src,srcIm,srcPx,rawInfo,convXf,bgFo
  finally{({N,S,src,srcIm,srcPx,rawInfo,convXf,bgFound,lineFitOn,mergeInfo}=o)}}
 let impT=0;
 /* 불러올 캔버스: [가로, 세로, 칸 N] */
-function impWH(){const W=imp.sz==='orig'?imp.ow:imp.sz==='custom'?imp.cw:imp.n,H=imp.sz==='orig'?imp.oh:imp.sz==='custom'?imp.ch:imp.n;return[W,H,Math.max(8,W,H)]}
-function impSync(){if(!imp)return;const {info}=imp,keepOk=imp.sz!=='std'||info.keep.length>0;
+/* 새 레이어로 넣을 땐 크기를 고르지 않아요: 지금 캔버스 크기 그대로, 원본 크기 열기와 같은 '직접 지정' 흐름을 써요. */
+const impSz=()=>imp.dest==='layer'?'custom':imp.sz;
+function impWH(){if(imp.dest==='layer'){const [w,h]=rectOf(N);return[w,h,N]}const W=imp.sz==='orig'?imp.ow:imp.sz==='custom'?imp.cw:imp.n,H=imp.sz==='orig'?imp.oh:imp.sz==='custom'?imp.ch:imp.n;return[W,H,Math.max(8,W,H)]}
+function impSync(){if(!imp)return;const {info}=imp,sz=impSz(),toLy=imp.dest==='layer',keepOk=sz!=='std'||info.keep.length>0;
  if(!keepOk&&imp.mode!=='conv')imp.mode='conv';
- if(imp.sz==='std'&&imp.mode!=='conv'&&!info.keep.some(k=>k.n===imp.n))imp.n=info.keep[0].n;
+ if(toLy&&imp.mode==='tidy')imp.mode='keep';
+ if(sz==='std'&&imp.mode!=='conv'&&!info.keep.some(k=>k.n===imp.n))imp.n=info.keep[0].n;
  const [IW,IH]=impWH();
  const li=[`파일: <b>${esc(info.file)}</b>`,`원본 크기: ${info.w}×${info.h}`,
   info.transparent?'배경: 투명 (배경 지우기를 건너뛰어요)':info.alpha?'배경: 불투명 가장자리 (반투명 부분만 있어요 · 배경 지우기 켜요)':'배경: 불투명 (배경 지우기 켜요)',
   info.keep.length?(info.keep[0].f>1?`도트: ${info.keep[0].f}배로 키운 ${info.keep[0].n}×${info.keep[0].n} 도트로 보여요`:`도트: 지원 크기 ${info.w}×${info.h} 그대로 열 수 있어요`):info.dot?'도트: 작은 도트 그림으로 보여요 (원본 크기 그대로 열 수 있어요)':'',
-  `열면: <b>${IW}×${IH}</b>`+(imp.mode!=='conv'?' · 픽셀 1:1 그대로':' · 축소 변환')];
+  `열면: <b>${IW}×${IH}</b>`+(imp.mode!=='conv'?' · 픽셀 1:1 그대로':' · 축소 변환')+(toLy?' · 새 레이어로':'')];
  $('impInfo').innerHTML=li.filter(Boolean).map(t=>'<li>'+t+'</li>').join('');
- for(const b of $('impMode').children){b.setAttribute('aria-pressed',String(b.dataset.v===imp.mode));b.disabled=b.dataset.v!=='conv'&&!keepOk}
+ for(const b of $('impMode').children){b.setAttribute('aria-pressed',String(b.dataset.v===imp.mode));b.disabled=b.dataset.v!=='conv'&&!keepOk||toLy&&b.dataset.v==='tidy'}
  $('impModeHint').textContent=imp.mode==='keep'?'픽셀·투명도를 그대로 옮겨요. 줄이거나 자르거나 색을 바꾸지 않아요.':imp.mode==='tidy'?"그대로 연 뒤 '색상만 정리' 창이 열려요. 모양(자리·투명도)은 그대로 두고 비슷한 색만 합쳐요.":
-  keepOk||imp.sz!=='std'?'원본을 다시 칸에 맞춰 줄이고 색을 줄여요. 왼쪽 미리보기가 결과예요.':`${info.w}×${info.h}는 그대로 열 수 있는 크기(32·64·128 정사각형)가 아니라서, 자동으로 줄이거나 자르지 않고 변환 결과를 먼저 보여 드려요.`;
+  keepOk||sz!=='std'?'원본을 다시 칸에 맞춰 줄이고 색을 줄여요. 왼쪽 미리보기가 결과예요.':`${info.w}×${info.h}는 그대로 열 수 있는 크기(32·64·128 정사각형)가 아니라서, 자동으로 줄이거나 자르지 않고 변환 결과를 먼저 보여 드려요.`;
  for(const b of $('impN').children){const v=b.dataset.v||b.dataset.n,n=+v;b.setAttribute('aria-pressed',String(v==='orig'||v==='custom'?imp.sz===v:imp.sz==='std'&&n===imp.n));b.disabled=v==='orig'?!imp.origOk:v==='custom'?false:imp.mode!=='conv'&&!info.keep.some(k=>k.n===n)}
  $('impOrig').textContent=`원본 크기 ${imp.ow}×${imp.oh}`;$('impOrig').title=imp.origOk?(imp.of>1?`${imp.of}배로 키운 도트라 ${imp.ow}×${imp.oh}로 되돌려 열어요`:'원본 픽셀 그대로 같은 크기 캔버스로 열어요'):'256칸보다 커서 원본 크기로는 못 열어요';
- $('impCustom').hidden=imp.sz!=='custom';if(document.activeElement!==$('impCW'))$('impCW').value=imp.cw;if(document.activeElement!==$('impCH'))$('impCH').value=imp.ch;
+ $('impN').hidden=toLy;$('impCW').disabled=$('impCH').disabled=toLy;
+ $('impCustom').hidden=sz!=='custom';if(toLy){const [w,h]=impWH();$('impCW').value=w;$('impCH').value=h}else{if(document.activeElement!==$('impCW'))$('impCW').value=imp.cw;if(document.activeElement!==$('impCH'))$('impCH').value=imp.ch}
  $('impAnc').hidden=$('impAncL').hidden=imp.mode==='conv';for(const b of $('impAnc').children)b.setAttribute('aria-pressed',String(+b.dataset.x===imp.anc[0]&&+b.dataset.y===imp.anc[1]));
- $('impNHint').textContent=imp.sz==='orig'?(imp.origOk?`캔버스를 원본과 같은 ${imp.ow}×${imp.oh}로 만들어요`+(imp.of>1?` (${imp.of}배로 키운 도트를 원래 크기로)`:'')+'.':'원본이 256칸보다 커서 이 크기로는 열 수 없어요.'):imp.sz==='custom'?(imp.mode==='conv'?`그림을 ${IW}×${IH} 안에 맞게 줄여 넣어요.`:`원본 픽셀을 그대로(1:1) ${IW}×${IH} 캔버스의 고른 자리에 놓아요. 넘치는 곳은 잘려요.`):'';
+ $('impNHint').textContent=toLy?(imp.mode==='conv'?`지금 캔버스(${IW}×${IH})에 맞게 줄여 새 레이어에 넣어요.`:`원본 픽셀을 그대로(1:1) 지금 캔버스(${IW}×${IH})의 고른 자리에 놓아요. 넘치는 곳은 잘려요.`):imp.sz==='orig'?(imp.origOk?`캔버스를 원본과 같은 ${imp.ow}×${imp.oh}로 만들어요`+(imp.of>1?` (${imp.of}배로 키운 도트를 원래 크기로)`:'')+'.':'원본이 256칸보다 커서 이 크기로는 열 수 없어요.'):sz==='custom'?(imp.mode==='conv'?`그림을 ${IW}×${IH} 안에 맞게 줄여 넣어요.`:`원본 픽셀을 그대로(1:1) ${IW}×${IH} 캔버스의 고른 자리에 놓아요. 넘치는 곳은 잘려요.`):'';
  $('impConv').hidden=imp.mode!=='conv';$('impRaw').checked=imp.raw;$('impRawFxRow').hidden=!imp.raw;$('impRawFx').checked=imp.rawFx;for(const el of document.querySelectorAll('.impnr'))el.hidden=imp.raw&&!imp.rawFx;
  $('impK').value=String(imp.k);for(const b of $('impCorr').children)b.setAttribute('aria-pressed',String(b.dataset.v===imp.corr));
  const s=impS();
@@ -84,11 +88,15 @@ function impSync(){if(!imp)return;const {info}=imp,keepOk=imp.sz!=='std'||info.k
   `그래도 원본과 다른 부분은 ${s.pal==='none'?'':'색 수 제한(최대 '+s.k+'색)과 '}크기 축소(${info.w}×${info.h}→${IW}×${IH}) 때문이에요.`;
  const dirty=workDirty();
  for(const b of $('impDest').children)b.setAttribute('aria-pressed',String(b.dataset.v===imp.dest));
- $('impDestHint').textContent=imp.dest==='new'?"지금 작업은 작업 목록에 그대로 남아요.":dirty?"지금 작업의 원본·손본 칸·레이어·골격이 이 이미지로 바뀌어요(작업 목록의 다른 작업은 그대로).":'지금 작업이 비어 있어서 바로 바꿔 넣어요.';
- imp.sure=false;const g=$('impGo');g.textContent=imp.mode==='tidy'?'열고 색상 정리':'열기';g.classList.remove('warn');
+ $('impDestHint').textContent=toLy?'지금 작업에 새 레이어를 하나 만들어 그 위에 넣어요. 원본·다른 레이어·손본 칸은 그대로고, 되돌리기 한 번으로 뺄 수 있어요.':imp.dest==='new'?"지금 작업은 작업 목록에 그대로 남아요.":dirty?"지금 작업의 원본·손본 칸·레이어·골격이 이 이미지로 바뀌어요(작업 목록의 다른 작업은 그대로).":'지금 작업이 비어 있어서 바로 바꿔 넣어요.';
+ imp.sure=false;const g=$('impGo');g.textContent=imp.mode==='tidy'?'열고 색상 정리':toLy?'새 레이어로 넣기':'열기';g.classList.remove('warn');
  clearTimeout(impT);impT=setTimeout(impPreview,30)}
-function impPreview(){if(!imp||$('imp').hidden)return;const {r,info}=imp,s=impS(),[W,H,n]=impWH();
- let out,res;const ro=rectOverride;try{rectOverride=[W,H];out=withTemp(n,s,r.im,r.exact,()=>{const o=new Uint8ClampedArray(n*n*4);res=convertInto(o);res={...res,raw:rawInfo};return o})}catch(e){console.warn(e);return}finally{rectOverride=ro}
+/* 창에서 고른 대로 변환한 n×n RGBA와 결과 정보 */
+function impRender(){const {r}=imp,s=impS(),[W,H,n]=impWH();let out,res;const ro=rectOverride;
+ try{rectOverride=[W,H];out=withTemp(n,s,r.im,r.exact,()=>{const o=new Uint8ClampedArray(n*n*4);res=convertInto(o);res={...res,raw:rawInfo};return o})}finally{rectOverride=ro}
+ return{out,res}}
+function impPreview(){if(!imp||$('imp').hidden)return;const [W,H,n]=impWH();
+ let out,res;try{({out,res}=impRender())}catch(e){console.warn(e);return}
  if(W<n||H<n){const o=new Uint8ClampedArray(W*H*4);for(let y=0;y<H;y++)o.set(out.subarray(y*n*4,(y*n+W)*4),y*W*4);out=o}
  const c=$('impC');c.width=W;c.height=H;c.getContext('2d').putImageData(new ImageData(out,W,H),0,0);const z=Math.max(1,Math.floor(256/Math.max(W,H)));c.style.width=W*z+'px';c.style.height=H*z+'px';
  let cols=new Set();for(let i=0;i<out.length;i+=4)if(out[i+3])cols.add(out[i]<<16|out[i+1]<<8|out[i+2]);
@@ -108,6 +116,7 @@ $('imp').addEventListener('keydown',e=>e.stopPropagation());
 new MutationObserver(()=>{if($('imp').hidden&&imp&&!imp.opening){URL.revokeObjectURL(imp.r.url);imp=null}}).observe($('imp'),{attributes:true,attributeFilter:['hidden']});
 $('impGo').onclick=async()=>{if(!imp)return;
  if(imp.dest==='replace'&&workDirty()&&!imp.sure){imp.sure=true;const g=$('impGo');g.textContent='한 번 더 누르면 바꿔 넣어요';g.classList.add('warn');return}
+ if(imp.dest==='layer'){impToLayer();return}
  const {f,r,info,mode,dest}=imp,s=impS(),name=info.name,[W,H,n]=impWH(),rect=W<n||H<n?{w:W,h:H}:null;imp.opening=true;$('imp').hidden=true;imp=null;
  const after=()=>{const bgDet=$('bgDet');if(bgDet)bgDet.open=!info.transparent;syncFlow();
   toast(`'${info.file}'을 ${szL(N)}로 열었어요`+(mode==='conv'?' (도트로 변환)':' (그대로)')+(info.transparent?' · 투명 배경 유지 중':''));
@@ -118,6 +127,15 @@ $('impGo').onclick=async()=>{if(!imp)return;
   if(autoName){workName=name;renderWorkBar()}
   syncUI();ensureSize(n);rectNext=rect;if(N!==n){N=n;edits=editsBy[N];undoSt=undoBy[N];ly=lyBy[N];for(const b of $('resSeg').children)b.setAttribute('aria-pressed',String(+b.dataset.n===N));sizeCanvases()}
   setSrc(r.im,name,false,false);URL.revokeObjectURL(r.url);setMode('convert');after()}};
+/* 지금 캔버스에 새 레이어를 만들어 넣기. 원본(src)·변환 설정·다른 레이어는 그대로예요. */
+function impToLayer(){const {info}=imp,how=imp.mode,[W,H,n]=impWH();let out;
+ try{({out}=impRender())}catch(e){console.warn(e);toast('이미지를 레이어로 바꾸지 못했어요. 지금 작업은 그대로예요',5000);return}
+ const d=new Map();for(let i=0;i<n*n;i++){const p=i*4;if(!out[p+3]||i%n>=W||((i/n)|0)>=H)continue;d.set(i,[out[p],out[p+1],out[p+2],255])}
+ imp.opening=true;$('imp').hidden=true;URL.revokeObjectURL(imp.r.url);imp=null;
+ if(!d.size){toast('넣을 그림이 남지 않았어요(전부 투명). 지금 작업은 그대로예요',5000);return}
+ if(mode!=='convert')setMode('convert');
+ let l;uLabel='이미지 레이어';lyOp(()=>{l={id:newLid(),name:info.name.slice(0,24),vis:true,d};const oi=ly.L.findIndex(x=>x.auto);ly.L.splice(oi>=0?oi:ly.L.length,0,l);ly.act=l.id});
+ toast(`'${info.file}'을 새 레이어 '${l.name}'로 넣었어요 (${d.size}칸`+(how==='conv'?' · 도트로 변환':' · 그대로')+'). 되돌리기로 뺄 수 있어요',5000)}
 $('openImg').onclick=()=>$('file').click();
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='o'){e.preventDefault();$('file').click()}},true);
 
