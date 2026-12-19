@@ -27,7 +27,7 @@ function renderVx(){$('vxStep').value=String(vx.step);$('vxSnap').checked=vx.sna
  for(const [k,g] of guidesN().entries()){const b=document.createElement('button');b.type='button';b.className='sb chip';b.textContent=`${g.o==='v'?'세로':'가로'} ${g.p} ✕`;b.onclick=()=>{guidesN().splice(k,1);vxSave()};box.appendChild(b)}}
 $('bView').onclick=()=>{renderVx();$('vset').hidden=false};
 /* ---------- 단축키 ---------- */
-const KEY_DEF={view:'h',pen:'b',erase:'e',fill:'g',line:'l',rect:'u',pick:'i',sel:'m',lasso:'q',wand:'w',swap:'r',reduce:'d',smudge:'s',grad:'j'};
+const KEY_DEF={view:'h',pen:'b',erase:'e',fill:'g',line:'l',rect:'u',pick:'i',sel:'m',lasso:'q',wand:'w',swap:'r',reduce:'d',smudge:'s',grad:'j',vpen:'p'};
 let keymap={...KEY_DEF};try{const v=JSON.parse(ls.get('dot32:keys')||'null');if(v)for(const t in KEY_DEF)if(typeof v[t]==='string'&&v[t].length===1)keymap[t]=v[t]}catch(e){}
 const keyTool=k=>Object.keys(keymap).find(t=>keymap[t]===k)||(k==='v'&&!Object.values(keymap).includes('v')?'view':null);
 let keyWait=null;

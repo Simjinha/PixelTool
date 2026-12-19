@@ -77,7 +77,7 @@ $('swapC').onclick=swapColors;
 /* 되돌리기 기록: 바뀐 레이어 하나만 담아요({li,m}). 레이어를 더하거나 지우는 일은 전체를 담아요({all,e,ly}). 예전 기록(Map)은 바탕. */
 const lyClone=o=>({bv:o.bv,act:o.act,bl:o.bl,...(o.bm?{bm:o.bm}:{}),gm:JSON.parse(JSON.stringify(o.gm||{})),L:o.L.map(l=>({...l,d:new Map(l.d),...(l.mask?{mask:new Set(l.mask)}:{})}))});
 /* 작업 내역에 보일 이름: 바로 앞에 uLabel을 정해 두면 그걸, 아니면 지금 도구 이름을 써요. */
-let uLabel=null;const TOOL_NAME={pen:'연필',erase:'지우개',fill:'채우기',line:'직선',rect:'사각형',sel:'선택',lasso:'올가미',wand:'마술봉',swap:'색 바꾸기',reduce:'색 줄이기 붓',smudge:'문지르기',grad:'그라데이션',pick:'스포이드',view:'손'};
+let uLabel=null;const TOOL_NAME={pen:'연필',erase:'지우개',fill:'채우기',line:'직선',rect:'사각형',sel:'선택',lasso:'올가미',wand:'마술봉',swap:'색 바꾸기',reduce:'색 줄이기 붓',smudge:'문지르기',grad:'그라데이션',pick:'스포이드',view:'손',vpen:'벡터 펜'};
 const pushUndo=all=>{const L=actL();redoSt.length=0;const lb=uLabel||TOOL_NAME[tool]||'편집';uLabel=null;undoSt.push(all===true?{all:true,e:new Map(edits),ly:lyClone(ly),lb,t:Date.now()}:L?{li:L.id,m:new Map(L.d),...(L.mask?{mk:new Set(L.mask)}:{}),lb,t:Date.now()}:{li:'base',m:new Map(edits),lb,t:Date.now()});if(undoSt.length>80)undoSt.shift();if(typeof renderHist==='function')renderHist()};
 /* 지금 상태를 u와 같은 모양으로 찍어요(되돌리기 ↔ 다시 실행). */
 function snapLike(u){const lb=u.lb,t=u.t;if(u.conv&&!u.all)return{conv:{...S},lb,t};if(u.all&&u.conv)return{all:true,e:new Map(edits),ly:lyClone(ly),conv:{...S},pr:new Map(protBy[N]),lb,t};if(u instanceof Map||u.li==='base')return{li:'base',m:new Map(edits),lb,t};if(u.all)return{all:true,e:new Map(edits),ly:lyClone(ly),...(u.ol!==undefined?{ol:S.outline}:{}),lb,t};const l=ly.L.find(x=>x.id===u.li);return l?{li:l.id,m:new Map(l.d),...(l.mask?{mk:new Set(l.mask)}:{}),lb,t}:{all:true,e:new Map(edits),ly:lyClone(ly),lb,t}}
@@ -115,14 +115,14 @@ function layerArr(l){const a=new Uint8ClampedArray(N*N*4);
  else for(const [i,c] of l.d)if(i<N*N)a.set(c,i*4);
  return a}
 /* arr가 prev와 다른 칸만 레이어에 적어요. 바탕은 손본 칸으로, 다른 레이어는 칸 지도로. */
-function writeLayer(l,arr,prev){let n=0;const lk=l?l.lock:ly.bl;
+function writeLayer(l,arr,prev){let n=0;if(l&&l.kind==='vector')return 0;const lk=l?l.lock:ly.bl;
  for(let i=0;i<N*N;i++){const p=i*4;if(!arr[p+3]&&!prev[p+3])continue;if(arr[p]===prev[p]&&arr[p+1]===prev[p+1]&&arr[p+2]===prev[p+2]&&arr[p+3]===prev[p+3])continue;if(lk&&(!prev[p+3]||!arr[p+3]))continue;
   const c=arr[p+3]?[arr[p],arr[p+1],arr[p+2],arr[p+3]]:[0,0,0,0];n++;
   if(!l)edits.set(i,c);else if(c[3])l.d.set(i,c);else l.d.delete(i)}
  return n}
 /* 칸 하나 칠하기. 투명 칸 잠금이면 비어 있던 칸에 칠하거나 칠한 칸을 비우지 않아요. 가리기 편집 중이면 칸 대신 가리기를 고쳐요(지우개 = 가리기, 연필 = 다시 보이기). */
 function cellOpaque(L,i){if(L)return L.d.has(i)&&L.d.get(i)[3]>0;const c=edits.get(i);return c?c[3]>0:base[i*4+3]>0}
-function setCell(i,c){const L=actL();
+function setCell(i,c){const L=actL();if(L&&L.kind==='vector')return;
  if(L&&maskEdit){if(!L.mask)L.mask=new Set();if(c[3])L.mask.delete(i);else L.mask.add(i);return}
  if(L?L.lock:ly.bl){if(!cellOpaque(L,i)||!c[3])return}
  if(!L)edits.set(i,c);else if(c[3])L.d.set(i,c);else L.d.delete(i)}
@@ -278,7 +278,7 @@ $('rampSave').onclick=()=>{const r=rampOf(rampBase);if(ramps.some(x=>x.join()===
 /* 레이어 목록 */
 let lySeq=0;const newLid=()=>'L'+Date.now().toString(36)+(lySeq++);
 const lyIdx=()=>ly.L.findIndex(l=>l.id===ly.act);
-const LPROPS=['op','blend','clip','lock','g','mods'];
+const LPROPS=['op','blend','clip','lock','g','mods','kind','paths','xf','vanim','vpart','vz'];
 const serLy=o=>({bv:o.bv,act:o.act,bl:!!o.bl,...(o.bm&&o.bm.length?{bm:o.bm}:{}),gm:o.gm||{},L:o.L.map(l=>{const r={id:l.id,name:l.name,vis:l.vis,...(l.auto?{auto:l.auto}:{}),d:[...l.d]};for(const k of LPROPS)if(l[k]!==undefined)r[k]=l[k];if(l.mask&&l.mask.size)r.mask=[...l.mask];return r})});
 const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,...(l.auto?{auto:String(l.auto)}:{}),d:new Map(l.d||[]),...Object.fromEntries(LPROPS.filter(k=>l[k]!==undefined).map(k=>[k,l[k]])),...(Array.isArray(l.mask)?{mask:new Set(l.mask)}:{})}))};r.bl=!!o.bl;if(Array.isArray(o.bm))r.bm=o.bm;r.gm=o.gm&&typeof o.gm==='object'?o.gm:{};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
 const serU=u=>{const x=u instanceof Map?[...u]:u.conv?{conv:{...u.conv},...(u.all?{all:1,e:[...u.e],ly:serLy(u.ly),pr:[...(u.pr||[])]}:{})}:u.all?{all:1,e:[...u.e],ly:serLy(u.ly),...(u.ol!==undefined?{ol:u.ol}:{})}:{li:u.li,m:[...u.m],...(u.mk?{mk:[...u.mk]}:{})};if(!(u instanceof Map)&&u.lb){x.lb=u.lb;x.t=u.t}return x};

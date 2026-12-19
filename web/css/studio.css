@@ -208,7 +208,7 @@ details[open]{padding-bottom:10px}
 .wi.on{border-color:var(--acc)}
 .wi img{width:56px;height:56px;image-rendering:pixelated;border-radius:6px;background:repeating-conic-gradient(#d9d6de 0 25%,#fff 0 50%) 0 0/8px 8px}
 .wmid{display:grid;gap:2px}
-.toast{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);z-index:30;padding:8px 14px;border-radius:8px;background:var(--ink);color:var(--panel);font-weight:600;font-size:13px;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.toast{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);z-index:30;padding:8px 14px;border-radius:8px;background:var(--ink);color:var(--panel);font-weight:600;font-size:13px;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.3);pointer-events:none}
 
 /* 좁은 화면: 한 줄로 쌓고 페이지를 스크롤해요 */
 @media (max-width:900px){
@@ -310,3 +310,6 @@ input.num{width:64px;height:30px;border:1px solid var(--line);border-radius:6px;
 .modh{display:flex;align-items:center;gap:6px}.modh b{flex:1;font-size:13px}.modh .sb{min-height:24px;padding:0 7px}
 .modc .row{flex-wrap:wrap;gap:4px}.modc input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:4px}
 .hsgrid h4{margin:8px 0 2px;font-size:12px;color:var(--muted)}
+.vecbox h4,.vabox h4{margin:10px 0 2px;font-size:12px;color:var(--muted)}
+.vecbox input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:4px}
+body[data-tool=vpen] #lcd{cursor:crosshair}

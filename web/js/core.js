@@ -66,6 +66,8 @@ let vers=[],qsVer=0;
 function protKeep(B,A){for(const i of protBy[N].keys())if(i<N*N)B.set(A.subarray(i*4,i*4+4),i*4);return B}
 const srcCanvas=document.createElement('canvas');
 let base=new Uint8ClampedArray(N*N*4),fin=new Uint8ClampedArray(N*N*4);
+/* finA = 동작 파츠로 쓰는 벡터 레이어를 뺀 그림(골격·동작은 이걸 부위로 나누고, 벡터 파츠는 장마다 따로 그려 얹어요). 없으면 fin과 같아요. */
+let finA=null;const finR=()=>finA||fin;
 const SIZES=[32,64,128],editsBy={32:new Map(),64:new Map(),128:new Map()},undoBy={32:[],64:[],128:[]},rigBy={32:null,64:null,128:null};
 /* 레이어: 바탕(변환 결과 + 손본 칸) 위에 크기마다 따로 쌓는 레이어. L[0]이 바탕 바로 위. act = 지금 그리는 레이어('base' 또는 id). */
 const newLy=()=>({bv:true,act:'base',L:[]}),lyBy={32:newLy(),64:newLy(),128:newLy()};let ly=lyBy[32];

@@ -7,16 +7,17 @@ const BLENDS={normal:'보통',multiply:'곱하기(어둡게 겹침)',screen:'스
 const bl1=(m,s,d)=>m==='multiply'?s*d/255:m==='screen'?255-(255-s)*(255-d)/255:m==='overlay'?(d<128?2*s*d/255:255-2*(255-s)*(255-d)/255):m==='add'?Math.min(255,s+d):m==='darken'?Math.min(s,d):m==='lighten'?Math.max(s,d):s;
 const grpVis=l=>!l.g||!ly.gm||!ly.gm[l.g]||ly.gm[l.g].vis!==false;
 /* 합성. 모디파이어(mods.js): 바탕 ly.bm → 레이어마다 l.mods(+아래에서 물려받은 rec 색 수정) → 묶음에 모디파이어가 있으면 묶음을 빈 버퍼에 따로 합성해 묶음 모디파이어를 건 뒤 얹어요. */
-function compositeLayers(F,skipAuto){
+function compositeLayers(F,skipAuto,skipVA){
  if(ly.bv&&modsOn(ly.bm)){const r=modCells(bufCells(F),null,ly.bm),op=modOpacity(ly.bm);F.fill(0);for(const [i,c] of r){F.set(c,i*4);F[i*4+3]=Math.round(c[3]*op)}}
  let clipA=new Uint8Array(N*N);for(let i=0;i<N*N;i++)clipA[i]=F[i*4+3]?1:0;
  const L=ly.L;
  for(let k=0;k<L.length;k++){const l=L[k];
   if(l.auto&&skipAuto)continue;
-  if(l.auto==='outline'){l.d=outlineCells(F);if(!l.vis)continue;for(const [i,c] of l.d){if(i>=N*N||!c[3])continue;F[i*4]=c[0];F[i*4+1]=c[1];F[i*4+2]=c[2];F[i*4+3]=255}continue}
+  if(skipVA&&l.kind==='vector'&&l.vanim)continue;
+  if(l.auto==='outline'){const od=outlineCells(F);if(!skipVA)l.d=od;if(!l.vis)continue;for(const [i,c] of od){if(i>=N*N||!c[3])continue;F[i*4]=c[0];F[i*4+1]=c[1];F[i*4+2]=c[2];F[i*4+3]=255}continue}
   const g=l.g&&ly.gm&&ly.gm[l.g];
   if(g&&modsOn(g.mods)&&grpVis(l)){/* 묶음 격리 합성 */
-   const T=new Uint8ClampedArray(N*N*4);let ca=clipA.slice(),j=k;for(;j<L.length&&L[j].g===l.g&&!L[j].auto;j++)ca=compLayer(T,L[j],ca,j);
+   const T=new Uint8ClampedArray(N*N*4);let ca=clipA.slice(),j=k;for(;j<L.length&&L[j].g===l.g&&!L[j].auto;j++){if(skipVA&&L[j].kind==='vector'&&L[j].vanim)continue;ca=compLayer(T,L[j],ca,j)}
    const r=modCells(bufCells(T),null,g.mods),B=new Uint8ClampedArray(N*N*4);for(const [i,c] of r)B.set(c,i*4);
    overBuf(F,B,modOpacity(g.mods));clipA=new Uint8Array(N*N);for(let i=0;i<N*N;i++)clipA[i]=B[i*4+3]?1:0;k=j-1;continue}
   clipA=compLayer(F,l,clipA,k)}}
@@ -30,7 +31,7 @@ function compLayer(F,l,clipA,k){const shown=l.vis&&grpVis(l),m=l.blend||'normal'
  return next||clipA}
 /* 레이어 목록(바꿔 그림): 묶음 머리줄, 아래 모양 안에만 칠하는 레이어는 들여쓰기, 표시 딱지 */
 function renderLayers(){const ul=$('lyList'),rows=[...ly.L.map((l,i)=>({l,i})).reverse(),{l:null}],
-  key=N+'|'+ly.act+'|'+ly.bv+'|'+ly.bl+'|'+JSON.stringify(ly.bm||0)+'|'+maskEdit+'|'+JSON.stringify(ly.gm||{})+'|'+ly.L.map(l=>[l.id,l.vis,l.op,l.blend,l.clip,l.lock,l.g,l.mask?l.mask.size:0,JSON.stringify(l.mods||0)].join(':')).join();
+  key=N+'|'+ly.act+'|'+ly.bv+'|'+ly.bl+'|'+JSON.stringify(ly.bm||0)+'|'+maskEdit+'|'+JSON.stringify(ly.gm||{})+'|'+ly.L.map(l=>[l.id,l.vis,l.op,l.blend,l.clip,l.lock,l.g,l.mask?l.mask.size:0,JSON.stringify(l.mods||0),l.kind,l.vanim].join(':')).join();
  if(key!==lyKey){lyKey=key;ul.textContent='';const seenG=new Set();
   for(const {l} of rows){
    if(l&&l.g&&ly.gm&&ly.gm[l.g]&&!seenG.has(l.g)){seenG.add(l.g);const g=ly.gm[l.g],gid=l.g,h=document.createElement('li');h.className='ly grp';
@@ -45,13 +46,13 @@ function renderLayers(){const ul=$('lyList'),rows=[...ly.L.map((l,i)=>({l,i})).r
    let nm;if(l&&l.auto){nm=document.createElement('span');nm.className='lname';nm.textContent='외곽선 (자동)';const mb=document.createElement('button');mb.type='button';mb.className='sb olmerge';mb.textContent='그림에 합치기';mb.onclick=ev=>{ev.stopPropagation();mergeOutline()};li.append(mb)}
    else if(l){nm=document.createElement('input');nm.className='txt';nm.value=l.name;nm.maxLength=24;nm.setAttribute('aria-label','레이어 이름');nm.addEventListener('click',ev=>{ev.stopPropagation();selectLayer(id)});nm.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')nm.blur()});nm.addEventListener('change',()=>{l.name=nm.value.trim().slice(0,24)||l.name;nm.value=l.name;sideLyNow();saveSoon()})}
    else{nm=document.createElement('span');nm.className='lname';nm.textContent='바탕 (변환 결과 + 손본 칸)'}
-   const tags=document.createElement('span');tags.className='ltags';const t=[];if(l){if(l.clip)t.push('↳아래 안에만');if((l.op??100)<100)t.push((l.op??100)+'%');if(l.blend&&l.blend!=='normal')t.push(BLENDS[l.blend].split('(')[0]);if(l.lock)t.push('🔒');if(l.mask&&l.mask.size)t.push('가림 '+l.mask.size);if(modsOn(l.mods))t.push('✨'+l.mods.filter(m=>m.on).map(m=>MOD_NAME[m.t]).join('+'))}else{if(ly.bl)t.push('🔒');if(modsOn(ly.bm))t.push('✨'+ly.bm.filter(m=>m.on).map(m=>MOD_NAME[m.t]).join('+'))}tags.textContent=t.join(' · ');
+   const tags=document.createElement('span');tags.className='ltags';const t=[];if(l){if(l.clip)t.push('↳아래 안에만');if((l.op??100)<100)t.push((l.op??100)+'%');if(l.blend&&l.blend!=='normal')t.push(BLENDS[l.blend].split('(')[0]);if(l.kind==='vector')t.push(l.vanim?'벡터·동작':'벡터');if(l.lock)t.push('🔒');if(l.mask&&l.mask.size)t.push('가림 '+l.mask.size);if(modsOn(l.mods))t.push('✨'+l.mods.filter(m=>m.on).map(m=>MOD_NAME[m.t]).join('+'))}else{if(ly.bl)t.push('🔒');if(modsOn(ly.bm))t.push('✨'+ly.bm.filter(m=>m.on).map(m=>MOD_NAME[m.t]).join('+'))}tags.textContent=t.join(' · ');
    const cn=document.createElement('span');cn.className='cnt';
    li.prepend(eye,c,nm,tags,cn);li.onclick=()=>selectLayer(id);ul.appendChild(li)}}
  for(const li of ul.querySelectorAll('li[data-id]')){const id=li.dataset.id,l=id==='base'?null:ly.L.find(x=>x.id===id),A=layerArr(l),c=li.querySelector('canvas');if(c.width!==N)c.width=c.height=N;c.getContext('2d').putImageData(new ImageData(A,N,N),0,0);
   let k=0;for(let i=3;i<A.length;i+=4)if(A[i])k++;li.querySelector('.cnt').textContent=k+'칸'}
  const i=lyIdx();$('lyUp').disabled=i<0||i>=ly.L.length-1;$('lyDown').disabled=i<0;$('lyMerge').disabled=i<0;$('lyDel').disabled=i<0;
- syncLyProps();sideLyNow();if(typeof renderMods==='function')renderMods()}
+ syncLyProps();sideLyNow();if(typeof renderMods==='function')renderMods();if(typeof renderVec==='function')renderVec()}
 /* 고른 레이어 설정 */
 function syncLyProps(){const L=actL(),base0=!L;$('lpOpRow').hidden=base0;$('lpBlendRow').hidden=base0;$('lpClipRow').hidden=base0;$('lpMaskRow').hidden=base0;$('lpGrpRow').hidden=base0;
  $('lpLock').checked=L?!!L.lock:!!ly.bl;if(L){$('lpOp').value=L.op??100;$('lpOpV').textContent=(L.op??100)+'%';$('lpBlend').value=L.blend||'normal';$('lpClip').checked=!!L.clip;$('lpMaskEd').checked=maskEdit;$('lpMaskN').textContent=L.mask&&L.mask.size?`가린 칸 ${L.mask.size}개`:'';$('lpUngroup').disabled=!L.g;$('lpGroup').disabled=lyIdx()<=0}

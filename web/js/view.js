@@ -32,7 +32,8 @@ function commit(){
  if(S.outline==='none'||!src){if(oi>=0){if(ly.act===ly.L[oi].id)ly.act='base';ly.L.splice(oi,1);lyKey=''}}
  else{if(oi<0){ly.L.push({id:'Lol'+N,name:'외곽선',vis:true,auto:'outline',d:new Map()});lyKey=''}else if(oi!==ly.L.length-1){ly.L.push(ly.L.splice(oi,1)[0]);lyKey=''}
   if(ly.act===ly.L[ly.L.length-1].id)ly.act='base'}
- compositeLayers(fin);
+ const F0=fin.slice();compositeLayers(fin);
+ finA=null;if(ly.L.some(l=>l.kind==='vector'&&l.vanim)){finA=F0;compositeLayers(finA,false,true)}
  rigDirty=true;
  if(mode==='anim')refreshAnim();else{render();if(mode==='rig')drawStage()}
  ls.set('dot32:sprite'+N,spriteJSON());
@@ -61,6 +62,7 @@ function render(){
  if(typeof drawMask==='function')drawMask(lx,cell,lw);
  if(typeof drawFxOver==='function')drawFxOver(lx,cell,lw);
  if(typeof drawGrad==='function'&&mode==='convert')drawGrad(lx,e,lw);
+ if(typeof drawVec==='function'&&mode==='convert')drawVec(lx,e,lw);
  if(typeof drawFoot==='function')drawFoot(lx,e,cell,lw);
  if(rdStroke&&mode==='convert'){lx.fillStyle='rgba(212,20,90,.45)';const M=rdStroke.M;for(let i=0;i<N*N;i++)if(M[i])lx.fillRect(...cell(i%N,(i/N)|0))}
  {const pv=mode==='convert'&&!view.orig&&pmPreview();if(pv&&pv.size){lx.fillStyle='rgba(212,20,90,.55)';for(let i=0;i<N*N;i++){const q=i*4;if(fin[q+3]&&pv.has(hex([fin[q],fin[q+1],fin[q+2]])))lx.fillRect(...cell(i%N,(i/N)|0))}}}
@@ -164,7 +166,7 @@ function sideRig(){const r=rigBy[N];$('selCells').textContent=rsel?selName(rsel)
  syncUndo()}
 function pushRig(){const r=rigBy[N];if(!r)return;rigRedo.length=0;rigUndo.push({N,r:JSON.stringify(r)});if(rigUndo.length>60)rigUndo.shift()}
 function undoRig(redo){const from=redo?rigRedo:rigUndo,to=redo?rigUndo:rigRedo;while(from.length&&from[from.length-1].N!==N)from.pop();const u=from.pop();if(!u)return;to.push({N,r:JSON.stringify(rigBy[N])});
- const r=JSON.parse(u.r);rigBy[N]=r;if(r)R=prep(fin,r);else{R=null;rigDirty=true}render();drawStage()}
+ const r=JSON.parse(u.r);rigBy[N]=r;if(r)R=prep(finR(),r);else{R=null;rigDirty=true}render();drawStage()}
 /* 2단계: 고른 칸의 경계만 한 칸씩 옮겨요. 칸 구분(부위 지도)은 그대로 보여요. */
 function adjustSel(dx,dy){const r=rigBy[N];if(!rsel||!r)return;pushRig();const [aT,aB]=armRows(r),g=(k,v)=>setGuide(k,v);
  if(rsel==='eye0'||rsel==='eye1'||rsel==='mouth'){const rc=rsel==='mouth'?r.mouthR:(r.eyeR||[])[+rsel[3]];if(!rc)return;rc.x0+=dx;rc.y0+=dy;clampRect(rc);r.mf=true;rigChanged();return}
@@ -235,6 +237,7 @@ function buildTimeline(){
 }
 function markTimeline(){const kids=$('tl').children;for(let i=0;i<kids.length;i++)kids[i].setAttribute('aria-pressed',String(i===fi%kids.length));const k=kids[fi%Math.max(1,kids.length)];if(k&&mode==='anim'){const tl=$('tl'),l=k.offsetLeft-tl.offsetLeft;if(l<tl.scrollLeft||l+k.offsetWidth>tl.scrollLeft+tl.clientWidth)tl.scrollTo({left:l-8})}}
 function syncInspector(){
+ if(typeof syncVA==='function')syncVA();
  const a=curA(),fr=curF(),isDef=DEF_ANIMS.some(d=>d.id===a.id);
  if(document.activeElement!==$('aName'))$('aName').value=a.name;
  $('aLoop').checked=!!a.loop;

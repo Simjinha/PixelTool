@@ -21,6 +21,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="i-hand" viewBox="0 0 16 16"><path d="M5 9V4.5a1 1 0 0 1 2 0V8V3a1 1 0 0 1 2 0v5V4a1 1 0 0 1 2 0v4.5V6a1 1 0 0 1 2 0v4c0 3-2 4.5-4.5 4.5C6.5 14.5 5.5 13.6 4.6 12L3 9.3a1 1 0 0 1 1.7-1z"/></symbol>
+    <symbol id="i-vpen" viewBox="0 0 16 16"><path d="M2 13c3-1 3-8 7-9 M9 4l4-2 M9 4l-1 4"/><rect x="1" y="12" width="2.4" height="2.4"/><rect x="7.8" y="2.8" width="2.4" height="2.4"/></symbol>
     <symbol id="i-pen" viewBox="0 0 16 16"><path d="M3 13l.8-3.2L11 2.6 13.4 5l-7.2 7.2z M9.6 4l2.4 2.4"/></symbol>
     <symbol id="i-erase" viewBox="0 0 16 16"><path d="M7 13.5h7 M2.8 10.2l6.4-6.4 3.8 3.8-5.9 5.9H5.6z M5.8 7.2l3.8 3.8"/></symbol>
     <symbol id="i-fill" viewBox="0 0 16 16"><path d="M2.5 8.2L7.8 3l5 5-5.3 5.2z M2.5 8.2h10.3 M14 10.5c.7 1.3.7 2.4 0 3"/></symbol>
@@ -82,6 +83,7 @@
     <button type="button" class="tb only-c" data-t="smudge" title="문지르기 붓 (S) · 끄는 방향으로 색을 밀어 섞어요" aria-label="문지르기 붓"><svg><use href="#i-smudge"/></svg><kbd>S</kbd></button>
     <button type="button" class="tb only-c" data-t="reduce" title="색 줄이기 붓 (D) · 문지른 곳의 비슷한 색을 합쳐요" aria-label="색 줄이기 붓"><svg><use href="#i-reduce"/></svg><kbd>D</kbd></button>
     <button type="button" class="tb only-c" data-t="swap" title="색 바꾸기 (R)" aria-label="색 바꾸기"><svg><use href="#i-swap"/></svg><kbd>R</kbd></button>
+    <button type="button" class="tb only-c" data-t="vpen" title="벡터 펜 (P) · 눌러 점, 끌어 곡선. 언제든 점·핸들을 다시 고칠 수 있어요" aria-label="벡터 펜"><svg><use href="#i-vpen"/></svg><kbd>P</kbd></button>
     <button type="button" class="tb only-a" data-a="pose" title="자세 잡기 · 부위 끌기 (P)" aria-label="자세 잡기"><svg><use href="#i-pose"/></svg><kbd>P</kbd></button>
     <button type="button" class="tb only-a" data-a="pen" title="이 장 칸 고치기 · 연필 (B)" aria-label="이 장 연필"><svg><use href="#i-pen"/></svg><kbd>B</kbd></button>
     <button type="button" class="tb only-a" data-a="erase" title="이 장 칸 지우기 (E)" aria-label="이 장 지우개"><svg><use href="#i-erase"/></svg><kbd>E</kbd></button>
@@ -134,6 +136,12 @@
         <span class="cl">비슷한 정도</span><input type="range" id="swTol" min="0" max="120" step="5" value="30" class="short"><output id="swTolV" class="cl"></output>
         <label class="ck"><input type="checkbox" id="swKeep" checked>명암 차이 살리기</label>
         <label class="ck"><input type="checkbox" id="swAll">모든 레이어</label>
+      </div>
+      <div class="cg only-c" data-for="vpen" id="vecBar">
+        <span class="cl">새 선 두께</span><div class="seg mini" id="vecW"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button></div>
+        <label class="ck"><input type="checkbox" id="vecSnap">점을 칸 가운데에</label>
+        <button class="sb" id="vecEnd" type="button">선 끝내기</button>
+        <span class="cl" id="vecNote"></span>
       </div>
       <p class="ctxnote" id="edNote"></p>
       <div class="cg only-a">
@@ -251,6 +259,7 @@
         <ul class="lylist" id="lyList"></ul>
         <div class="lybar">
           <button class="sb" id="lyAdd" type="button" title="새 레이어">＋ 새로</button>
+          <button class="sb" id="lyAddVec" type="button" title="새 벡터 레이어">＋ 벡터</button>
           <button class="sb" id="lyDup" type="button">복제</button>
           <button class="sb" id="lyUp" type="button" aria-label="위로">▲</button>
           <button class="sb" id="lyDown" type="button" aria-label="아래로">▼</button>
@@ -266,6 +275,22 @@
             <div class="row"><output id="lpMaskN" class="note"></output><button class="sb" id="lpMaskClear" type="button">가리기 모두 풀기</button><button class="sb" id="lpMaskApply" type="button">가린 칸 정말 지우기</button></div></div>
           <div class="row" id="lpGrpRow"><button class="sb" id="lpGroup" type="button">아래 레이어와 묶기</button><button class="sb" id="lpUngroup" type="button">묶음에서 빼기</button></div>
         </div>
+        <details class="vecbox" id="vecBox" open hidden><summary>벡터 레이어</summary>
+          <p class="note" id="vpInfo"></p>
+          <p class="hint" id="vpEmpty">벡터 펜(P)으로 캔버스를 눌러 선을 그려요.</p>
+          <div id="vpProps">
+            <div class="row"><input type="color" id="vpCol" aria-label="선 색"><button class="sb" id="vpUseCur" type="button">주색 쓰기</button><span class="cl">두께</span><div class="seg mini" id="vpW"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button></div></div>
+            <label class="ck"><input type="checkbox" id="vpPP">픽셀 퍼펙트 (ㄱ자 꺾임 없이 1칸 선)</label>
+            <label class="ck"><input type="checkbox" id="vpClosed">닫힌 선</label>
+            <div class="row"><label class="ck"><input type="checkbox" id="vpFill">속 채우기</label><input type="color" id="vpFillC" aria-label="채우기 색"><button class="sb" id="vpDel" type="button">이 선 지우기</button></div>
+          </div>
+          <h4>레이어 변형 (늘 새로 찍어서 뭉개지지 않아요)</h4>
+          <div class="f"><div class="lab"><span>회전</span><output id="vxRotV"></output></div><input type="range" id="vxRot" min="-180" max="180" step="1"></div><div class="f"><div class="lab"><span>크기</span><output id="vxSV"></output></div><input type="range" id="vxS" min="25" max="400" step="5"></div><div class="f"><div class="lab"><span>가로 이동</span><output id="vxXV"></output></div><input type="range" id="vxX" min="-32" max="32" step="1"></div><div class="f"><div class="lab"><span>세로 이동</span><output id="vxYV"></output></div><input type="range" id="vxY" min="-32" max="32" step="1"></div>
+          <div class="row"><button class="sb" id="vxReset" type="button">변형 초기화</button><button class="sb" id="vecBake" type="button" title="지금 모습 그대로 보통 픽셀 레이어로 바꿔요">픽셀로 굽기</button></div>
+          <h4>동작 파츠</h4>
+          <label class="ck big"><input type="checkbox" id="vaOn">동작 파츠로 쓰기 (애니메이션에서 장마다 따로 돌리고 옮겨요)</label>
+          <div id="vaOpts" class="row"><span class="cl">붙일 부위</span><select id="vaPart"><option value="">없음</option></select><select id="vaZ"><option value="front">그림 앞</option><option value="back">그림 뒤</option></select></div>
+        </details>
         <details class="modbox" id="modBox" open><summary>모디파이어 <small class="note" id="modSum"></small></summary>
           <p class="note" id="modFor"></p>
           <div id="modTgtRow" hidden><div class="seg mini" id="modTgt" role="group" aria-label="모디파이어를 걸 곳"><button type="button" data-v="layer">이 레이어</button><button type="button" data-v="group">묶음 전체</button></div></div>
@@ -399,6 +424,13 @@
           <button type="button" data-p="head"><span><i style="background:#ff3d7f"></i>머리</span></button><button type="button" data-p="body"><span><i style="background:#2f7bff"></i>몸</span></button><button type="button" data-p="armL"><span><i style="background:#ffb000"></i>왼팔</span></button><button type="button" data-p="armR"><span><i style="background:#ff6a00"></i>오른팔</span></button>
           <button type="button" data-p="legL"><span><i style="background:#16b77a"></i>왼다리</span></button><button type="button" data-p="legR"><span><i style="background:#7a4dff"></i>오른다리</span></button><button type="button" data-p="earL" data-ear><span><i style="background:#e040fb"></i>왼귀</span></button><button type="button" data-p="earR" data-ear><span><i style="background:#00b8d4"></i>오른귀</span></button>
         </div>
+        <details class="vabox" id="vaBox" open hidden><summary>벡터 파츠 (이 장)</summary>
+          <div class="row"><select id="vaL" aria-label="벡터 파츠"></select></div>
+          <div class="f"><div class="lab"><span>회전</span><output id="vaRotV"></output></div><input type="range" id="vaRot" min="-180" max="180" step="1"></div><div class="f"><div class="lab"><span>크기</span><output id="vaSV"></output></div><input type="range" id="vaS" min="25" max="300" step="5"></div><div class="f"><div class="lab"><span>가로 이동</span><output id="vaXV"></output></div><input type="range" id="vaX" min="-32" max="32" step="0.5"></div><div class="f"><div class="lab"><span>세로 이동</span><output id="vaYV"></output></div><input type="range" id="vaY" min="-32" max="32" step="0.5"></div>
+          <p class="note" id="vaKeys"></p>
+          <div class="row"><button class="sb" id="vaKeyDel" type="button">이 장 키 지우기</button><button class="sb" id="vaKeyAll" type="button">키 모두 지우기</button></div>
+          <p class="hint">값을 바꾼 장이 키가 되고, 키 사이 장은 자동으로 이어져요. 슬라이더를 두 번 누르면 처음 값으로 돌아가요.</p>
+        </details>
         <div class="posegrid">
           <div class="dpad" id="dpad">
             <span></span><button type="button" data-d="0,-1" aria-label="위로 한 칸">↑</button><span></span>
@@ -661,6 +693,8 @@
 <script src="js/layers2.js"></script>
 <script src="js/mods.js"></script>
 <script src="js/hueshift.js"></script>
+<script src="js/vector.js"></script>
+<script src="js/vanim.js"></script>
 <script src="js/selx.js"></script>
 <script src="js/adjust.js"></script>
 <script src="js/grad.js"></script>

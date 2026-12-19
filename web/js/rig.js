@@ -126,18 +126,18 @@ function prep(px,r){
 /* ---------- 3단계: 프레임 합성 (pure pixel math) ---------- */
 function off(fr,part){let dx=0,dy=0;const add=v=>{if(v){dx+=v[0];dy+=v[1]}};if(UPPER.has(part))add(fr.upper);if(part==='armL'||part==='armR')add(fr.arms);if(part==='earL'||part==='earR'){add(fr.head);add(fr.ears)}add(fr[part]);return[Math.round(dx*sc()),Math.round(dy*sc())]}
 function buildFrame(fr){
- const r=rigBy[N],s=sc(),srcPx=new Uint8ClampedArray(fin),dk=fr.fcol?unhex(fr.fcol):R.dk,mdk=fr.mcol?unhex(fr.mcol):R.dk,idk=fr.icol?unhex(fr.icol):[232,101,126],bl=fr.bcol?unhex(fr.bcol):[255,138,160];
+ const r=rigBy[N],s=sc(),srcPx=new Uint8ClampedArray(finR()),dk=fr.fcol?unhex(fr.fcol):R.dk,mdk=fr.mcol?unhex(fr.mcol):R.dk,idk=fr.icol?unhex(fr.icol):[232,101,126],bl=fr.bcol?unhex(fr.bcol):[255,138,160];
  const put=(x,y,c)=>{if(x<0||y<0||x>=N||y>=N)return;const p=(y*N+x)*4;srcPx[p]=c[0];srcPx[p+1]=c[1];srcPx[p+2]=c[2];srcPx[p+3]=255};
  /* 눈 표정: closed 감은 눈 · happy 웃는 눈(∩) · wink 오른쪽 눈만 감기 · sad 슬픈 눈(바깥쪽이 처진 선) · angry 화난 눈(뜬 눈 위에 안쪽이 내려간 눈썹) */
  if(fr.eyes)R.eyes.forEach((b,k)=>{if(!b)return;const fl=R.fills[k],ev=fr.eyes;if(ev==='wink'&&k===0)return;
   const w=b.x1-b.x0+1,h=b.y1-b.y0+1,yb=b.y0+Math.min(h-1,Math.floor(h*.6)),cw=(w-1)/2,inner=i=>w>1?(k===0?i/(w-1):(w-1-i)/(w-1)):0;
   if(ev==='angry'){for(let i=0;i<w;i++){const yy=b.y0-s-Math.round((1-inner(i))*s);for(let t=0;t<s;t++)put(b.x0+i,yy+t,dk)}return}
-  for(let y=b.y0;y<=b.y1;y++)for(let x=b.x0;x<=b.x1;x++)if(op(fin,x,y))put(x,y,y<yb?fl[x-b.x0].up:fl[x-b.x0].dn);
+  for(let y=b.y0;y<=b.y1;y++)for(let x=b.x0;x<=b.x1;x++)if(op(finR(),x,y))put(x,y,y<yb?fl[x-b.x0].up:fl[x-b.x0].dn);
   for(let i=0;i<w;i++){const lift=ev==='happy'&&cw>0?Math.round((1-Math.abs(i-cw)/cw)*s):ev==='sad'?Math.round(inner(i)*s):0;for(let t=0;t<s;t++)put(b.x0+i,yb-lift+t,dk)}});
- if(fr.blush)R.eyes.forEach((b,k)=>{if(!b)return;const x0=k===0?b.x0-s:b.x1+1-s,y0=b.y1+1+s;for(let y=y0;y<y0+s;y++)for(let x=x0;x<x0+2*s;x++)if(op(fin,x,y))put(x,y,bl)});
+ if(fr.blush)R.eyes.forEach((b,k)=>{if(!b)return;const x0=k===0?b.x0-s:b.x1+1-s,y0=b.y1+1+s;for(let y=y0;y<y0+s;y++)for(let x=x0;x<x0+2*s;x++)if(op(finR(),x,y))put(x,y,bl)});
  const mr=r.mouthR;
  /* 입 표정: open 벌린 입 · smile 웃는 입(∪) · frown 삐죽 입(∩). 원래 입은 둘레 피부색으로 지우고 그려요. */
- if((fr.mouth==='smile'||fr.mouth==='frown')&&mr){const sk=R.mskin||R.dk;for(let y=0;y<mr.h;y++)for(let x=0;x<mr.w;x++)if(op(fin,mr.x0+x,mr.y0+y)&&luma(getC(fin,mr.x0+x,mr.y0+y))<luma(sk)-30)put(mr.x0+x,mr.y0+y,sk);
+ if((fr.mouth==='smile'||fr.mouth==='frown')&&mr){const sk=R.mskin||R.dk;for(let y=0;y<mr.h;y++)for(let x=0;x<mr.w;x++)if(op(finR(),mr.x0+x,mr.y0+y)&&luma(getC(finR(),mr.x0+x,mr.y0+y))<luma(sk)-30)put(mr.x0+x,mr.y0+y,sk);
   const w=Math.max(mr.w,3*s),x0=mr.x0+((mr.w-w)>>1),cw=(w-1)/2,ym=mr.y0+((mr.h-1)>>1);for(let i=0;i<w;i++){const e=cw>0?Math.abs(i-cw)/cw:0,d=e>.6?s:0,yy=fr.mouth==='smile'?ym-d:ym-s+d;for(let t=0;t<s;t++)put(x0+i,yy+t,mdk)}}
  else if(fr.mouth&&mr){for(let y=0;y<mr.h;y++)for(let x=0;x<mr.w;x++)put(mr.x0+x,mr.y0+y,mr.w>2&&mr.h>2&&x>0&&x<mr.w-1&&y>0&&y<mr.h-1?idk:mdk)}
  const out=new Uint8ClampedArray(N*N*4),ids=new Uint8Array(N*N);
@@ -153,6 +153,7 @@ function buildFrame(fr){
  /* 장마다 손본 칸(fr.px = {n: 손본 크기, d: {"x,y": "#rrggbb" 또는 "" (지움)}}). 다른 크기에서는 배율에 맞춰 늘이거나 줄여요. */
  if(fr.px&&fr.px.d){const f=N/fr.px.n,u=Math.max(1,f);for(const key in fr.px.d){const [x0,y0]=key.split(',').map(Number),c=fr.px.d[key],cc=c?unhex(c):null;
   for(let a=0;a<u;a++)for(let bb=0;bb<u;bb++){const x=Math.floor(x0*f)+bb,y=Math.floor(y0*f)+a;if(x<0||y<0||x>=N||y>=N)continue;const q=(y*N+x)*4;if(cc){out[q]=cc[0];out[q+1]=cc[1];out[q+2]=cc[2];out[q+3]=255;if(!ids[y*N+x])ids[y*N+x]=PARTS.indexOf('body')+1}else{out[q+3]=0;ids[y*N+x]=0}}}}
+ if(typeof vecFrame==='function')vecFrame(fr,out,ids);
  return{px:out,ids};
 }
 function composite(fr,withFx=true){
@@ -167,9 +168,9 @@ function shadowRect(fr,m){if(!R||R.fy<0)return null;const s=sc(),rt=fr.root||[0,
 function ensureRig(){
  let r=rigBy[N];
  if(!r){r=rigBy[N]={mg:false,mf:false,eyeLink:true,eyes:[null,null],eyeR:[null,null],mouth:null,mouthR:null};rigDirty=true}
- if(rigDirty||!R){if(!r.mg)Object.assign(r,autoGuides(fin));if(r.armT==null){r.armT=r.neck;r.armB=N}if(r.ear==null){r.ear=0;r.earX=N>>1}if(!r.mf)Object.assign(r,autoFace(fin,r));else{if(!r.eyeR){const t=darkThr(fin,r.neck);r.eyeR=r.eyes.map(e=>e?eyeRectAt(fin,e,t):null)}if(!r.mouthR&&r.mouth)r.mouthR=mouthRectFor(r.mouth,null)}R=prep(fin,r);rigDirty=false}
+ if(rigDirty||!R){if(!r.mg)Object.assign(r,autoGuides(finR()));if(r.armT==null){r.armT=r.neck;r.armB=N}if(r.ear==null){r.ear=0;r.earX=N>>1}if(!r.mf)Object.assign(r,autoFace(finR(),r));else{if(!r.eyeR){const t=darkThr(finR(),r.neck);r.eyeR=r.eyes.map(e=>e?eyeRectAt(finR(),e,t):null)}if(!r.mouthR&&r.mouth)r.mouthR=mouthRectFor(r.mouth,null)}R=prep(finR(),r);rigDirty=false}
  return r;
 }
 /* 눈·입 상자는 머리 줄(목 위) 안에만: 넘치면 위로 밀어 올림. 그래야 고개를 움직일 때 얼굴이 같이 움직임. */
 function fitHead(r){for(const rc of [...(r.eyeR||[]),r.mouthR]){if(!rc)continue;rc.h=Math.min(rc.h,Math.max(1,r.neck));if(rc.y0+rc.h>r.neck)rc.y0=Math.max(0,r.neck-rc.h)}}
-function rigChanged(){const r=rigBy[N];if(!r.mf)Object.assign(r,autoFace(fin,r));fitHead(r);if(r.mouthR)r.mouth={x:r.mouthR.x0+((r.mouthR.w-1)>>1),y:r.mouthR.y0+((r.mouthR.h-1)>>1)};R=prep(fin,r);render();drawStage()}
+function rigChanged(){const r=rigBy[N];if(!r.mf)Object.assign(r,autoFace(finR(),r));fitHead(r);if(r.mouthR)r.mouth={x:r.mouthR.x0+((r.mouthR.w-1)>>1),y:r.mouthR.y0+((r.mouthR.h-1)>>1)};R=prep(finR(),r);render();drawStage()}
