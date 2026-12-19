@@ -158,7 +158,7 @@
         <span class="cl" id="vecNote"></span>
       </div>
       <div class="cg only-a" data-afor="sel lasso wand" hidden>
-        <button class="sb" id="aSelAll" type="button" title="Ctrl+A">전체</button><button class="sb" id="aCopy" type="button" title="Ctrl+C">복사</button><button class="sb" id="aCut" type="button" title="Ctrl+X">잘라내기</button><button class="sb" id="aPaste" type="button" title="Ctrl+V · 복사한 자리 그대로">붙이기</button><button class="sb" id="aPasteAll" type="button" title="Ctrl+Shift+V">모든 장에 붙이기</button><button class="sb" id="aSelDel" type="button" title="Delete">지우기</button><button class="sb" id="aFlipH" type="button">좌우 뒤집기</button><button class="sb" id="aFlipV" type="button">상하 뒤집기</button><button class="sb" id="aSelNone" type="button" title="Esc">선택 풀기</button>
+        <button class="sb" id="aSelAll" type="button" title="Ctrl+A">전체</button><button class="sb" id="aCopy" type="button" title="Ctrl+C">복사</button><button class="sb" id="aCut" type="button" title="Ctrl+X">잘라내기</button><button class="sb" id="aPaste" type="button" title="Ctrl+V · 복사한 자리 그대로">붙이기</button><button class="sb" id="aPasteAll" type="button" title="Ctrl+Shift+V">모든 장에 붙이기</button><button class="sb" id="aSelDel" type="button" title="Delete">지우기</button><button class="sb" id="aFlipH" type="button">좌우 뒤집기</button><button class="sb" id="aFlipV" type="button">상하 뒤집기</button><button class="sb" id="aSelNone" type="button" title="Esc">선택 풀기</button><button class="sb" id="aScale" type="button">크기…</button><button class="sb" id="aVec" type="button" title="고른 칸을 같은 모양의 벡터 레이어로">벡터로</button><button class="sb" id="aVecS" type="button" title="계단 모서리를 줄여서 벡터로">벡터로 (매끈)</button>
         <label class="ck"><input type="checkbox" id="awCont" checked>마술봉: 이어진 곳만</label><output id="aSelInfo" class="cl" style="min-width:6em"></output>
       </div>
       <p class="ctxnote" id="edNote"></p>
@@ -282,6 +282,8 @@
           <button class="sb" id="lyUp" type="button" aria-label="위로">▲</button>
           <button class="sb" id="lyDown" type="button" aria-label="아래로">▼</button>
           <button class="sb" id="lyMerge" type="button">아래로 합치기</button>
+          <button class="sb" id="dszOpen" type="button" title="고른 곳 또는 이 레이어의 도트를 원하는 크기로">도트 크기…</button>
+          <button class="sb" id="lyVec" type="button" title="고른 곳(없으면 이 레이어)을 같은 모양의 벡터 레이어로">도트 → 벡터</button>
           <button class="sb" id="lyDel" type="button">지우기</button>
         </div>
         <div class="lyprops" id="lyProps">
@@ -499,7 +501,7 @@
         <div class="f"><div class="lab"><span>불투명도</span><output id="alOpV"></output></div><input type="range" id="alOp" min="0" max="100" step="5" aria-label="레이어 불투명도"></div>
         <label class="ck"><input type="checkbox" id="alSh">모든 장 공통 (한 번 그리면 모든 장에 보여요)</label>
         <div class="row"><button class="sb" id="alCopy" type="button">이 장 그림을 모든 장에 복사</button><button class="sb" id="alAddVec" type="button">+ 벡터 레이어</button><button class="sb" id="alBake" type="button">픽셀로 굽기</button></div>
-        <div class="row"><button class="sb" id="aAdj" type="button">색 조정…</button></div>
+        <div class="row"><button class="sb" id="aAdj" type="button">색 조정…</button><button class="sb" id="aDsz" type="button">도트 크기…</button></div>
         <div id="aModSlot"></div>
         <p class="hint">캐릭터보다 위에 있는 레이어는 앞에, 아래에 있는 레이어는 뒤에 그려요. 연필·지우개는 고른 레이어에 칠하고, 캐릭터를 고르면 예전처럼 이 장의 캐릭터 칸을 고쳐요.</p>
         <p class="note" id="fpInfo"></p>
@@ -550,6 +552,20 @@
     <h3>색 균형</h3><div class="f"><div class="lab"><span>청록 ↔ 빨강</span><output id="aj_crV"></output></div><input type="range" id="aj_cr" min="-100" max="100" step="1" value="0"></div><div class="f"><div class="lab"><span>자홍 ↔ 초록</span><output id="aj_cgV"></output></div><input type="range" id="aj_cg" min="-100" max="100" step="1" value="0"></div><div class="f"><div class="lab"><span>노랑 ↔ 파랑</span><output id="aj_cbV"></output></div><input type="range" id="aj_cb" min="-100" max="100" step="1" value="0"></div>
     <h3>밝기 곡선</h3><div class="f"><div class="lab"><span>어두운 곳</span><output id="aj_csV"></output></div><input type="range" id="aj_cs" min="-100" max="100" step="1" value="0"></div><div class="f"><div class="lab"><span>중간</span><output id="aj_cmV"></output></div><input type="range" id="aj_cm" min="-100" max="100" step="1" value="0"></div><div class="f"><div class="lab"><span>밝은 곳</span><output id="aj_chV"></output></div><input type="range" id="aj_ch" min="-100" max="100" step="1" value="0"></div>
     <div class="row"><button class="btn pri" id="ajOk" type="button">적용</button><button class="btn" id="ajCancel" type="button">취소</button><button class="btn" id="ajReset" type="button">막대 처음으로</button></div>
+  </div>
+</div>
+<!-- 도트 크기 -->
+<div class="ov dock" id="dsz" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="dszT">
+    <div class="shead"><h2 id="dszT">도트 크기 바꾸기</h2><span class="sp"></span><button class="ib" type="button" data-close aria-label="닫기">✕</button></div>
+    <p class="hint">대상: <b id="dszTarget"></b>. 칸을 섞지 않고 가까운(많은) 칸 색을 가져와서 도트가 흐려지지 않아요. 가운데 자리는 그대로예요.</p>
+    <div class="seg wrap" id="dszTgt"><button type="button" data-v="sel">고른 곳</button><button type="button" data-v="layer">이 레이어</button><button type="button" data-v="all">모든 레이어</button></div>
+    <div class="f"><div class="lab"><span>크기</span><output id="dszPV"></output></div><input type="range" id="dszP" min="10" max="400" step="5" value="100" aria-label="크기 %"></div>
+    <div class="row" id="dszPre"><button class="sb" type="button" data-p="25">25%</button><button class="sb" type="button" data-p="50">50%</button><button class="sb" type="button" data-p="75">75%</button><button class="sb" type="button" data-p="150">150%</button><button class="sb" type="button" data-p="200">200%</button><button class="sb" type="button" data-p="300">300%</button></div>
+    <div class="row"><span class="cl">가로</span><input type="number" class="txt num" id="dszW" min="1" aria-label="가로 칸 수"><span class="cl">세로</span><input type="number" class="txt num" id="dszH" min="1" aria-label="세로 칸 수"><label class="ck"><input type="checkbox" id="dszLock" checked>비율 유지</label></div>
+    <label class="ck"><input type="checkbox" id="dszLine" checked>줄일 때 선 살리기 (가장 어두운 색을 먼저 남겨요)</label>
+    <p class="note" id="dszOut"></p>
+    <div class="row"><button class="btn pri" id="dszOk" type="button">적용</button><button class="btn" id="dszCancel" type="button">취소</button></div>
   </div>
 </div>
 <!-- 색상만 정리 -->
@@ -750,11 +766,11 @@
     <button type="button" data-act="reduce">색 줄이기</button><button type="button" data-act="adjust">색 조정</button><button type="button" data-act="outline">외곽선 두르기</button><button type="button" data-act="layer">새 레이어로 떼어 내기</button>
     <button type="button" data-act="invert">선택 반전</button><button type="button" data-act="none">선택 풀기</button>
     <button type="button" data-act="grow">1칸 넓히기</button><button type="button" data-act="shrink">1칸 줄이기</button><button type="button" data-act="save">선택 저장</button><button type="button" data-act="cropOut">선택 밖 지우기</button>
-    <button type="button" data-act="protect">보호하기</button><button type="button" data-act="unprotect">보호 풀기</button><button type="button" data-act="tidy">색상만 정리</button>
+    <button type="button" data-act="protect">보호하기</button><button type="button" data-act="unprotect">보호 풀기</button><button type="button" data-act="tidy">색상만 정리</button><button type="button" data-act="vecExact" title="같은 색 덩어리마다 채운 벡터 선으로. 찍으면 원래 도트와 똑같아요">벡터로 (모양 그대로)</button><button type="button" data-act="vecSmooth" title="계단 모서리를 줄여 키우거나 돌릴 때 매끈해요">벡터로 (매끈하게)</button>
   </div>
   <details class="smx" id="xfOpt"><summary>모양 바꾸기 (돌리기·크기·기울이기)</summary>
     <div class="smgrid"><button type="button" data-act="rotL">왼쪽으로 90°</button><button type="button" data-act="rotR">오른쪽으로 90°</button><button type="button" data-act="rot180">반 바퀴</button>
-    <button type="button" data-act="up2">2배로 키우기</button><button type="button" data-act="down2">반으로 줄이기</button><button type="button" data-act="skewL">왼쪽으로 기울이기</button><button type="button" data-act="skewR">오른쪽으로 기울이기</button></div>
+    <button type="button" data-act="up2">2배로 키우기</button><button type="button" data-act="down2">반으로 줄이기</button><button type="button" data-act="skewL">왼쪽으로 기울이기</button><button type="button" data-act="skewR">오른쪽으로 기울이기</button><button type="button" data-act="scaleFree">크기 자유롭게…</button></div>
     <p class="hint">칸을 섞지 않고 옮기기만 해서 도트가 흐려지지 않아요.</p>
   </details>
   <div class="smtone">
@@ -797,6 +813,7 @@
 <script src="js/viewx.js"></script>
 <script src="js/apaint.js"></script>
 <script src="js/asave.js"></script>
+<script src="js/dscale.js"></script>
 <script src="js/input.js"></script>
 <script src="js/flow.js"></script>
 <script src="js/fx.js"></script>

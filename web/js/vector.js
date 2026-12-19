@@ -24,9 +24,12 @@ function vPerfect(c){const r=[];for(const q of c){if(r.length>=2){const a=r[r.le
 /* 레이어(또는 동작 장 변형 ex) → 칸 지도 */
 function vRaster(l,ex){const M=vMat(l,ex),d=new Map(),set=(x,y,c)=>{if(x>=0&&y>=0&&x<N&&y<N)d.set(y*N+x,c)};
  for(const p of l.paths||[]){if(!p.pts||!p.pts.length)continue;const C=[...unhex(p.col||'#000000')],poly=vFlat(p,M);
+  /* holes: 안쪽 구멍 고리들(도트 → 벡터에서 생겨요). 바깥 고리와 같이 홀짝 규칙으로 채워요 */
+  const rings=[poly,...(p.holes||[]).map(h=>vFlat({pts:h,closed:true},M)).filter(r=>r.length>2)];
   if(p.closed&&p.fill&&poly.length>2){const F=[...unhex(p.fill)];let x0=N,y0=N,x1=0,y1=0;for(const q of poly){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])}
    for(let y=Math.max(0,Math.floor(y0));y<=Math.min(N-1,Math.ceil(y1));y++)for(let x=Math.max(0,Math.floor(x0));x<=Math.min(N-1,Math.ceil(x1));x++){const X=x+.5,Y=y+.5;let ins=false;
-    for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>Y)!==(b[1]>Y)&&X<(b[0]-a[0])*(Y-a[1])/(b[1]-a[1])+a[0])ins=!ins}if(ins)set(x,y,F)}}
+    for(const rg of rings)for(let i=0,j=rg.length-1;i<rg.length;j=i++){const a=rg[i],b=rg[j];if((a[1]>Y)!==(b[1]>Y)&&X<(b[0]-a[0])*(Y-a[1])/(b[1]-a[1])+a[0])ins=!ins}if(ins)set(x,y,F)}}
+  if(p.w===0)continue;/* 선 없이 채우기만 */
   let cells=[];const add=(x,y)=>{const t=cells[cells.length-1];if(t&&t[0]===x&&t[1]===y)return;
    if(t&&Math.max(Math.abs(t[0]-x),Math.abs(t[1]-y))>1){let cx=t[0],cy=t[1];const dx=Math.abs(x-cx),dy=-Math.abs(y-cy),sx=cx<x?1:-1,sy=cy<y?1:-1;let er=dx+dy;while(cx!==x||cy!==y){const e2=2*er;if(e2>=dy){er+=dy;cx+=sx}if(e2<=dx){er+=dx;cy+=sy}cells.push([cx,cy])}return}
    cells.push([x,y])};
@@ -76,7 +79,7 @@ document.addEventListener('keydown',e=>{if(mode!=='convert'||tool!=='vpen'||typi
  if((e.key==='Delete'||e.key==='Backspace')&&vSel&&isVec(L)&&!sel){e.preventDefault();e.stopImmediatePropagation();const {pi,k}=vSel;vMut(P=>{P[pi].pts.splice(k,1);if(!P[pi].pts.length)P.splice(pi,1)},true,'벡터 점 지우기');vSel=null;if(vCur===pi&&!L.paths[pi])vCur=null;renderVec(true)}},true);
 /* 화면 위 안내선: 곡선(매끈한 선), 앵커(네모), 고른 선의 핸들(동그라미) */
 function drawVec(lx,e,lw){const L=actL();if(!isVec(L))return;const k=W/N,M=vMat(L),on=tool==='vpen';lx.save();
- (L.paths||[]).forEach((p,pi)=>{const poly=vFlat(p,M);if(!poly.length)return;lx.beginPath();poly.forEach((q,i)=>i?lx.lineTo(q[0]*k,q[1]*k):lx.moveTo(q[0]*k,q[1]*k));
+ (L.paths||[]).forEach((p,pi)=>{const poly=vFlat(p,M);if(!poly.length)return;lx.beginPath();poly.forEach((q,i)=>i?lx.lineTo(q[0]*k,q[1]*k):lx.moveTo(q[0]*k,q[1]*k));if(p.closed)lx.closePath();for(const h of p.holes||[]){vFlat({pts:h,closed:true},M).forEach((q,i)=>i?lx.lineTo(q[0]*k,q[1]*k):lx.moveTo(q[0]*k,q[1]*k));lx.closePath()}
   lx.lineWidth=(on?2:1)*lw;lx.strokeStyle=on?'rgba(212,20,90,.85)':'rgba(212,20,90,.35)';lx.stroke();if(!on)return;
   p.pts.forEach((a,ki)=>{const A=M.f(a.x,a.y),X=A[0]*k,Y=A[1]*k,selP=vSel&&vSel.pi===pi;
    if(selP)for(const hv of [a.in,a.out]){if(!hv[0]&&!hv[1])continue;const v=M.v(...hv),H=[X+v[0]*k,Y+v[1]*k];lx.beginPath();lx.moveTo(X,Y);lx.lineTo(...H);lx.lineWidth=lw;lx.strokeStyle='#1b0f17';lx.stroke();lx.beginPath();lx.arc(H[0],H[1],4*lw,0,7);lx.fillStyle='#ffffff';lx.fill();lx.stroke()}
