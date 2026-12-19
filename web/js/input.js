@@ -26,10 +26,10 @@ lcd.addEventListener('pointerdown',e=>{
  if(spaceDown||(mode==='convert'&&tool==='view')){startPan(e);return}
  if(paintMode()){e.preventDefault();pause();ensureRig();if(aTool!=='pick'&&!e.altKey)pushA();paintA={c2:e.button===2};try{lcd.setPointerCapture(e.pointerId)}catch(err){}paintAt(e);return}
  if(mode==='anim'){e.preventDefault();pause();ensureRig();const fr=curF(),C=composite(fr),p=posG(e,C.V),X=Math.floor(p.x),Y=Math.floor(p.y);
-  if(view.bones){const defs=boneDefs(),rad=Math.max(1,13/p.cell);let best=null,bd=rad;for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const q=jointPos(fr,C.m,part,d.j),dd=Math.hypot(q[0]-p.x,q[1]-p.y);if(dd<=bd){bd=dd;best={part,d}}}
+  if(view.bones){const defs=boneDefs(),rad=Math.max(1,13/p.cell);let best=null,bd=rad;for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const q=jointPos(fr,C.m,part,d.j,defs),dd=Math.hypot(q[0]-p.x,q[1]-p.y);if(dd<=bd){bd=dd;best={part,d}}}
    if(best){selK=best.part;const r=rigBy[N];dragJ={part:best.part,V:C.V,sx:p.x,sy:p.y,orig:best.d.j.slice(),prev:JSON.stringify(r.joints||null),pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();syncInspector();return}
-   bd=Math.max(.9,11/p.cell);best=null;for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const q=jointPos(fr,C.m,part,rotEnd(fr,part,d)),dd=Math.hypot(q[0]-p.x,q[1]-p.y);if(dd<=bd){bd=dd;best={part,d}}}
-   if(best){selK=best.part;const jq=jointPos(fr,C.m,best.part,best.d.j);dragR={part:best.part,V:C.V,jq,a0:Math.atan2(p.y-jq[1],p.x-jq[0])-(fr.rot&&fr.rot[best.part]||0)*Math.PI/180,orig:(fr.rot&&fr.rot[best.part])||0,pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();syncInspector();return}}
+   bd=Math.max(.9,11/p.cell);best=null;for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const q=jointPos(fr,C.m,part,d.e,defs),dd=Math.hypot(q[0]-p.x,q[1]-p.y);if(dd<=bd){bd=dd;best={part,d}}}
+   if(best){selK=best.part;const jq=jointPos(fr,C.m,best.part,best.d.j,defs);dragR={part:best.part,V:C.V,jq,a0:Math.atan2(p.y-jq[1],p.x-jq[0])-(fr.rot&&fr.rot[best.part]||0)*Math.PI/180,orig:(fr.rot&&fr.rot[best.part])||0,pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}render();syncInspector();return}}
   const id=X>=0&&Y>=0&&X<C.V&&Y<C.V?C.ids[Y*C.V+X]:0;
   if(id>0&&id<=PARTS.length){const part=PARTS[id-1];if(!(GROUP[selK]&&GROUP[selK].includes(part)))selK=part}
   dragA={k:selK,sx:p.x,sy:p.y,V:C.V,orig:(fr[selK]||[0,0]).slice(),pushed:false};try{lcd.setPointerCapture(e.pointerId)}catch(err){}

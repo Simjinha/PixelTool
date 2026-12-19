@@ -141,12 +141,15 @@ function buildFrame(fr){
   const w=Math.max(mr.w,3*s),x0=mr.x0+((mr.w-w)>>1),cw=(w-1)/2,ym=mr.y0+((mr.h-1)>>1);for(let i=0;i<w;i++){const e=cw>0?Math.abs(i-cw)/cw:0,d=e>.6?s:0,yy=fr.mouth==='smile'?ym-d:ym-s+d;for(let t=0;t<s;t++)put(x0+i,yy+t,mdk)}}
  else if(fr.mouth&&mr){for(let y=0;y<mr.h;y++)for(let x=0;x<mr.w;x++)put(mr.x0+x,mr.y0+y,mr.w>2&&mr.h>2&&x>0&&x<mr.w-1&&y>0&&y<mr.h-1?idk:mdk)}
  const out=new Uint8ClampedArray(N*N*4),ids=new Uint8Array(N*N);
- const rotJ=fr.rot&&Object.keys(fr.rot).length?boneDefs():null;
+ const rotJ=fr.rot&&Object.keys(fr.rot).length?boneDefs():null,underM=rotJ?new Map(R.under):null;
  for(const part of ORDER){const pi=PARTS.indexOf(part)+1,o=off(fr,part);
-  /* 회전: 관절을 축으로 돌려요. 도착 칸마다 거꾸로 돌려 원래 칸을 찾아 구멍이 안 생기게 하고, 위치 옮김(o)은 돌린 뒤에 더해요. 각도는 시계 방향이 + */
-  const rd=rotJ&&fr.rot[part],bj=rd&&rotJ[part];
-  if(rd&&bj){const th=-rd*Math.PI/180,cs=Math.cos(th),sn=Math.sin(th),[jx,jy]=bj.j;
-   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=x-o[0]+.5-jx,dy=y-o[1]+.5-jy,sx=Math.floor(jx+dx*cs-dy*sn),sy=Math.floor(jy+dx*sn+dy*cs);if(sx<0||sy<0||sx>=N||sy>=N)continue;const i=sy*N+sx;if(R.pm[i]!==pi||!srcPx[i*4+3])continue;out.set(srcPx.subarray(i*4,i*4+4),(y*N+x)*4);ids[y*N+x]=pi}
+  /* 회전: 관절을 축으로 돌려요. 몸통→머리→귀처럼 부모 회전도 같이 받아요(PARENT). 도착 칸마다 거꾸로(부모 먼저) 돌려 원래 칸을 찾아 구멍이 안 생기게 하고, 위치 옮김(o)은 돌린 뒤에 더해요. 각도는 시계 방향이 + */
+  const ch=[];if(rotJ)for(let p=part;p;p=PARENT[p])if(fr.rot[p]&&rotJ[p])ch.push(p);
+  if(ch.length){const R2=ch.reverse().map(p=>{const th=-fr.rot[p]*Math.PI/180;return[Math.cos(th),Math.sin(th),rotJ[p].j[0],rotJ[p].j[1]]});
+   for(let y=0;y<N;y++)for(let x=0;x<N;x++){let px=x-o[0]+.5,py=y-o[1]+.5;for(const [cs,sn,jx,jy] of R2){const dx=px-jx,dy=py-jy;px=jx+dx*cs-dy*sn;py=jy+dx*sn+dy*cs}
+    const sx=Math.floor(px),sy=Math.floor(py);if(sx<0||sy<0||sx>=N||sy>=N)continue;const i=sy*N+sx;
+    if(part==='body'&&underM.has(i)){const c=underM.get(i),q=(y*N+x)*4;out[q]=c[0];out[q+1]=c[1];out[q+2]=c[2];out[q+3]=255;ids[y*N+x]=pi;continue}
+    if(R.pm[i]!==pi||!srcPx[i*4+3])continue;out.set(srcPx.subarray(i*4,i*4+4),(y*N+x)*4);ids[y*N+x]=pi}
    continue}
   if(part==='body')for(const [i,c] of R.under){const x=i%N+o[0],y=((i/N)|0)+o[1];if(x<0||y<0||x>=N||y>=N)continue;const q=(y*N+x)*4;out[q]=c[0];out[q+1]=c[1];out[q+2]=c[2];out[q+3]=255;ids[y*N+x]=pi}
   for(let i=0;i<N*N;i++){if(R.pm[i]!==pi||!srcPx[i*4+3])continue;const x=i%N+o[0],y=((i/N)|0)+o[1];if(x<0||y<0||x>=N||y>=N)continue;out.set(srcPx.subarray(i*4,i*4+4),(y*N+x)*4);ids[y*N+x]=pi}}

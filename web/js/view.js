@@ -108,7 +108,11 @@ function render(){
 }
 function selIds(){const g=[...(GROUP[selK]||[selK]),...(KIDS[selK]||[])];return new Set(g.map(p=>PARTS.indexOf(p)+1))}
 /* ---------- 골격 선 (팔·다리·귀): 부위 도트의 바깥 상자에서 관절(시작점)과 끝점을 뽑아요. 좌표는 칸 단위, 칸의 가운데 기준. ---------- */
-const BONE_PARTS=['armL','armR','legL','legR','earL','earR'];
+/* 머리·몸통 선: 머리는 목(아래 가운데)이, 몸통은 엉덩이(아래 가운데)가 관절이에요. 몸통을 기울이면 머리·팔·귀가, 머리를 기울이면 귀가 같이 돌아요(PARENT). */
+const BONE_PARTS=['body','head','armL','armR','legL','legR','earL','earR'];
+const PARENT={head:'body',armL:'body',armR:'body',earL:'head',earR:'head'};
+/* 부위 원래 좌표 pt를 자기 회전 → 부모 회전 순서로 돌린 자리 */
+function chainPt(fr,defs,part,pt){let x=pt[0],y=pt[1];for(let p=part;p;p=PARENT[p]){const dg=fr.rot&&fr.rot[p],d=defs[p];if(!dg||!d)continue;const a=dg*Math.PI/180,c=Math.cos(a),n=Math.sin(a),dx=x-d.j[0],dy=y-d.j[1];x=d.j[0]+dx*c-dy*n;y=d.j[1]+dx*n+dy*c}return[x,y]}
 function boneDefs(){
  const out={};if(!R)return out;
  for(const part of BONE_PARTS){const pi=PARTS.indexOf(part)+1;let x0=N,y0=N,x1=-1,y1=-1;
@@ -116,20 +120,22 @@ function boneDefs(){
   if(x1<0)continue;const cx=(x0+x1+1)/2;
   /* 팔: 위 가운데가 어깨, 아래 가운데가 끝 / 다리: 위 가운데가 엉덩이, 아래 가운데가 끝 / 귀: 머리에 붙은 아래 가운데가 뿌리, 위 가운데가 끝 */
   if(part[0]==='a'||part[0]==='l')out[part]={j:[cx,y0],e:[cx,y1+1]};
+  else if(part==='body')out[part]={j:[cx,y1+1],e:[cx,y1+1-(y1+1-y0)*.7]};
   else out[part]={j:[cx,y1+1],e:[cx,y0]};
   const jo=rigBy[N]&&rigBy[N].joints&&rigBy[N].joints[part];if(jo){out[part].j=jo.slice();out[part].moved=true}}
  return out;
 }
 const ROT_STEP=15,ROT_MAX=120;
-const rotEnd=(fr,part,d)=>{const a=(fr.rot&&fr.rot[part]||0)*Math.PI/180,c=Math.cos(a),n=Math.sin(a),dx=d.e[0]-d.j[0],dy=d.e[1]-d.j[1];return[d.j[0]+dx*c-dy*n,d.j[1]+dx*n+dy*c]};
-function setRot(fr,k,deg){deg=clamp(Math.round(deg/ROT_STEP)*ROT_STEP,-ROT_MAX,ROT_MAX);const ks=(GROUP[k]||[k]).filter(p=>BONE_PARTS.includes(p));for(const p of ks){fr.rot=fr.rot||{};if(deg)fr.rot[p]=deg;else delete fr.rot[p]}if(fr.rot&&!Object.keys(fr.rot).length)delete fr.rot}
-const rotKeys=k=>(GROUP[k]||[k]).filter(p=>BONE_PARTS.includes(p));
-const jointPos=(fr,m,part,pt)=>{const s=sc(),rt=fr.root||[0,0],o=off(fr,part);return[m+Math.round(rt[0]*s)+o[0]+pt[0],m+Math.round(rt[1]*s)+o[1]+pt[1]]};
+/* 상체를 고르면 몸통을 기울이고, 전체 위치는 예전처럼 팔·다리·귀를 같이 돌려요 */
+const ROTG={upper:['body'],root:['armL','armR','legL','legR','earL','earR']};
+function setRot(fr,k,deg){deg=clamp(Math.round(deg/ROT_STEP)*ROT_STEP,-ROT_MAX,ROT_MAX);const ks=rotKeys(k);for(const p of ks){fr.rot=fr.rot||{};if(deg)fr.rot[p]=deg;else delete fr.rot[p]}if(fr.rot&&!Object.keys(fr.rot).length)delete fr.rot}
+function rotKeys(k){return(ROTG[k]||GROUP[k]||[k]).filter(p=>BONE_PARTS.includes(p))}
+const jointPos=(fr,m,part,pt0,defs)=>{const s=sc(),rt=fr.root||[0,0],o=off(fr,part),pt=chainPt(fr,defs||boneDefs(),part,pt0);return[m+Math.round(rt[0]*s)+o[0]+pt[0],m+Math.round(rt[1]*s)+o[1]+pt[1]]};
 function drawBones(fr,m,e,lw){
  const s=sc(),rt=fr.root||[0,0],ox=m+Math.round(rt[0]*s),oy=m+Math.round(rt[1]*s),defs=boneDefs(),sel=new Set(GROUP[selK]||[selK]);
  const P=(part,pt)=>{const o=off(fr,part);return[e(ox+o[0]+pt[0]),e(oy+o[1]+pt[1])]};
  lx.lineCap='round';
- for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const rr=rotEnd(fr,part,d),a=P(part,d.j),b=P(part,rr),on=sel.has(part)||selK==='root',col=PCOL[part];
+ for(const part of BONE_PARTS){const d=defs[part];if(!d)continue;const a=P(part,chainPt(fr,defs,part,d.j)),b=P(part,chainPt(fr,defs,part,d.e)),on=sel.has(part)||selK==='root',col=PCOL[part];
   lx.globalAlpha=on?1:.55;
   lx.strokeStyle='#ffffff';lx.lineWidth=(on?7:5)*lw;lx.beginPath();lx.moveTo(a[0],a[1]);lx.lineTo(b[0],b[1]);lx.stroke();
   lx.strokeStyle=col;lx.lineWidth=(on?4:3)*lw;lx.beginPath();lx.moveTo(a[0],a[1]);lx.lineTo(b[0],b[1]);lx.stroke();
@@ -273,7 +279,7 @@ function syncInspector(){
  $('fineL').hidden=N===32||aTool!=='pose';
  $('aNote').textContent=aTool==='pose'?'부위를 끌어 옮기고, 관절(큰 점)·뼈대 끝(작은 점)을 끌어 관절 자리와 회전을 바꿔요. Space를 누른 채 끌면 화면이 움직여요.':aTool==='pick'?'누르면 그 색을 주색으로, 오른쪽 버튼은 보조색으로 골라요.':'이 장의 칸만 고쳐요. 오른쪽 버튼은 보조색이에요. 다른 장에는 영향이 없어요.';
  const v=fr[selK]||[0,0];$('selOff').textContent=`${PNAME[selK]} (${v[0]}, ${v[1]})`;
- {const ks=rotKeys(selK),on=ks.length>0,deg=on&&fr.rot&&fr.rot[ks[0]]||0;for(const id of ['rotL','rotR'])$(id).disabled=!on;$('rotZ').disabled=!on||!ks.some(k=>fr.rot&&fr.rot[k]);$('rotV').textContent=on?`${PNAME[selK]} ${deg>0?'+':''}${deg}°`:'(팔·다리·귀만)'}
+ {const ks=rotKeys(selK),on=ks.length>0,deg=on&&fr.rot&&fr.rot[ks[0]]||0;for(const id of ['rotL','rotR'])$(id).disabled=!on;$('rotZ').disabled=!on||!ks.some(k=>fr.rot&&fr.rot[k]);$('rotV').textContent=on?`${PNAME[selK]} ${deg>0?'+':''}${deg}°`:'(머리·몸·팔·다리·귀)'}
  syncUndo();$('fDel').disabled=a.frames.length<2;$('fLeft').disabled=fi===0;$('fRight').disabled=fi>=a.frames.length-1;$('fTween').disabled=tweenTarget()<0;
 }
 function editA(fn){pause();pushA();fn();saveA();refreshAnim()}
