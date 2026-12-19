@@ -313,3 +313,25 @@ input.num{width:64px;height:30px;border:1px solid var(--line);border-radius:6px;
 .vecbox h4,.vabox h4{margin:10px 0 2px;font-size:12px;color:var(--muted)}
 .vecbox input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:4px}
 body[data-tool=vpen] #lcd{cursor:crosshair}
+/* 작업 공간 */
+.wsov{padding:0;place-items:stretch}
+.wsbox{display:flex;flex-direction:column;width:100%;height:100%;background:var(--panel)}
+.wshead{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}.wshead h2{margin:0 8px 0 0;font-size:16px}.wshead .sp{flex:1}
+.wscol{width:22px;height:22px;border-radius:5px;border:1px solid var(--line)}
+.wsmain{flex:1;display:flex;min-height:0}
+.wscanvas{flex:1;position:relative;min-width:0}#wsC{width:100%;height:100%;display:block;touch-action:none;cursor:default}
+#wsC[data-tool=hand]{cursor:grab}#wsC[data-tool=slice],#wsC[data-tool=tile],#wsC[data-tool=draw],#wsC[data-tool=erase],#wsC[data-tool=pick]{cursor:crosshair}
+.wshint{position:absolute;left:10px;bottom:6px;margin:0;color:#d8d0de;font-size:12px;pointer-events:none;text-shadow:0 1px 2px #000}
+.wsside{width:360px;border-left:1px solid var(--line);overflow:auto}
+.wslist{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.wsrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:5px 6px;border:1px solid var(--line);border-radius:6px}.wsrow.on{border-color:var(--acc);background:var(--hover)}
+.wsrow .txt{flex:1 1 120px;min-width:0}.wsrow .sb{min-height:24px;padding:0 7px}
+.slrow{flex-wrap:nowrap;align-items:flex-start}.slth{width:56px;height:56px;object-fit:contain;image-rendering:pixelated;background:repeating-conic-gradient(#e8e2ea 0 25%,#fff 0 50%) 0 0/8px 8px;border-radius:4px;cursor:pointer;flex:none}
+.slbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.slbody .row{margin-top:2px;gap:4px}
+.tiles{list-style:none;margin:6px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border:1px solid var(--line);border-radius:6px;cursor:pointer;font-size:11px;text-align:center}.tile.on{border-color:var(--acc);background:var(--hover)}
+.tile canvas{width:48px;height:48px;object-fit:contain;image-rendering:pixelated;background:repeating-conic-gradient(#e8e2ea 0 25%,#fff 0 50%) 0 0/8px 8px}
+#ws input[type=number]{width:56px}
+@media (max-width:760px){.wsmain{flex-direction:column}.wsside{width:auto;height:42vh;border-left:0;border-top:1px solid var(--line)}}
+#ws .row select{width:auto;flex:0 1 auto;max-width:100%}#ws .slbody .txt{flex:none;height:28px}
+#ws input[type=number]{width:60px;height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink);padding:0 6px}

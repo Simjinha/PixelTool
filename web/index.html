@@ -64,6 +64,7 @@
     </div>
     <button class="btn" id="openImg" type="button" title="이미지 파일 열기 (Ctrl+O) · 끌어다 놓기, 붙여넣기도 돼요">이미지 열기</button>
     <button class="btn qs" id="qsBtn" type="button" title="지금 보이는 그림을 원래 크기 투명 PNG로 바로 저장"><span>PNG 빠른 저장</span><small id="qsInfo"></small></button>
+    <button class="btn" id="spaceBtn" type="button" title="여러 그림·동작·텍스처·레벨을 한 공간에 놓고 슬라이스로 한 번에 내보내요">작업 공간</button>
     <button class="btn pri" id="exportBtn" type="button" title="PNG · JSON · 스프라이트 시트 (Ctrl+E)">내보내기</button>
   </header>
 
@@ -578,6 +579,51 @@
   </div>
 </div>
 <!-- 내보내기 -->
+<div class="ov wsov" id="ws" hidden>
+  <div class="wsbox" role="dialog" aria-modal="true" aria-labelledby="wsT">
+    <header class="wshead"><h2 id="wsT">작업 공간</h2>
+      <div class="seg" id="wsTools" aria-label="작업 공간 도구">
+        <button type="button" data-t="move" title="옮기기 (V)">옮기기</button><button type="button" data-t="hand" title="화면 옮기기 (H, Space)">손</button><button type="button" data-t="slice" title="슬라이스 (K)">슬라이스</button><button type="button" data-t="tile" title="타일 등록 (T)">타일 등록</button><button type="button" data-t="draw" title="그리기·타일 놓기 (B)">그리기</button><button type="button" data-t="erase" title="지우기 (E)">지우기</button><button type="button" data-t="pick" title="스포이드 (I)">스포이드</button>
+      </div>
+      <span class="wscol" id="wsCol" title="주색"></span>
+      <button class="sb" id="wsUndo" type="button" aria-label="되돌리기">↶</button><button class="sb" id="wsRedo" type="button" aria-label="다시 하기">↷</button>
+      <button class="sb" id="wsPlay" type="button" aria-pressed="true">❚❚ 멈춤</button><button class="sb" id="wsFit" type="button">전체 보기</button><output id="wsZ" class="note"></output>
+      <span class="sp"></span><button class="ib" id="wsClose" type="button" aria-label="닫기">✕</button>
+    </header>
+    <div class="wsmain">
+      <div class="wscanvas"><canvas id="wsC"></canvas><p class="wshint" id="wsHint"></p></div>
+      <aside class="wsside">
+        <div class="tabs" id="wsTabs" role="tablist"><button type="button" data-tab="bd" aria-pressed="true">보드</button><button type="button" data-tab="sl" aria-pressed="false">슬라이스 · 내보내기</button><button type="button" data-tab="tl" aria-pressed="false">타일 · 레벨</button></div>
+        <section class="pane on" data-wpane="bd">
+          <h3>보드 더하기</h3>
+          <div class="row"><button class="sb" id="wsAddCur" type="button">＋ 지금 그림</button></div>
+          <div class="row"><select id="wsAnim" aria-label="동작"></select><button class="sb" id="wsAddAnim" type="button">＋ 동작</button></div>
+          <div class="row"><select id="wsWork" aria-label="다른 작업"></select><select id="wsWorkN" aria-label="크기"><option>32</option><option selected>64</option><option>128</option></select><button class="sb" id="wsAddWork" type="button">＋ 다른 작업</button></div>
+          <div class="row"><input type="number" id="wsPixW" value="32" min="4" max="256" aria-label="가로"><span class="cl">×</span><input type="number" id="wsPixH" value="32" min="4" max="256" aria-label="세로"><button class="sb" id="wsAddPix" type="button">＋ 빈 텍스처</button></div>
+          <div class="row"><input type="number" id="wsMapW" value="20" min="1" max="64" aria-label="가로 칸"><span class="cl">×</span><input type="number" id="wsMapH" value="12" min="1" max="64" aria-label="세로 칸"><span class="cl">칸</span><select id="wsMapG" aria-label="칸 크기"><option value="8">8px</option><option value="16" selected>16px</option><option value="32">32px</option></select><button class="sb" id="wsAddMap" type="button">＋ 레벨</button></div>
+          <h3>보드</h3><ul class="wslist" id="wsBoards"></ul><p class="note" id="wsBoardsEmpty">보드가 없어요.</p>
+          <p class="hint">한 작업 안에 캐릭터·동작·텍스처·레벨을 마음대로 놓아요. 다른 작업의 그림은 그 작업에 저장된 모습으로 보여요.</p>
+        </section>
+        <section class="pane" data-wpane="sl" hidden>
+          <div class="row"><button class="btn pri" id="wsZip" type="button">모두 내보내기 (ZIP)</button></div>
+          <ul class="wslist" id="wsSlices"></ul><p class="note" id="wsSlicesEmpty">슬라이스 도구(K)로 보드 위를 끌어 내보낼 영역을 만들어요.</p>
+          <p class="hint">움직이는 보드(동작·애니메이션 타일이 있는 레벨)는 GIF나 시트로, 나머지는 PNG로 내보내요. 배율은 정수배라 픽셀이 그대로예요.</p>
+        </section>
+        <section class="pane" data-wpane="tl" hidden>
+          <h3>타일 등록</h3>
+          <div class="row"><span class="cl">칸</span><select id="wsTileGrid"><option value="8">8</option><option value="16" selected>16</option><option value="32">32</option></select><span class="cl">장 수</span><input type="number" id="wsTileN" value="1" min="1" max="16" aria-label="애니메이션 장 수"><span class="cl">장마다</span><input type="number" id="wsTileD" value="150" min="40" max="2000" step="10" aria-label="장 길이 ms"><span class="cl">ms</span></div>
+          <p class="hint">타일 등록 도구(T)로 그림 위를 끌어요. 장 수가 2 이상이면 오른쪽으로 이어진 같은 크기 칸들을 차례로 넘기는 애니메이션 타일이 돼요. 동작 보드에서 고르면 동작 그대로 움직여요.</p>
+          <h3>모든 타일</h3><ul class="tiles" id="wsTiles"></ul><p class="note" id="wsTilesEmpty">아직 타일이 없어요.</p>
+          <div class="row"><span class="cl">돌리기</span><div class="seg mini" id="wsRot"><button type="button" data-v="0">0°</button><button type="button" data-v="90">90°</button><button type="button" data-v="180">180°</button><button type="button" data-v="270">270°</button></div></div>
+          <div class="row"><span class="cl">크기</span><div class="seg mini" id="wsScale"><button type="button" data-v="1">1×</button><button type="button" data-v="2">2×</button><button type="button" data-v="3">3×</button><button type="button" data-v="4">4×</button></div><label class="ck"><input type="checkbox" id="wsFlip">좌우 뒤집기</label><button class="sb" id="wsTileDel" type="button">타일 지우기</button></div>
+          <div id="wsMapBox" hidden><h3>레벨 레이어 · <span id="wsMapName"></span></h3><ul class="wslist" id="wsMapLy"></ul>
+            <div class="row"><button class="sb" id="wsLyAdd" type="button">＋ 레이어</button><button class="sb" id="wsLyUp" type="button" aria-label="위로">▲</button><button class="sb" id="wsLyDown" type="button" aria-label="아래로">▼</button><button class="sb" id="wsLyDel" type="button">지우기</button></div>
+            <p class="hint">고른 레이어에 타일을 놓아요(그리기 B). R = 90° 돌리기, F = 뒤집기, 오른쪽 버튼 = 지우기. 위 레이어가 앞에 보여요.</p></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</div>
 <div class="ov" id="ex" hidden>
   <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="exT">
     <div class="shead"><h2 id="exT">내보내기</h2><button class="ib" type="button" data-close aria-label="닫기">✕</button></div>
@@ -695,6 +741,8 @@
 <script src="js/hueshift.js"></script>
 <script src="js/vector.js"></script>
 <script src="js/vanim.js"></script>
+<script src="js/gifzip.js"></script>
+<script src="js/space.js"></script>
 <script src="js/selx.js"></script>
 <script src="js/adjust.js"></script>
 <script src="js/grad.js"></script>

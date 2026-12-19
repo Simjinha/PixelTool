@@ -33,6 +33,7 @@ function commit(){
  else{if(oi<0){ly.L.push({id:'Lol'+N,name:'외곽선',vis:true,auto:'outline',d:new Map()});lyKey=''}else if(oi!==ly.L.length-1){ly.L.push(ly.L.splice(oi,1)[0]);lyKey=''}
   if(ly.act===ly.L[ly.L.length-1].id)ly.act='base'}
  const F0=fin.slice();compositeLayers(fin);
+ if(typeof finBy!=='undefined')finBy[N]=fin;
  finA=null;if(ly.L.some(l=>l.kind==='vector'&&l.vanim)){finA=F0;compositeLayers(finA,false,true)}
  rigDirty=true;
  if(mode==='anim')refreshAnim();else{render();if(mode==='rig')drawStage()}

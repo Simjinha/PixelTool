@@ -1,7 +1,8 @@
-# 핵심 기능 검수 (Phase 1 · 2)
+# 핵심 기능 검수 (Phase 1 · 2 · 3)
 
 ```
 (cd ../.. && npx http-server -p 8765 -c-1 &)
 node phase1.js   # 모디파이어 · 휴 시프트
 node phase2.js   # 벡터 드로잉 · 벡터 파츠 애니메이션
+node phase3.js   # 작업 공간 · 슬라이스 내보내기 · 타일 빌더 (PIL 필요)
 ```
