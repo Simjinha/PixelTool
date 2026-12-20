@@ -23,9 +23,9 @@ function resizeCanvas(W,H,ax,ay){dropFloat();sel=null;if(typeof convApply==='fun
  if(W===oW&&H===oH&&nN===oN){toast('크기가 같아요');return}
  const mv=i=>{const x=i%oN+dx,y=((i/oN)|0)+dy;return x>=0&&y>=0&&x<W&&y<H?y*nN+x:-1};
  /* 지금 보이는 바탕을 손본 칸으로 굳히고, 이 크기의 변환 결과는 더는 쓰지 않아요(ly.nb). 칠한 칸만 적어서 큰 캔버스도 가벼워요. */
- const A=layerArr(null),E=new Map();
+ const A=layerArr(null),E=CM();
  for(let sy=0;sy<oH;sy++)for(let sx=0;sx<oW;sx++){const q=(sy*oN+sx)*4;if(!A[q+3])continue;const x=sx+dx,y=sy+dy;if(x>=0&&y>=0&&x<W&&y<H)E.set(y*nN+x,[A[q],A[q+1],A[q+2],A[q+3]])}
- const L2=lyClone(ly);for(const l of L2.L){if(l.auto){l.d=new Map();continue}const d=new Map();for(const [i,c] of l.d){const j=mv(i);if(j>=0)d.set(j,c)}l.d=d;if(l.mask){const m=new Set();for(const i of l.mask){const j=mv(i);if(j>=0)m.add(j)}l.mask=m}
+ const L2=lyClone(ly);for(const l of L2.L){if(l.auto){l.d=CM();continue}const d=CM();eachCell(l.d,(i,c,o)=>{const j=mv(i);if(j>=0)d.set(j,[c[o],c[o+1],c[o+2],c[o+3]])});l.d=d;if(l.mask){const m=new Set();for(const i of l.mask){const j=mv(i);if(j>=0)m.add(j)}l.mask=m}
   if(l.kind==='vector'&&l.paths)l.paths=l.paths.map(p=>({...p,pts:p.pts.map(a=>({...a,x:a.x+dx,y:a.y+dy}))}))}
  const P=new Map();for(const [i,c] of protBy[oN]){const j=mv(i);if(j>=0)P.set(j,c)}
  if(W===nN&&H===nN)delete L2.rect;else L2.rect={w:W,h:H};L2.nb=true;

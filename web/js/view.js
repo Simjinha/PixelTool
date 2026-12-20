@@ -41,11 +41,11 @@ let raf=0;const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFram
 function commit(){
  if(!!ly.nb!==baseNb&&(src||ly.nb)){run();return}
  fin=new Uint8ClampedArray(N*N*4);
- if(ly.bv){if(base.length===fin.length)fin.set(base);for(const [i,c] of edits){if(i>=N*N)continue;fin[i*4]=c[0];fin[i*4+1]=c[1];fin[i*4+2]=c[2];fin[i*4+3]=c[3]}}
+ if(ly.bv){if(base.length===fin.length)fin.set(base);const NN=N*N;eachCell(edits,(i,c,o)=>{if(i>=NN)return;const q=i*4;fin[q]=c[o];fin[q+1]=c[o+1];fin[q+2]=c[o+2];fin[q+3]=c[o+3]})}
  /* 외곽선 레이어는 늘 맨 위. 나머지를 다 합친 뒤 그 그림을 기준으로 다시 만들어요. */
  let oi=ly.L.findIndex(l=>l.auto==='outline');
  if(S.outline==='none'||!src){if(oi>=0){if(ly.act===ly.L[oi].id)ly.act='base';ly.L.splice(oi,1);lyKey=''}}
- else{if(oi<0){ly.L.push({id:'Lol'+N,name:'외곽선',vis:true,auto:'outline',d:new Map()});lyKey=''}else if(oi!==ly.L.length-1){ly.L.push(ly.L.splice(oi,1)[0]);lyKey=''}
+ else{if(oi<0){ly.L.push({id:'Lol'+N,name:'외곽선',vis:true,auto:'outline',d:CM()});lyKey=''}else if(oi!==ly.L.length-1){ly.L.push(ly.L.splice(oi,1)[0]);lyKey=''}
   if(ly.act===ly.L[ly.L.length-1].id)ly.act='base'}
  const va=ly.L.some(l=>l.kind==='vector'&&l.vanim),F0=va?fin.slice():null;compositeLayers(fin);
  {const [w,h]=cwh();if(w<N||h<N)for(let y=0;y<N;y++){const x0=y<h?w:0;for(let x=x0;x<N;x++)fin[(y*N+x)*4+3]=0}}

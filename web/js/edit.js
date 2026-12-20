@@ -74,18 +74,18 @@ $('curC2').addEventListener('input',e=>{setCur2(unhex(e.target.value));render()}
 function swapColors(){const a=cur.slice();setCur(cur2);setCur2(a);if(mode==='anim')syncInspector();else render()}
 $('swapC').onclick=swapColors;
 /* 되돌리기 기록: 바뀐 레이어 하나만 담아요({li,m}). 레이어를 더하거나 지우는 일은 전체를 담아요({all,e,ly}). 예전 기록(Map)은 바탕. */
-const lyClone=o=>({bv:o.bv,act:o.act,bl:o.bl,...(o.nb?{nb:true}:{}),...(o.rect?{rect:{...o.rect}}:{}),...(o.bm?{bm:o.bm}:{}),gm:JSON.parse(JSON.stringify(o.gm||{})),L:o.L.map(l=>({...l,d:new Map(l.d),...(l.mask?{mask:new Set(l.mask)}:{})}))});
+const lyClone=o=>({bv:o.bv,act:o.act,bl:o.bl,...(o.nb?{nb:true}:{}),...(o.rect?{rect:{...o.rect}}:{}),...(o.bm?{bm:o.bm}:{}),gm:JSON.parse(JSON.stringify(o.gm||{})),L:o.L.map(l=>({...l,d:CM(l.d),...(l.mask?{mask:new Set(l.mask)}:{})}))});
 /* 작업 내역에 보일 이름: 바로 앞에 uLabel을 정해 두면 그걸, 아니면 지금 도구 이름을 써요. */
 let uLabel=null;const TOOL_NAME={pen:'연필',erase:'지우개',fill:'채우기',line:'직선',rect:'사각형',sel:'선택',lasso:'올가미',wand:'마술봉',swap:'색 바꾸기',reduce:'색 줄이기 붓',smudge:'문지르기',grad:'그라데이션',pick:'스포이드',view:'손',vpen:'벡터 펜',vbrush:'벡터 붓',vsel:'선 고르기',vshape:'벡터 도형'};
-const pushUndo=all=>{const L=actL();redoSt.length=0;const lb=uLabel||TOOL_NAME[tool]||'편집';uLabel=null;undoSt.push(all===true?{all:true,e:new Map(edits),ly:lyClone(ly),lb,t:Date.now()}:L?{li:L.id,m:new Map(L.d),...(L.mask?{mk:new Set(L.mask)}:{}),lb,t:Date.now()}:{li:'base',m:new Map(edits),lb,t:Date.now()});if(undoSt.length>80)undoSt.shift();if(typeof renderHist==='function')renderHist()};
+const pushUndo=all=>{const L=actL();redoSt.length=0;const lb=uLabel||TOOL_NAME[tool]||'편집';uLabel=null;undoSt.push(all===true?{all:true,e:CM(edits),ly:lyClone(ly),lb,t:Date.now()}:L?{li:L.id,m:CM(L.d),...(L.mask?{mk:new Set(L.mask)}:{}),lb,t:Date.now()}:{li:'base',m:CM(edits),lb,t:Date.now()});if(undoSt.length>80)undoSt.shift();if(typeof renderHist==='function')renderHist()};
 /* 지금 상태를 u와 같은 모양으로 찍어요(되돌리기 ↔ 다시 실행). */
-function snapLike(u){const lb=u.lb,t=u.t;if(u.conv&&!u.all)return{conv:{...S},lb,t};if(u.all&&u.conv)return{all:true,e:new Map(edits),ly:lyClone(ly),conv:{...S},pr:new Map(protBy[N]),lb,t};if(u instanceof Map||u.li==='base')return{li:'base',m:new Map(edits),lb,t};if(u.all)return{all:true,e:new Map(edits),ly:lyClone(ly),...(u.ol!==undefined?{ol:S.outline}:{}),lb,t};const l=ly.L.find(x=>x.id===u.li);return l?{li:l.id,m:new Map(l.d),...(l.mask?{mk:new Set(l.mask)}:{}),lb,t}:{all:true,e:new Map(edits),ly:lyClone(ly),lb,t}}
+function snapLike(u){const lb=u.lb,t=u.t;if(u.conv&&!u.all)return{conv:{...S},lb,t};if(u.all&&u.conv)return{all:true,e:CM(edits),ly:lyClone(ly),conv:{...S},pr:new Map(protBy[N]),lb,t};if(u instanceof Map||u.li==='base')return{li:'base',m:CM(edits),lb,t};if(u.all)return{all:true,e:CM(edits),ly:lyClone(ly),...(u.ol!==undefined?{ol:S.outline}:{}),lb,t};const l=ly.L.find(x=>x.id===u.li);return l?{li:l.id,m:CM(l.d),...(l.mask?{mk:new Set(l.mask)}:{}),lb,t}:{all:true,e:CM(edits),ly:lyClone(ly),lb,t}}
 function undoEdit(redo){dropFloat();const from=redo?redoSt:undoSt,to=redo?undoSt:redoSt;if(!from.length)return;const u=from.pop();to.push(snapLike(u));
  /* 변환 설정 기록(conv): 설정을 되돌리고 다시 변환해요. 버전 복원(all+conv)은 칸·레이어·보호까지 함께. */
  if(u.conv){if(u.all){edits=editsBy[N]=u.e;ly=lyBy[N]=u.ly;if(u.pr)protBy[N]=u.pr}applyConvS(u.conv);lyKey='';commit();if(typeof renderHist==='function')renderHist();return}
  if(u instanceof Map)edits=editsBy[N]=u;else if(u.all){edits=editsBy[N]=u.e;ly=lyBy[N]=u.ly;if(u.ol!==undefined){S.outline=u.ol;ls.set('dot32:set',JSON.stringify(S));syncUI()}}else if(u.li==='base')edits=editsBy[N]=u.m;else{const l=ly.L.find(x=>x.id===u.li);if(l){l.d=u.m;if(u.mk)l.mask=u.mk}}
  lyKey='';commit();if(typeof renderHist==='function')renderHist()}
-$('clearEd').onclick=()=>{if(!edits.size)return;dropFloat();redoSt.length=0;undoSt.push({li:'base',m:new Map(edits)});edits.clear();commit();toast('손본 칸을 지웠어요. 되돌리기로 살릴 수 있어요')};
+$('clearEd').onclick=()=>{if(!edits.size)return;dropFloat();redoSt.length=0;undoSt.push({li:'base',m:CM(edits)});edits.clear();commit();toast('손본 칸을 지웠어요. 되돌리기로 살릴 수 있어요')};
 
 const posG=(e,G)=>{const rc=lcd.getBoundingClientRect();return{x:(e.clientX-rc.left)/rc.width*G,y:(e.clientY-rc.top)/rc.height*G,cell:rc.width/G}};
 const posF=e=>posG(e,N);
@@ -103,16 +103,21 @@ const paint=p=>{const s=brush.size,o=(s-1)>>1,pf=PATS[brush.pat]||PATS.solid,c=t
 let drawing=false,last=null;
 function line(a,b){let x=a.x,y=a.y;const dx=Math.abs(b.x-x),dy=-Math.abs(b.y-y),sx=x<b.x?1:-1,sy=y<b.y?1:-1;let er=dx+dy;for(;;){paint({x,y});if(x===b.x&&y===b.y)break;const e2=2*er;if(e2>=dy){er+=dy;x+=sx}if(e2<=dx){er+=dx;y+=sy}}}
 /* 채우기: 고른 레이어에서 같은 색으로 이어진 곳. 무늬가 있으면 무늬 칸만 칠해요. */
-function flood(p){const fc=drawCol||cur,A=layerArr(actL()),i0=p.y*N+p.x,t=[...A.slice(i0*4,i0*4+4)],same=i=>(A[i*4]===t[0]&&A[i*4+1]===t[1]&&A[i*4+2]===t[2]&&A[i*4+3]===t[3])||(!t[3]&&!A[i*4+3]),pf=PATS[brush.pat]||PATS.solid;
- if(brush.pat==='solid'&&t[3]&&hex(t)===hex(fc))return;const seen=new Uint8Array(N*N),st=[i0];seen[i0]=1;
- const fcc=fc.slice();/* 같은 색 배열을 같이 써서 넓은 면도 메모리를 덜 써요(칸 색 배열은 제자리에서 고치지 않아요) */
- while(st.length){const i=st.pop();if(pf(i%N,(i/N)|0))setCell(i,fcc);const x=i%N,y=(i-x)/N;for(const [X,Y] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){if(X<0||Y<0||X>=N||Y>=N)continue;const j=Y*N+X;if(!seen[j]&&same(j)){seen[j]=1;st.push(j)}}}}
+function flood(p){const fc=drawCol||cur,A=layerArr(actL()),i0=p.y*N+p.x,t=[...A.slice(i0*4,i0*4+4)],t0=t[0],t1=t[1],t2=t[2],t3=t[3],
+  same=i=>{const q=i*4;return t3?A[q]===t0&&A[q+1]===t1&&A[q+2]===t2&&A[q+3]===t3:!A[q+3]},pf=PATS[brush.pat]||PATS.solid;
+ if(brush.pat==='solid'&&t[3]&&hex(t)===hex(fc))return;
+ /* 큰 캔버스도 빠르게: 칸 번호 쌓기는 typed array, 칠하기는 cellSetter 하나로. 같은 색 배열을 같이 써요(칸 색 배열은 제자리에서 고치지 않아요). */
+ const seen=new Uint8Array(N*N),st=new Int32Array(N*N),put=cellSetter(),fcc=fc.slice();let sp=0;st[sp++]=i0;seen[i0]=1;
+ while(sp){const i=st[--sp],x=i%N,y=(i-x)/N;if(pf(x,y))put(i,fcc);
+  if(x>0){const j=i-1;if(!seen[j]&&same(j)){seen[j]=1;st[sp++]=j}}if(x<N-1){const j=i+1;if(!seen[j]&&same(j)){seen[j]=1;st[sp++]=j}}
+  if(y>0){const j=i-N;if(!seen[j]&&same(j)){seen[j]=1;st[sp++]=j}}if(y<N-1){const j=i+N;if(!seen[j]&&same(j)){seen[j]=1;st[sp++]=j}}}}
 /* ---------- 그리기 도구: 레이어 · 붓 무늬 · 선택 영역 · 색 바꾸기 · 외곽선 정리 · 명암 단계 · 실제 크기 창 ---------- */
 const actL=()=>ly.act==='base'?null:ly.L.find(l=>l.id===ly.act)||null;
 /* 레이어 한 장의 픽셀(N×N RGBA). l = null 이면 바탕(변환 결과 + 손본 칸). */
 function layerArr(l){const a=new Uint8ClampedArray(N*N*4);
- if(!l){if(base.length===a.length)a.set(base);for(const [i,c] of edits)if(i<N*N)a.set(c,i*4)}
- else for(const [i,c] of l.d)if(i<N*N)a.set(c,i*4);
+ const NN=N*N,put=(i,c,o)=>{if(i<NN){const q=i*4;a[q]=c[o];a[q+1]=c[o+1];a[q+2]=c[o+2];a[q+3]=c[o+3]}};
+ if(!l){if(base.length===a.length)a.set(base);eachCell(edits,put)}
+ else eachCell(l.d,put);
  return a}
 /* arr가 prev와 다른 칸만 레이어에 적어요. 바탕은 손본 칸으로, 다른 레이어는 칸 지도로. */
 function writeLayer(l,arr,prev){let n=0;if(l&&l.kind==='vector')return 0;const lk=l?l.lock:ly.bl;
@@ -122,10 +127,13 @@ function writeLayer(l,arr,prev){let n=0;if(l&&l.kind==='vector')return 0;const l
  return n}
 /* 칸 하나 칠하기. 투명 칸 잠금이면 비어 있던 칸에 칠하거나 칠한 칸을 비우지 않아요. 가리기 편집 중이면 칸 대신 가리기를 고쳐요(지우개 = 가리기, 연필 = 다시 보이기). */
 function cellOpaque(L,i){if(L)return L.d.has(i)&&L.d.get(i)[3]>0;const c=edits.get(i);return c?c[3]>0:base[i*4+3]>0}
-function setCell(i,c){const L=actL();if(L&&L.kind==='vector')return;{const [w,h]=cwh();if(i%N>=w||((i/N)|0)>=h)return}if(cellDirty)cellDirty.push(i);
- if(L&&maskEdit){if(!L.mask)L.mask=new Set();if(c[3])L.mask.delete(i);else L.mask.add(i);return}
- if(L?L.lock:ly.bl){if(!cellOpaque(L,i)||!c[3])return}
- if(!L)edits.set(i,c);else if(c[3])L.d.set(i,c);else L.d.delete(i)}
+function setCell(i,c){cellSetter()(i,c)}
+/* 칸 칠하기 함수를 지금 레이어·영역 기준으로 한 번 만들어요(많은 칸을 칠할 때 빠르게). */
+function cellSetter(){const L=actL();if(L&&L.kind==='vector')return()=>{};const [w,h]=cwh(),lk=L?L.lock:ly.bl;
+ return(i,c)=>{if(i%N>=w||((i/N)|0)>=h)return;if(cellDirty)cellDirty.push(i);
+  if(L&&maskEdit){if(!L.mask)L.mask=new Set();if(c[3])L.mask.delete(i);else L.mask.add(i);return}
+  if(lk){if(!cellOpaque(L,i)||!c[3])return}
+  if(!L)edits.set(i,c);else if(c[3])L.d.set(i,c);else L.d.delete(i)}}
 
 /* 붓: 크기(정사각형)와 무늬. 무늬는 그림 칸 자리로 정해져서 여러 번 칠해도 이어져요. */
 const PATS={solid:()=>true,c50:(x,y)=>!((x+y)&1),c25:(x,y)=>!(x&1)&&!(y&1),c75:(x,y)=>!((x&1)&&(y&1)),h:(x,y)=>!(y&1),v:x=>!(x&1)};
@@ -188,7 +196,7 @@ const SEL_ACTS={
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;if(A[i*4+3])continue;if((x>0&&src(i-1))||(x<N-1&&src(i+1))||(y>0&&src(i-N))||(y<N-1&&src(i+N)))B.set(cur,i*4)}
   pushUndo();if(!writeLayer(L,B,A)){undoSt.pop();toast('두를 자리가 없어요');return}commit();toast('주색으로 외곽선을 둘렀어요')},
  /* 새 레이어로 떼어 내기: 고른 칸을 지금 레이어에서 빼서 바로 위 새 레이어로 */
- layer:()=>{if(!sel)return;dropFloat();const L=actL(),A=layerArr(L),B=new Uint8ClampedArray(A),M=fullMask(sel),d=new Map();
+ layer:()=>{if(!sel)return;dropFloat();const L=actL(),A=layerArr(L),B=new Uint8ClampedArray(A),M=fullMask(sel),d=CM();
   for(let i=0;i<N*N;i++)if(M[i]&&A[i*4+3]){d.set(i,[A[i*4],A[i*4+1],A[i*4+2],255]);B[i*4+3]=0}
   if(!d.size){toast('고른 곳에 색이 있는 칸이 없어요');return}
   pushUndo(true);writeLayer(L,B,A);const l={id:newLid(),name:'떼어 낸 '+(ly.L.length+1),vis:true,d};ly.L.splice(lyIdx()+1,0,l);ly.act=l.id;lyKey='';commit();saveSoon();hideSelMenu();toast(`${d.size}칸을 새 레이어로 떼어 냈어요`)},
@@ -296,10 +304,10 @@ $('rampSave').onclick=()=>{const r=rampOf(rampBase);if(ramps.some(x=>x.join()===
 let lySeq=0;const newLid=()=>'L'+Date.now().toString(36)+(lySeq++);
 const lyIdx=()=>ly.L.findIndex(l=>l.id===ly.act);
 const LPROPS=['op','blend','clip','lock','g','mods','kind','paths','xf','vanim','vpart','vz'];
-const serLy=o=>({bv:o.bv,act:o.act,bl:!!o.bl,...(o.nb?{nb:true}:{}),...(o.rect?{rect:{...o.rect}}:{}),...(o.bm&&o.bm.length?{bm:o.bm}:{}),gm:o.gm||{},L:o.L.map(l=>{const r={id:l.id,name:l.name,vis:l.vis,...(l.auto?{auto:l.auto}:{}),d:[...l.d]};for(const k of LPROPS)if(l[k]!==undefined)r[k]=l[k];if(l.mask&&l.mask.size)r.mask=[...l.mask];return r})});
-const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,...(l.auto?{auto:String(l.auto)}:{}),d:new Map(l.d||[]),...Object.fromEntries(LPROPS.filter(k=>l[k]!==undefined).map(k=>[k,l[k]])),...(Array.isArray(l.mask)?{mask:new Set(l.mask)}:{})}))};r.bl=!!o.bl;if(o.nb)r.nb=true;if(Array.isArray(o.bm))r.bm=o.bm;if(o.rect&&o.rect.w>0&&o.rect.h>0)r.rect={w:o.rect.w|0,h:o.rect.h|0};r.gm=o.gm&&typeof o.gm==='object'?o.gm:{};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
-const serU=u=>{const x=u instanceof Map?[...u]:u.conv?{conv:{...u.conv},...(u.all?{all:1,e:[...u.e],ly:serLy(u.ly),pr:[...(u.pr||[])]}:{})}:u.all?{all:1,e:[...u.e],ly:serLy(u.ly),...(u.ol!==undefined?{ol:u.ol}:{})}:{li:u.li,m:[...u.m],...(u.mk?{mk:[...u.mk]}:{})};if(!(u instanceof Map)&&u.lb){x.lb=u.lb;x.t=u.t}return x};
-const deU=u=>{try{if(Array.isArray(u))return new Map(u);const x=u.conv?{conv:{...DEF,...u.conv},...(u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly),pr:new Map(u.pr||[])}:{})}:u.all?{all:true,e:new Map(u.e),ly:deLy(u.ly),...(u.ol!==undefined?{ol:String(u.ol)}:{})}:{li:u.li,m:new Map(u.m),...(Array.isArray(u.mk)?{mk:new Set(u.mk)}:{})};if(u.lb){x.lb=String(u.lb);x.t=u.t}return x}catch(e){return null}};
+const serLy=o=>({bv:o.bv,act:o.act,bl:!!o.bl,...(o.nb?{nb:true}:{}),...(o.rect?{rect:{...o.rect}}:{}),...(o.bm&&o.bm.length?{bm:o.bm}:{}),gm:o.gm||{},L:o.L.map(l=>{const r={id:l.id,name:l.name,vis:l.vis,...(l.auto?{auto:l.auto}:{}),d:cmEnc(l.d)};for(const k of LPROPS)if(l[k]!==undefined)r[k]=l[k];if(l.mask&&l.mask.size)r.mask=[...l.mask];return r})});
+const deLy=o=>{if(!o||!Array.isArray(o.L))return newLy();const r={bv:o.bv!==false,act:o.act||'base',L:o.L.map(l=>({id:String(l.id),name:String(l.name||'레이어'),vis:l.vis!==false,...(l.auto?{auto:String(l.auto)}:{}),d:cmDec(l.d),...Object.fromEntries(LPROPS.filter(k=>l[k]!==undefined).map(k=>[k,l[k]])),...(Array.isArray(l.mask)?{mask:new Set(l.mask)}:{})}))};r.bl=!!o.bl;if(o.nb)r.nb=true;if(Array.isArray(o.bm))r.bm=o.bm;if(o.rect&&o.rect.w>0&&o.rect.h>0)r.rect={w:o.rect.w|0,h:o.rect.h|0};r.gm=o.gm&&typeof o.gm==='object'?o.gm:{};if(r.act!=='base'&&!r.L.some(l=>l.id===r.act))r.act='base';return r};
+const serU=u=>{const x=u instanceof Map?cmEnc(u):u.conv?{conv:{...u.conv},...(u.all?{all:1,e:cmEnc(u.e),ly:serLy(u.ly),pr:[...(u.pr||[])]}:{})}:u.all?{all:1,e:cmEnc(u.e),ly:serLy(u.ly),...(u.ol!==undefined?{ol:u.ol}:{})}:{li:u.li,m:cmEnc(u.m),...(u.mk?{mk:[...u.mk]}:{})};if(!(u instanceof Map)&&u.lb){x.lb=u.lb;x.t=u.t}return x};
+const deU=u=>{try{if(Array.isArray(u)||u&&u.cm)return cmDec(u);const x=u.conv?{conv:{...DEF,...u.conv},...(u.all?{all:true,e:cmDec(u.e),ly:deLy(u.ly),pr:new Map(u.pr||[])}:{})}:u.all?{all:true,e:cmDec(u.e),ly:deLy(u.ly),...(u.ol!==undefined?{ol:String(u.ol)}:{})}:{li:u.li,m:cmDec(u.m),...(Array.isArray(u.mk)?{mk:new Set(u.mk)}:{})};if(u.lb){x.lb=String(u.lb);x.t=u.t}return x}catch(e){return null}};
 function selectLayer(id){if(ly.act===id)return;const t=ly.L.find(l=>l.id===id);if(t&&t.auto){toast("외곽선 레이어는 지금 그림을 따라 자동으로 그려져서 직접 고칠 수 없어요. '그림에 합치기'로 합칠 수 있어요");return}dropFloat();ly.act=id;render()}
 let lyKey='';
 function renderLayers(){const ul=$('lyList'),rows=[...ly.L.map((l,i)=>({l,i})).reverse(),{l:null}],key=N+'|'+ly.act+'|'+ly.bv+'|'+ly.L.map(l=>l.id+l.vis).join();
@@ -319,15 +327,15 @@ function renderLayers(){const ul=$('lyList'),rows=[...ly.L.map((l,i)=>({l,i})).r
  sideLyNow()}
 function sideLyNow(){const L=actL();$('lyNow').textContent=`그리는 레이어: ${L?L.name:'바탕'}`+(ly.L.length?` (레이어 ${ly.L.length+1}장)`:'')+((L?!L.vis:!ly.bv)?' · 숨겨져 있어요':'')}
 const lyOp=fn=>{dropFloat();pushUndo(true);fn();lyKey='';commit();saveSoon()};
-$('lyAdd').onclick=()=>lyOp(()=>{const l={id:newLid(),name:'레이어 '+(ly.L.length+1),vis:true,d:new Map()};ly.L.splice(lyIdx()+1,0,l);ly.act=l.id});
-$('lyDup').onclick=()=>lyOp(()=>{const L=actL(),A=layerArr(L),d=new Map();for(let i=0;i<N*N;i++)if(A[i*4+3])d.set(i,[A[i*4],A[i*4+1],A[i*4+2],255]);const l={id:newLid(),name:((L?L.name:'바탕')+' 복사').slice(0,24),vis:true,d};ly.L.splice(lyIdx()+1,0,l);ly.act=l.id});
+$('lyAdd').onclick=()=>lyOp(()=>{const l={id:newLid(),name:'레이어 '+(ly.L.length+1),vis:true,d:CM()};ly.L.splice(lyIdx()+1,0,l);ly.act=l.id});
+$('lyDup').onclick=()=>lyOp(()=>{const L=actL(),A=layerArr(L),d=CM();for(let i=0;i<N*N;i++)if(A[i*4+3])d.set(i,[A[i*4],A[i*4+1],A[i*4+2],255]);const l={id:newLid(),name:((L?L.name:'바탕')+' 복사').slice(0,24),vis:true,d};ly.L.splice(lyIdx()+1,0,l);ly.act=l.id});
 $('lyUp').onclick=()=>{const i=lyIdx();if(i<0||i>=ly.L.length-1)return;lyOp(()=>{[ly.L[i],ly.L[i+1]]=[ly.L[i+1],ly.L[i]]})};
 $('lyDown').onclick=()=>{const i=lyIdx();if(i<0)return;if(i===0){toast('바탕은 맨 아래에 있어요');return}lyOp(()=>{[ly.L[i],ly.L[i-1]]=[ly.L[i-1],ly.L[i]]})};
 $('lyMerge').onclick=()=>{const i=lyIdx();if(i<0)return;lyOp(()=>{const l=ly.L[i],below=i?ly.L[i-1]:null;for(const [k,c] of l.d){if(!c[3])continue;if(below)below.d.set(k,c.slice());else edits.set(k,c.slice())}ly.L.splice(i,1);ly.act=below?below.id:'base'});toast('아래 레이어로 합쳤어요')};
 /* 외곽선 합치기: 지금 외곽선 칸을 지금 고른 레이어(바탕이면 손본 칸)에 찍고, 외곽선 설정을 '없음'으로 바꿔요(안 그러면 합친 선 둘레에 또 외곽선이 생겨요).
    되돌리기하면 레이어와 외곽선 설정이 같이 돌아와요. */
 function mergeOutline(){const ol=ly.L.find(l=>l.auto==='outline');if(!ol||!ol.d.size){toast('합칠 외곽선이 없어요');return}dropFloat();
- undoSt.push({all:true,e:new Map(edits),ly:lyClone(ly),ol:S.outline});redoSt.length=0;
+ undoSt.push({all:true,e:CM(edits),ly:lyClone(ly),ol:S.outline});redoSt.length=0;
  const tgt=actL();/* 지금 그리는 레이어에 합쳐요(바로 이어서 문지르거나 고칠 수 있게) */
  for(const [k,c] of ol.d){if(tgt)tgt.d.set(k,c.slice());else edits.set(k,c.slice())}
  S.outline='none';ls.set('dot32:set',JSON.stringify(S));syncUI();lyKey='';commit();saveSoon();syncUndo&&syncUndo();

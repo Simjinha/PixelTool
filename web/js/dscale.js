@@ -28,7 +28,7 @@ let dz=null;
 function dzTargets(tg){
  if(mode==='anim'){const a=curA(),l=alCur(a),frs=tg==='all'&&!l.sh?a.frames:[curF()];return frs.map(fr=>{const g=apGet(fr,l);return{A0:g.A,put:B=>apPut(fr,l,B,g.P0)}})}
  const Ls=tg==='all'?[...(ly.bv?[null]:[]),...ly.L.filter(l=>!l.auto&&!isVec(l)&&l.vis)]:[actL()];
- return Ls.map(l=>{const A0=layerArr(l),m=l?new Map(l.d):new Map(edits);return{l,A0,m,put:B=>{if(l)l.d=new Map(m);else edits=editsBy[N]=new Map(m);writeLayer(l,B,A0)},restore:()=>{if(l)l.d=new Map(m);else edits=editsBy[N]=new Map(m)}}})}
+ return Ls.map(l=>{const A0=layerArr(l),m=l?CM(l.d):CM(edits);return{l,A0,m,put:B=>{if(l)l.d=CM(m);else edits=editsBy[N]=CM(m);writeLayer(l,B,A0)},restore:()=>{if(l)l.d=CM(m);else edits=editsBy[N]=CM(m)}}})}
 function dzSel(){return mode==='anim'?asel:sel}
 function openDsz(tg){const an=mode==='anim';if(!an){dropFloat();hideSelMenu();if(isVec(actL())&&tg!=='all'){toast('벡터 레이어는 레이어 탭의 크기 막대로 바꿔요');return}}
  else if(apIsVec(alCur())){toast('벡터 레이어는 그대로 크기를 바꿀 수 없어요. 고른 곳을 벡터로 만든 뒤 크기를 바꿔 보세요');return}
@@ -96,7 +96,7 @@ function vecFromPx(smooth){
   toast(`벡터 선 ${P.length}개로 바꿨어요(이 장). 벡터 펜(K)으로 점을 고칠 수 있어요`);return}
  const L0=actL();if(isVec(L0)){toast('이미 벡터 레이어예요');return}dropFloat();hideSelMenu();const A=layerArr(L0),M=sel?fullMask(sel):null,P=dtTrace(A,M,smooth);if(!P.length){toast('벡터로 바꿀 칸이 없어요');return}
  uLabel='도트 → 벡터';lyOp(()=>{const B=new Uint8ClampedArray(A);for(let i=0;i<N*N;i++)if((!M||M[i])&&B[i*4+3]>=128)B[i*4+3]=0;writeLayer(L0,B,A);
-  const id=newLid(),nl={id,name:'벡터 '+(ly.L.filter(isVec).length+1),vis:true,kind:'vector',paths:P,xf:{tx:0,ty:0,rot:0,s:100},d:new Map()};vSync(nl);const idx=L0?ly.L.indexOf(L0)+1:0;ly.L.splice(idx,0,nl);ly.act=id});
+  const id=newLid(),nl={id,name:'벡터 '+(ly.L.filter(isVec).length+1),vis:true,kind:'vector',paths:P,xf:{tx:0,ty:0,rot:0,s:100},d:CM()};vSync(nl);const idx=L0?ly.L.indexOf(L0)+1:0;ly.L.splice(idx,0,nl);ly.act=id});
  sel=null;vCur=null;vSel=null;renderVec(true);toast(`벡터 선 ${P.length}개로 바꿨어요. 레이어 탭에서 크기·회전을 바꿔도 도트가 깨지지 않아요`)}
 Object.assign(SEL_ACTS,{scaleFree:()=>openDsz('sel'),vecExact:()=>vecFromPx(false),vecSmooth:()=>vecFromPx(true)});
 $('dszOpen').onclick=()=>openDsz();$('lyVec').onclick=()=>vecFromPx(false);

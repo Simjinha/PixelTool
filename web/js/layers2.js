@@ -27,9 +27,10 @@ function compositeLayers(F,skipAuto,skipVA){
 function compLayer(F,l,clipA,k){const shown=l.vis&&grpVis(l),m=l.blend||'normal';let d=l.d,mk=l.mask,op=(l.op??100)/100;
  const mods=[...(l.mods||[]),...inheritedMods(k)];if(modsOn(mods)){d=modCells(d,mk,mods);mk=null;op*=modOpacity(mods)}
  let next=null;if(!l.clip&&clipNeed)next=new Uint8Array(N*N);
- for(const [i,c] of d){if(i>=N*N||!c[3]||(mk&&mk.has(i)))continue;if(next&&shown)next[i]=1;if(!shown||op<=0)continue;if(l.clip&&clipA&&!clipA[i])continue;const q=i*4,da=F[q+3];
-  if(!da){F[q]=c[0];F[q+1]=c[1];F[q+2]=c[2];F[q+3]=Math.round(255*op);continue}
-  for(let k=0;k<3;k++){const dd=F[q+k];F[q+k]=Math.round(dd+(bl1(m,c[k],dd)-dd)*op)}F[q+3]=Math.round(da+(255-da)*op)}
+ const NN=N*N,a255=Math.round(255*op);
+ eachCell(d,(i,c,o)=>{if(i>=NN||!c[o+3]||(mk&&mk.has(i)))return;if(next&&shown)next[i]=1;if(!shown||op<=0)return;if(l.clip&&clipA&&!clipA[i])return;const q=i*4,da=F[q+3];
+  if(!da){F[q]=c[o];F[q+1]=c[o+1];F[q+2]=c[o+2];F[q+3]=a255;return}
+  for(let k=0;k<3;k++){const dd=F[q+k];F[q+k]=Math.round(dd+(bl1(m,c[o+k],dd)-dd)*op)}F[q+3]=Math.round(da+(255-da)*op)});
  return next||clipA}
 /* 레이어 목록(바꿔 그림): 묶음 머리줄, 아래 모양 안에만 칠하는 레이어는 들여쓰기, 표시 딱지 */
 function renderLayers(){const ul=$('lyList'),rows=[...ly.L.map((l,i)=>({l,i})).reverse(),{l:null}],
@@ -63,8 +64,8 @@ function lyThumbs(ul){if(lyThumbFin===fin&&lyThumbKey===lyKey)return;lyThumbFin=
   for(let y=0;y<t;y++){const sy=Math.floor((y+.5)*N/t);for(let x=0;x<t;x++){const i=sy*N+Math.floor((x+.5)*N/t),q=(y*t+x)*4,v=l?l.d.get(i):edits.get(i);
    if(v){o[q]=v[0];o[q+1]=v[1];o[q+2]=v[2];o[q+3]=v[3]}else if(!l&&hasB){const p=i*4;o[q]=base[p];o[q+1]=base[p+1];o[q+2]=base[p+2];o[q+3]=base[p+3]}}}
   c.getContext('2d').putImageData(im,0,0);
-  let k=0;if(l){for(const [i,v] of l.d)if(i<NN&&v[3])k++}
-  else{if(bc<0){bc=0;if(hasB)for(let i=3;i<base.length;i+=4)if(base[i])bc++;for(const [i,v] of edits){if(i>=NN)continue;const was=hasB&&base[i*4+3]>0;if(v[3]&&!was)bc++;else if(!v[3]&&was)bc--}}k=bc}
+  let k=0;if(l){eachCell(l.d,(i,v,o)=>{if(i<NN&&v[o+3])k++})}
+  else{if(bc<0){bc=0;if(hasB)for(let i=3;i<base.length;i+=4)if(base[i])bc++;eachCell(edits,(i,v,o)=>{if(i>=NN)return;const was=hasB&&base[i*4+3]>0;if(v[o+3]&&!was)bc++;else if(!v[o+3]&&was)bc--})}k=bc}
   li.querySelector('.cnt').textContent=k+'칸'}}
 /* 고른 레이어 설정 */
 function syncLyProps(){const L=actL(),base0=!L;$('lpOpRow').hidden=base0;$('lpBlendRow').hidden=base0;$('lpClipRow').hidden=base0;$('lpMaskRow').hidden=base0;$('lpGrpRow').hidden=base0;
@@ -87,6 +88,6 @@ function drawMask(lx,cell,lw){const L=actL();if(!maskEdit||!L||!L.mask||mode!=='
 $('mvGo').onclick=()=>{const n=+$('mvN').value,an=$('mvAnchor').value;if(n===N){toast('지금과 같은 크기예요');return}
  const A=visibleNoAuto(),n0=N;let x0=n0,y0=n0,x1=-1,y1=-1;for(let i=0;i<n0*n0;i++)if(A[i*4+3]){const x=i%n0,y=(i/n0)|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
  if(x1<0){toast('옮길 그림이 없어요');return}const w=x1-x0+1,h=y1-y0+1;if(w>n||h>n){toast(`그림이 ${w}×${h}라 ${n}칸에 다 안 들어가요. 넘치는 곳은 잘려요`)}
- const ox=Math.floor((n-w)/2),oy=an==='bottom'?n-h-Math.max(1,Math.round(n/32)):Math.floor((n-h)/2),d=new Map();
+ const ox=Math.floor((n-w)/2),oy=an==='bottom'?n-h-Math.max(1,Math.round(n/32)):Math.floor((n-h)/2),d=CM();
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const X=ox+x,Y=oy+y;if(X<0||Y<0||X>=n||Y>=n)continue;const q=((y0+y)*n0+x0+x)*4;if(A[q+3])d.set(Y*n+X,[A[q],A[q+1],A[q+2],255])}
  setN(n);lyOp(()=>{const l={id:newLid(),name:`${n0}에서 옮겨 온 그림`,vis:true,d};ly.L.splice(Math.max(0,ly.L.findIndex(x=>x.auto)>=0?ly.L.findIndex(x=>x.auto):ly.L.length),0,l);ly.act=l.id;ly.bv=false});toast(`${n}×${n}로 옮겼어요. 원래 바탕은 숨겨 뒀어요`)};

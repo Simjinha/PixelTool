@@ -38,6 +38,19 @@ const png=await E(async()=>{const b=await png1Blob();const d=await decodePNG(awa
 // 저장·다시 열기
 await E(()=>saveNow());await p.waitForTimeout(1500);await p.reload();await p.waitForTimeout(2500);
 const s2=await E(()=>({N,rect:ly.rect,nb:!!ly.nb}));ok('K12',s2.N===4160&&s2.rect&&s2.rect.h===3520&&s2.nb,'새로고침 후 4160×3520 그대로');
+// 넓은 면: 전체 채우기 → 붓질 여러 번 → 되돌리기, 저장·다시 열기(되돌리기 기록 포함)
+await E(()=>setN(4160));await p.waitForTimeout(300);
+const fl=await E(()=>{setTool('fill');setCur([20,120,200,255]);const t=performance.now();pushUndo();flood({x:4000,y:3000});commit();return[performance.now()-t,edits.size]});
+ok('K14',fl[0]<6000&&fl[1]>14e6,'4160×3520 전체 채우기 '+Math.round(fl[0])+'ms, '+fl[1]+'칸');
+const mem0=await E(()=>performance.memory.usedJSHeapSize/1e6);
+await E(()=>{setTool('pen');for(let k=0;k<10;k++){pushUndo();setCell(100*N+100+k,[255,255,0,255]);commit()}});
+const mem1=await E(()=>performance.memory.usedJSHeapSize/1e6);ok('K15',mem1-mem0<150,'붓질 10번(되돌리기 10개) 메모리 +'+Math.round(mem1-mem0)+'MB');
+const ts=Date.now();await E(()=>saveNow());await p.waitForTimeout(500);await p.reload();await p.waitForTimeout(3000);
+const s4=await E(()=>({N,ed:edits.size,u:undoSt.length,c:fin[(100*N+105)*4],b:fin[(3000*N+4000)*4+2]}));
+ok('K16',s4.N===4160&&s4.ed===fl[1]&&s4.u>=11&&s4.c===255&&s4.b===200,'저장·다시 열기 후 칸·되돌리기 기록 그대로 '+JSON.stringify(s4)+' ('+(Date.now()-ts)+'ms)');
+for(let k=0;k<11;k++)await E(()=>undoNow());await p.waitForTimeout(300);
+const s5=await E(()=>({a:fin[(3000*N+4000)*4+3],c:fin[(100*N+105)*4+3]}));ok('K17',s5.a===0&&s5.c===0,'되돌리기 11번으로 채우기 전으로');
+await E(()=>redoNow());await p.waitForTimeout(200);ok('K18',(await E(()=>fin[(3000*N+4000)*4+2]))===200,'다시 실행으로 채우기 복구');
 // 작은 크기로 돌아가도 그대로
 await E(()=>setN(32));await p.waitForTimeout(300);const s3=await E(()=>({N,c:finFilled}));ok('K13',s3.N===32&&s3.c>0,'32×32 그림 그대로 ('+s3.c+'칸)');
 ok('E0',errs.length===0,'콘솔 에러 없음 '+errs.join(' | '));
