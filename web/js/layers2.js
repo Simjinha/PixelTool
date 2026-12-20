@@ -7,25 +7,27 @@ const BLENDS={normal:'보통',multiply:'곱하기(어둡게 겹침)',screen:'스
 const bl1=(m,s,d)=>m==='multiply'?s*d/255:m==='screen'?255-(255-s)*(255-d)/255:m==='overlay'?(d<128?2*s*d/255:255-2*(255-s)*(255-d)/255):m==='add'?Math.min(255,s+d):m==='darken'?Math.min(s,d):m==='lighten'?Math.max(s,d):s;
 const grpVis=l=>!l.g||!ly.gm||!ly.gm[l.g]||ly.gm[l.g].vis!==false;
 /* 합성. 모디파이어(mods.js): 바탕 ly.bm → 레이어마다 l.mods(+아래에서 물려받은 rec 색 수정) → 묶음에 모디파이어가 있으면 묶음을 빈 버퍼에 따로 합성해 묶음 모디파이어를 건 뒤 얹어요. */
+let clipNeed=true;
 function compositeLayers(F,skipAuto,skipVA){
  if(ly.bv&&modsOn(ly.bm)){const r=modCells(bufCells(F),null,ly.bm),op=modOpacity(ly.bm);F.fill(0);for(const [i,c] of r){F.set(c,i*4);F[i*4+3]=Math.round(c[3]*op)}}
- let clipA=new Uint8Array(N*N);for(let i=0;i<N*N;i++)clipA[i]=F[i*4+3]?1:0;
  const L=ly.L;
+ /* 아래 모양 안에만(clip) 레이어가 없으면 칠한 칸 지도를 만들지 않아요(큰 캔버스에서 빨라요). */
+ clipNeed=L.some(l=>l.clip);let clipA=null;if(clipNeed){clipA=new Uint8Array(N*N);for(let i=0;i<N*N;i++)clipA[i]=F[i*4+3]?1:0}
  for(let k=0;k<L.length;k++){const l=L[k];
   if(l.auto&&skipAuto)continue;
   if(skipVA&&l.kind==='vector'&&l.vanim)continue;
   if(l.auto==='outline'){const od=outlineCells(F);if(!skipVA)l.d=od;if(!l.vis)continue;for(const [i,c] of od){if(i>=N*N||!c[3])continue;F[i*4]=c[0];F[i*4+1]=c[1];F[i*4+2]=c[2];F[i*4+3]=255}continue}
   const g=l.g&&ly.gm&&ly.gm[l.g];
   if(g&&modsOn(g.mods)&&grpVis(l)){/* 묶음 격리 합성 */
-   const T=new Uint8ClampedArray(N*N*4);let ca=clipA.slice(),j=k;for(;j<L.length&&L[j].g===l.g&&!L[j].auto;j++){if(skipVA&&L[j].kind==='vector'&&L[j].vanim)continue;ca=compLayer(T,L[j],ca,j)}
+   const T=new Uint8ClampedArray(N*N*4);let ca=clipA&&clipA.slice(),j=k;for(;j<L.length&&L[j].g===l.g&&!L[j].auto;j++){if(skipVA&&L[j].kind==='vector'&&L[j].vanim)continue;ca=compLayer(T,L[j],ca,j)}
    const r=modCells(bufCells(T),null,g.mods),B=new Uint8ClampedArray(N*N*4);for(const [i,c] of r)B.set(c,i*4);
-   overBuf(F,B,modOpacity(g.mods));clipA=new Uint8Array(N*N);for(let i=0;i<N*N;i++)clipA[i]=B[i*4+3]?1:0;k=j-1;continue}
+   overBuf(F,B,modOpacity(g.mods));if(clipNeed){clipA=new Uint8Array(N*N);for(let i=0;i<N*N;i++)clipA[i]=B[i*4+3]?1:0}k=j-1;continue}
   clipA=compLayer(F,l,clipA,k)}}
 /* 레이어 하나를 F에 얹고, 다음 레이어의 clip 기준(칠한 칸)을 돌려줘요. */
 function compLayer(F,l,clipA,k){const shown=l.vis&&grpVis(l),m=l.blend||'normal';let d=l.d,mk=l.mask,op=(l.op??100)/100;
  const mods=[...(l.mods||[]),...inheritedMods(k)];if(modsOn(mods)){d=modCells(d,mk,mods);mk=null;op*=modOpacity(mods)}
- let next=null;if(!l.clip)next=new Uint8Array(N*N);
- for(const [i,c] of d){if(i>=N*N||!c[3]||(mk&&mk.has(i)))continue;if(next&&shown)next[i]=1;if(!shown||op<=0)continue;if(l.clip&&!clipA[i])continue;const q=i*4,da=F[q+3];
+ let next=null;if(!l.clip&&clipNeed)next=new Uint8Array(N*N);
+ for(const [i,c] of d){if(i>=N*N||!c[3]||(mk&&mk.has(i)))continue;if(next&&shown)next[i]=1;if(!shown||op<=0)continue;if(l.clip&&clipA&&!clipA[i])continue;const q=i*4,da=F[q+3];
   if(!da){F[q]=c[0];F[q+1]=c[1];F[q+2]=c[2];F[q+3]=Math.round(255*op);continue}
   for(let k=0;k<3;k++){const dd=F[q+k];F[q+k]=Math.round(dd+(bl1(m,c[k],dd)-dd)*op)}F[q+3]=Math.round(da+(255-da)*op)}
  return next||clipA}
@@ -42,17 +44,28 @@ function renderLayers(){const ul=$('lyList'),rows=[...ly.L.map((l,i)=>({l,i})).r
    const li=document.createElement('li'),id=l?l.id:'base',on=ly.act===id;li.className='ly'+(on?' on':'')+(l&&l.g?' ing':'')+(l&&l.clip?' clip':'');li.dataset.id=id;
    const eye=document.createElement('button');eye.type='button';eye.className='eye';const vis=l?l.vis:ly.bv;eye.textContent=vis?'보임':'숨김';eye.setAttribute('aria-pressed',String(vis));eye.setAttribute('aria-label',(l?l.name:'바탕')+(vis?' 숨기기':' 보이기'));
    eye.onclick=ev=>{ev.stopPropagation();dropFloat();if(l)l.vis=!l.vis;else ly.bv=!ly.bv;commit();saveSoon()};
-   const c=document.createElement('canvas');c.width=c.height=N;
+   const c=document.createElement('canvas');c.width=c.height=Math.min(N,64);
    let nm;if(l&&l.auto){nm=document.createElement('span');nm.className='lname';nm.textContent='외곽선 (자동)';const mb=document.createElement('button');mb.type='button';mb.className='sb olmerge';mb.textContent='그림에 합치기';mb.onclick=ev=>{ev.stopPropagation();mergeOutline()};li.append(mb)}
    else if(l){nm=document.createElement('input');nm.className='txt';nm.value=l.name;nm.maxLength=24;nm.setAttribute('aria-label','레이어 이름');nm.addEventListener('click',ev=>{ev.stopPropagation();selectLayer(id)});nm.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')nm.blur()});nm.addEventListener('change',()=>{l.name=nm.value.trim().slice(0,24)||l.name;nm.value=l.name;sideLyNow();saveSoon()})}
    else{nm=document.createElement('span');nm.className='lname';nm.textContent='바탕 (변환 결과 + 손본 칸)'}
    const tags=document.createElement('span');tags.className='ltags';const t=[];if(l){if(l.clip)t.push('↳아래 안에만');if((l.op??100)<100)t.push((l.op??100)+'%');if(l.blend&&l.blend!=='normal')t.push(BLENDS[l.blend].split('(')[0]);if(l.kind==='vector')t.push(l.vanim?'벡터·동작':'벡터');if(l.lock)t.push('🔒');if(l.mask&&l.mask.size)t.push('가림 '+l.mask.size);if(modsOn(l.mods))t.push('✨'+l.mods.filter(m=>m.on).map(m=>MOD_NAME[m.t]).join('+'))}else{if(ly.bl)t.push('🔒');if(modsOn(ly.bm))t.push('✨'+ly.bm.filter(m=>m.on).map(m=>MOD_NAME[m.t]).join('+'))}tags.textContent=t.join(' · ');
    const cn=document.createElement('span');cn.className='cnt';
    li.prepend(eye,c,nm,tags,cn);li.onclick=()=>selectLayer(id);ul.appendChild(li)}}
- for(const li of ul.querySelectorAll('li[data-id]')){const id=li.dataset.id,l=id==='base'?null:ly.L.find(x=>x.id===id),A=layerArr(l),c=li.querySelector('canvas');if(c.width!==N)c.width=c.height=N;c.getContext('2d').putImageData(new ImageData(A,N,N),0,0);
-  let k=0;for(let i=3;i<A.length;i+=4)if(A[i])k++;li.querySelector('.cnt').textContent=k+'칸'}
+ lyThumbs(ul);
  const i=lyIdx();$('lyUp').disabled=i<0||i>=ly.L.length-1;$('lyDown').disabled=i<0;$('lyMerge').disabled=i<0;$('lyDel').disabled=i<0;
  syncLyProps();sideLyNow();if(typeof renderMods==='function')renderMods();if(typeof renderVec==='function')renderVec()}
+/* 레이어 작은 그림·칠한 칸 수: 그림(fin)이 바뀌었거나 목록을 새로 만들었을 때만. 큰 캔버스는 64칸으로 골라 뽑아 그려요. */
+let lyThumbFin=null,lyThumbKey='';
+function lyThumbs(ul){if(lyThumbFin===fin&&lyThumbKey===lyKey)return;lyThumbFin=fin;lyThumbKey=lyKey;const t=Math.min(N,64),NN=N*N,hasB=base.length===NN*4;
+ let bc=-1;
+ for(const li of ul.querySelectorAll('li[data-id]')){const id=li.dataset.id,l=id==='base'?null:ly.L.find(x=>x.id===id),c=li.querySelector('canvas');if(id!=='base'&&!l)continue;if(c.width!==t)c.width=c.height=t;
+  const im=new ImageData(t,t),o=im.data;
+  for(let y=0;y<t;y++){const sy=Math.floor((y+.5)*N/t);for(let x=0;x<t;x++){const i=sy*N+Math.floor((x+.5)*N/t),q=(y*t+x)*4,v=l?l.d.get(i):edits.get(i);
+   if(v){o[q]=v[0];o[q+1]=v[1];o[q+2]=v[2];o[q+3]=v[3]}else if(!l&&hasB){const p=i*4;o[q]=base[p];o[q+1]=base[p+1];o[q+2]=base[p+2];o[q+3]=base[p+3]}}}
+  c.getContext('2d').putImageData(im,0,0);
+  let k=0;if(l){for(const [i,v] of l.d)if(i<NN&&v[3])k++}
+  else{if(bc<0){bc=0;if(hasB)for(let i=3;i<base.length;i+=4)if(base[i])bc++;for(const [i,v] of edits){if(i>=NN)continue;const was=hasB&&base[i*4+3]>0;if(v[3]&&!was)bc++;else if(!v[3]&&was)bc--}}k=bc}
+  li.querySelector('.cnt').textContent=k+'칸'}}
 /* 고른 레이어 설정 */
 function syncLyProps(){const L=actL(),base0=!L;$('lpOpRow').hidden=base0;$('lpBlendRow').hidden=base0;$('lpClipRow').hidden=base0;$('lpMaskRow').hidden=base0;$('lpGrpRow').hidden=base0;
  $('lpLock').checked=L?!!L.lock:!!ly.bl;if(L){$('lpOp').value=L.op??100;$('lpOpV').textContent=(L.op??100)+'%';$('lpBlend').value=L.blend||'normal';$('lpClip').checked=!!L.clip;$('lpMaskEd').checked=maskEdit;$('lpMaskN').textContent=L.mask&&L.mask.size?`가린 칸 ${L.mask.size}개`:'';$('lpUngroup').disabled=!L.g;$('lpGroup').disabled=lyIdx()<=0}

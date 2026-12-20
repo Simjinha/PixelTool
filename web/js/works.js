@@ -11,7 +11,7 @@ const idbGet=k=>idb().then(db=>new Promise((res,rej)=>{const q=db.transaction(DB
 const idbTx=fn=>idb().then(db=>new Promise((res,rej)=>{const t=db.transaction(DB_STORE,'readwrite');fn(t.objectStore(DB_STORE));t.oncomplete=()=>res();t.onerror=t.onabort=()=>rej(t.error)}));
 const newWid=()=>'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const srcToBlob=()=>{if(isSample)return Promise.resolve(null);if(srcFile)return Promise.resolve(srcFile);if(blobVer===srcVer)return Promise.resolve(srcBlob);const v=srcVer;return new Promise(r=>srcCanvas.toBlob(r,'image/png')).then(b=>{if(v===srcVer){srcBlob=b;blobVer=v}return b})};
-const thumb=()=>{try{const c=document.createElement('canvas');c.width=c.height=N*2;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage($('p1'),0,0,N*2,N*2);return c.toDataURL('image/png')}catch(e){return ''}};
+const thumb=()=>{try{const c=document.createElement('canvas'),t=Math.min(N*2,256);c.width=c.height=t;const x=c.getContext('2d');x.imageSmoothingEnabled=N*2>t;x.drawImage($('p1'),0,0,t,t);return c.toDataURL('image/png')}catch(e){return ''}};
 const snap=()=>({v:2,id:curId,wname:workName,autoName,S,N,mode,AN,anim,selK,...Object.fromEntries(SIZES.flatMap(n=>[['e'+n,[...editsBy[n]]],['r'+n,rigBy[n]],['u'+n,undoBy[n].map(serU)],['l'+n,serLy(lyBy[n])],['p'+n,[...protBy[n]]]])),ramps,qsVer,vers:vers.map(serVer),
  sizes:SIZES.slice(),rU:rigUndo.slice(),aU:aUndo.slice(),space:typeof spaceSnap==='function'?spaceSnap():undefined,fb:typeof finBy!=='undefined'?{...finBy}:undefined,name:srcName,sample:isSample,srcInfo,t:Date.now()});
 function upsertIndex(e){const i=works.findIndex(w=>w.id===e.id);if(i<0)works.unshift(e);else works[i]=e;works.sort((a,b)=>b.t-a.t)}
@@ -43,7 +43,7 @@ function applyWork(d,done){
  d=d||{};booted=false;clearTimeout(saveT);
  curId=d.id||curId;workName=d.wname||d.name||'새 작업';autoName=d.autoName!==undefined?!!d.autoName:!d.wname;
  S={...DEF,...(d.S||{})};
- dropFloat();sel=null;resetSizes();if(Array.isArray(d.sizes))for(const n of d.sizes)if(n>=8&&n<=256&&!STD.includes(n))ensureSize(n);if(!SIZES.includes(N))N=32;for(const n of SIZES){protBy[n]=new Map(d['p'+n]||[]);editsBy[n]=new Map(d['e'+n]||[]);undoBy[n]=(d['u'+n]||[]).map(deU).filter(Boolean);rigBy[n]=d['r'+n]||null;lyBy[n]=deLy(d['l'+n])}
+ dropFloat();sel=null;resetSizes();if(Array.isArray(d.sizes))for(const n of d.sizes)if(n>=8&&n<=MAXW&&!STD.includes(n))ensureSize(n);if(!SIZES.includes(N))N=32;for(const n of SIZES){protBy[n]=new Map(d['p'+n]||[]);editsBy[n]=new Map(d['e'+n]||[]);undoBy[n]=(d['u'+n]||[]).map(deU).filter(Boolean);rigBy[n]=d['r'+n]||null;lyBy[n]=deLy(d['l'+n])}
  ramps=Array.isArray(d.ramps)?d.ramps.filter(r=>Array.isArray(r)):[];
  if(typeof spaceLoad==='function')spaceLoad(d);
  qsVer=+d.qsVer||0;vers=Array.isArray(d.vers)?d.vers.map(deVer).filter(Boolean):[];if(typeof convEnd==='function')convEnd();if(typeof cmpEnd==='function')cmpEnd();

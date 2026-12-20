@@ -70,6 +70,8 @@ let base=new Uint8ClampedArray(N*N*4),fin=new Uint8ClampedArray(N*N*4);
 let finA=null;const finR=()=>finA||fin;
 /* 기본 크기 STD + 직접 정한 크기(캔버스 크기 창). 그리기 칸은 늘 N×N 정사각형이고, 가로·세로가 다르면 ly.rect = {w,h} 바깥을 막아 둬요(왼쪽 위 기준). */
 const STD=[32,64,128];
+/* 캔버스 크기 한도(가로 × 세로) */
+const MAXW=4160,MAXH=3520;
 const SIZES=[32,64,128],editsBy={32:new Map(),64:new Map(),128:new Map()},undoBy={32:[],64:[],128:[]},rigBy={32:null,64:null,128:null};
 /* 레이어: 바탕(변환 결과 + 손본 칸) 위에 크기마다 따로 쌓는 레이어. L[0]이 바탕 바로 위. act = 지금 그리는 레이어('base' 또는 id). */
 const newLy=()=>({bv:true,act:'base',L:[]}),lyBy={32:newLy(),64:newLy(),128:newLy()};let ly=lyBy[32];
@@ -91,4 +93,4 @@ let redoSt=[],rigRedo=[],aRedo=[];
 let aTool='pose';
 let rigUndo=[],rsel=null,gCand=null,R=null,rigDirty=true,pending=null,dragG=null,dragE=null,dragA=null,dragJ=null,dragR=null,anim=AN[0].id,selK='head',aUndo=[];
 const view={bg:1,grid:true,orig:false,parts:true,onion:true,bones:true};
-const lcd=$('lcd'),lx=lcd.getContext('2d');
+const lcd=$('lcd'),lx=$('lcdV').getContext('2d');

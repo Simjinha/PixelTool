@@ -14,4 +14,5 @@ node asave.js    # 동작별 저장 (PIL 필요)
 node dscale.js   # 도트 크기 자유롭게 · 도트 → 벡터
 node vtools.js   # 벡터 붓 · 선 고르기 · 도형 · 속성 줄
 node wline.js    # 마술봉: 선은 선 전체 (대각선·비슷한 색)
+node bigcanvas.js # 큰 캔버스 4160×3520: 한도 · 보이는 부분만 그리기 · 붓질 · 확대
 ```

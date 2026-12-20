@@ -7,7 +7,7 @@ function renderSizes(){const sg=$('resSeg');const k=SIZES.map(n=>n+':'+szL(n)).j
  const c=document.createElement('button');c.type='button';c.id='cvsBtn';c.textContent='크기…';c.title='캔버스 크기 바꾸기 (가로·세로 자유롭게)';c.onclick=e=>{e.stopPropagation();openCvs()};sg.appendChild(c)}
 let cvsA=[0,0];
 function openCvs(){const [w,h]=cwh();$('cvW').value=w;$('cvH').value=h;cvsA=[0,0];cvsSync();$('cvs').hidden=false;$('cvW').focus();$('cvW').select()}
-function cvsVals(){return[clamp(+$('cvW').value|0,1,256),clamp(+$('cvH').value|0,1,256)]}
+function cvsVals(){return[clamp(+$('cvW').value|0,1,MAXW),clamp(+$('cvH').value|0,1,MAXH)]}
 function cvsSync(){for(const b of $('cvAnc').children)b.setAttribute('aria-pressed',String(+b.dataset.x===cvsA[0]&&+b.dataset.y===cvsA[1]));
  const [w,h]=cvsVals(),[ow,oh]=cwh(),n=Math.max(8,w,h),busy=n!==N&&typeof sizeData==='function'&&sizeData(n);
  $('cvInfo').textContent=`${ow}×${oh} → ${w}×${h}`+(n!==N?` · 그리기 칸 ${n}×${n}로 옮겨요(지금 ${szL(N)} 그림은 그대로 남아요)`:'')+(w<ow||h<oh?' · 잘리는 부분이 있어요':'');
@@ -22,12 +22,15 @@ function resizeCanvas(W,H,ax,ay){dropFloat();sel=null;if(typeof convApply==='fun
  const oN=N,[oW,oH]=cwh(),nN=Math.max(8,W,H),dx=Math.round((W-oW)*ax/2),dy=Math.round((H-oH)*ay/2);
  if(W===oW&&H===oH&&nN===oN){toast('크기가 같아요');return}
  const mv=i=>{const x=i%oN+dx,y=((i/oN)|0)+dy;return x>=0&&y>=0&&x<W&&y<H?y*nN+x:-1};
- const A=layerArr(null),E=new Map();for(let y=0;y<H;y++)for(let x=0;x<W;x++){const sx=x-dx,sy=y-dy,i=y*nN+x;if(sx>=0&&sy>=0&&sx<oW&&sy<oH){const q=(sy*oN+sx)*4;E.set(i,A[q+3]?[A[q],A[q+1],A[q+2],A[q+3]]:[0,0,0,0])}else E.set(i,[0,0,0,0])}
+ /* 지금 보이는 바탕을 손본 칸으로 굳히고, 이 크기의 변환 결과는 더는 쓰지 않아요(ly.nb). 칠한 칸만 적어서 큰 캔버스도 가벼워요. */
+ const A=layerArr(null),E=new Map();
+ for(let sy=0;sy<oH;sy++)for(let sx=0;sx<oW;sx++){const q=(sy*oN+sx)*4;if(!A[q+3])continue;const x=sx+dx,y=sy+dy;if(x>=0&&y>=0&&x<W&&y<H)E.set(y*nN+x,[A[q],A[q+1],A[q+2],A[q+3]])}
  const L2=lyClone(ly);for(const l of L2.L){if(l.auto){l.d=new Map();continue}const d=new Map();for(const [i,c] of l.d){const j=mv(i);if(j>=0)d.set(j,c)}l.d=d;if(l.mask){const m=new Set();for(const i of l.mask){const j=mv(i);if(j>=0)m.add(j)}l.mask=m}
   if(l.kind==='vector'&&l.paths)l.paths=l.paths.map(p=>({...p,pts:p.pts.map(a=>({...a,x:a.x+dx,y:a.y+dy}))}))}
  const P=new Map();for(const [i,c] of protBy[oN]){const j=mv(i);if(j>=0)P.set(j,c)}
- if(W===nN&&H===nN)delete L2.rect;else L2.rect={w:W,h:H};
- if(nN!==oN){ensureSize(nN);setN(nN)}
+ if(W===nN&&H===nN)delete L2.rect;else L2.rect={w:W,h:H};L2.nb=true;
+ /* 새 크기로 옮길 때 그 크기의 변환을 하지 않게 잠깐 nb를 켜 둬요(큰 캔버스 변환은 오래 걸려요). 되돌리기 기록에는 원래 값이 들어가요. */
+ if(nN!==oN){ensureSize(nN);const L0=lyBy[nN],nb0=L0.nb;L0.nb=true;setN(nN);if(nb0)L0.nb=true;else delete L0.nb}
  uLabel='캔버스 크기';pushUndo(true);
  edits=editsBy[N]=E;ly=lyBy[N]=L2;protBy[N]=P;rigBy[N]=null;R=null;rigDirty=true;
  for(const l of ly.L)if(l.kind==='vector'&&typeof vSync==='function')vSync(l);

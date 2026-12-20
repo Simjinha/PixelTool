@@ -14,7 +14,11 @@ function convertSq(out){
   if(S.rawFx){if(rawInfo.shrunk){out.fill(0);convXf=xfFor(bb);if(!(S.method==='edge'&&S.lineFix&&lineFit(d,src.w,src.h,bb,out)))downscale(d,src.w,src.h,bb,out)}adjust(out);quantize(out)}
   if(S.rawClean)cleanUp(out)}else{convXf=xfFor(bb);lineFitOn=false;if(!(S.method==='edge'&&S.lineFix&&lineFit(d,src.w,src.h,bb,out)))downscale(d,src.w,src.h,bb,out);adjust(out);quantize(out);if(S.clean)cleanUp(out)}finishLines(out)}
  return{bb,ex}}
+/* ly.nb: 캔버스 크기를 바꿔서 그림을 손본 칸으로 굳힌 크기. 변환 결과(바탕)를 쓰지 않아요. */
+let baseNb=false;
 function run(){
+ baseNb=!!ly.nb;
+ if(ly.nb){base=new Uint8ClampedArray(N*N*4);convColors=0;rawInfo=null;convXf=null;$('empty').hidden=true;commit();if(typeof syncFlow==='function')syncFlow();return}
  if(!src)return;
  base=new Uint8ClampedArray(N*N*4);
  const {bb,ex}=convertInto(base);
@@ -35,6 +39,7 @@ function convertRect(out,w,h){const N0=N,ro=rectOverride;let n=Math.max(w,h),res
  return res}
 let raf=0;const schedule=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(run)};
 function commit(){
+ if(!!ly.nb!==baseNb&&(src||ly.nb)){run();return}
  fin=new Uint8ClampedArray(N*N*4);
  if(ly.bv){if(base.length===fin.length)fin.set(base);for(const [i,c] of edits){if(i>=N*N)continue;fin[i*4]=c[0];fin[i*4+1]=c[1];fin[i*4+2]=c[2];fin[i*4+3]=c[3]}}
  /* 외곽선 레이어는 늘 맨 위. 나머지를 다 합친 뒤 그 그림을 기준으로 다시 만들어요. */
@@ -42,46 +47,103 @@ function commit(){
  if(S.outline==='none'||!src){if(oi>=0){if(ly.act===ly.L[oi].id)ly.act='base';ly.L.splice(oi,1);lyKey=''}}
  else{if(oi<0){ly.L.push({id:'Lol'+N,name:'외곽선',vis:true,auto:'outline',d:new Map()});lyKey=''}else if(oi!==ly.L.length-1){ly.L.push(ly.L.splice(oi,1)[0]);lyKey=''}
   if(ly.act===ly.L[ly.L.length-1].id)ly.act='base'}
- const F0=fin.slice();compositeLayers(fin);
- {const [w,h]=cwh();if(w<N||h<N)for(let i=0;i<N*N;i++)if(i%N>=w||((i/N)|0)>=h)fin[i*4+3]=0}
+ const va=ly.L.some(l=>l.kind==='vector'&&l.vanim),F0=va?fin.slice():null;compositeLayers(fin);
+ {const [w,h]=cwh();if(w<N||h<N)for(let y=0;y<N;y++){const x0=y<h?w:0;for(let x=x0;x<N;x++)fin[(y*N+x)*4+3]=0}}
  if(typeof finBy!=='undefined')finBy[N]=fin;
- finA=null;if(ly.L.some(l=>l.kind==='vector'&&l.vanim)){finA=F0;compositeLayers(finA,false,true)}
+ finA=null;if(va){finA=F0;compositeLayers(finA,false,true)}
  rigDirty=true;
  if(mode==='anim')refreshAnim();else{render();if(mode==='rig')drawStage()}
- ls.set('dot32:sprite'+N,spriteJSON());
+ /* 예전 자동 저장 사본: 큰 캔버스는 너무 커서(브라우저 저장 공간 한도) 건너뛰어요 */
+ if(N<=256)ls.set('dot32:sprite'+N,spriteJSON());
  if(typeof renderSizes==='function')renderSizes();
 }
 
+/* 붓질 중 빠른 합치기(큰 캔버스): 붓이 지나간 칸만 다시 합쳐요. 모디파이어·외곽선 레이어·아래 모양 안에만·벡터 파츠가 있으면 전체를 합쳐요.
+   색 수·칠한 칸 수는 손을 뗄 때 commit()으로 다시 세요. */
+let cellDirty=null;
+function fastOk(){if(modsOn(ly.bm))return false;const g=ly.gm||{};return ly.L.every(l=>!l.auto&&!l.clip&&!(l.kind==='vector'&&l.vanim)&&!modsOn(l.mods)&&!(l.g&&g[l.g]&&modsOn(g[l.g].mods)))}
+function commitCells(){const D=cellDirty;if(!D||!D.length)return;cellDirty=[];if(fin.length!==N*N*4||ly.nb!==undefined&&!!ly.nb!==baseNb||!fastOk()){commit();return}
+ const [w,h]=cwh(),hasB=base.length===N*N*4,L=ly.L;let x0=N,y0=N,x1=-1,y1=-1;
+ for(const i of D){const x=i%N,y=(i-x)/N,q=i*4;let r=0,g=0,b=0,a=0;
+  if(ly.bv){const e=edits.get(i);if(e){r=e[0];g=e[1];b=e[2];a=e[3]}else if(hasB){r=base[q];g=base[q+1];b=base[q+2];a=base[q+3]}}
+  for(const l of L){if(!l.vis||!grpVis(l))continue;const c=l.d.get(i);if(!c||!c[3]||(l.mask&&l.mask.has(i)))continue;const op=(l.op??100)/100;if(op<=0)continue;
+   if(!a){r=c[0];g=c[1];b=c[2];a=Math.round(255*op);continue}const m=l.blend||'normal',f=(s,d)=>clamp(Math.round(d+(bl1(m,s,d)-d)*op),0,255);r=f(c[0],r);g=f(c[1],g);b=f(c[2],b);a=Math.round(a+(255-a)*op)}
+  if(x>=w||y>=h)a=0;fin[q]=r;fin[q+1]=g;fin[q+2]=b;fin[q+3]=a;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+ if(x1>=0){$('p1').getContext('2d').putImageData(new ImageData(fin,N,N),0,0,x0,y0,x1-x0+1,y1-y0+1);drawNav()}
+ rigDirty=true;render()}
+
 /* ---------- drawing ---------- */
-const colorsOf=px=>{const m=new Map();for(let p=0;p<N*N*4;p+=4){if(!px[p+3])continue;const h=hex([px[p],px[p+1],px[p+2]]);m.set(h,(m.get(h)||0)+1)}return m};
+/* 색 → 칸 수. 같은 색이 이어지는 동안은 한 번에 세서 큰 캔버스에서도 빨라요. */
+const colorsOf=px=>{const t=new Map(),n=Math.min(px.length>>2,N*N);let k=-1,c=0;
+ for(let i=0;i<n;i++){const p=i*4;if(!px[p+3])continue;const v=px[p]<<16|px[p+1]<<8|px[p+2];if(v===k){c++;continue}if(c)t.set(k,(t.get(k)||0)+c);k=v;c=1}
+ if(c)t.set(k,(t.get(k)||0)+c);const m=new Map();for(const [v,n] of t)m.set('#'+v.toString(16).padStart(6,'0'),n);return m};
+/* ---------- 큰 캔버스 그리기 ----------
+   lcd는 자리·입력(좌표)만 맡고, 그림은 그 위에 겹친 lcdV(보기 창에 보이는 부분 크기)에 그려요.
+   W는 lcd 전체를 기기 픽셀로 잰 크기라 많이 확대하면 아주 커져요. lx는 W 좌표 그대로 쓰도록 보이는 부분만큼 옮겨 둬요.
+   VR = 보이는 부분 [x,y,w,h] (W 좌표). 칸마다 fillRect 하던 큰 그림(바탕 무늬·그림·부위 색)은 보이는 칸만 이미지로 한 번에 그려요. */
+let VR=[0,0,1,1];
+function vwSync(){const c=$('lcdV'),vp=c.parentElement,lr=lcd.getBoundingClientRect();
+ if(!lr.width||!W){VR=[0,0,1,1];lx.setTransform(1,0,0,1,0,0);return}
+ const vr=vp.getBoundingClientRect(),cl=vr.left+vp.clientLeft,ct=vr.top+vp.clientTop,k=W/lr.width;
+ const L=Math.max(lr.left,cl),T=Math.max(lr.top,ct),R=Math.min(lr.right,cl+vp.clientWidth),B=Math.min(lr.bottom,ct+vp.clientHeight);
+ const x=clamp(Math.floor((L-lr.left)*k),0,W-1),y=clamp(Math.floor((T-lr.top)*k),0,W-1),w=clamp(Math.ceil((R-lr.left)*k)-x,1,W-x),h=clamp(Math.ceil((B-lr.top)*k)-y,1,W-y);
+ if(c.width!==w)c.width=w;if(c.height!==h)c.height=h;
+ c.style.left=(lr.left-cl+vp.scrollLeft+x/k)+'px';c.style.top=(lr.top-ct+vp.scrollTop+y/k)+'px';c.style.width=w/k+'px';c.style.height=h/k+'px';
+ VR=[x,y,w,h];lx.setTransform(1,0,0,1,-x,-y);lx.imageSmoothingEnabled=false}
+/* n×n 칸 중 보이는 칸 [x0,y0,x1,y1) */
+function visCells(n){const k=n/W;return[clamp(Math.floor(VR[0]*k),0,n),clamp(Math.floor(VR[1]*k),0,n),clamp(Math.ceil((VR[0]+VR[2])*k),0,n),clamp(Math.ceil((VR[1]+VR[3])*k),0,n)]}
+const blC=document.createElement('canvas'),blX=blC.getContext('2d');
+/* 칸 [x0,y0)부터 w×h를 fn(i,x,y,out,q)로 채운 이미지를 칸 자리에 그려요(가장 가까운 점, 칸 경계는 e()와 같아요). */
+function blitCells(n,x0,y0,w,h,fn){if(w<=0||h<=0)return;if(blC.width<w)blC.width=w;if(blC.height<h)blC.height=h;
+ const id=blX.createImageData(w,h),o=id.data;for(let y=0;y<h;y++)for(let x=0;x<w;x++)fn((y0+y)*n+x0+x,x0+x,y0+y,o,(y*w+x)*4);
+ blX.putImageData(id,0,0);const s=W/n;lx.imageSmoothingEnabled=false;lx.drawImage(blC,0,0,w,h,x0*s,y0*s,w*s,h*s)}
+/* 바탕 무늬(체크). 칸이 2픽셀보다 작으면 무늬가 안 보이니 한 색으로 칠해요. */
+function drawChecker(B,n,xMax){let [x0,y0,x1,y1]=visCells(n);if(xMax!=null)x1=Math.min(x1,xMax);if(x1<=x0||y1<=y0)return;const s=W/n;
+ if(s<2||B.a===B.b){lx.fillStyle=B.a;lx.fillRect(x0*s,y0*s,(x1-x0)*s,(y1-y0)*s);return}
+ const a=unhex(B.a),b=unhex(B.b);blitCells(n,x0,y0,x1-x0,y1-y0,(i,x,y,o,q)=>{const c=(x+y)&1?b:a;o[q]=c[0];o[q+1]=c[1];o[q+2]=c[2];o[q+3]=255})}
+/* n×n RGBA 그림 P의 보이는 칸. opaque면 반투명 칸도 불투명하게(어니언 스킨처럼 globalAlpha로 흐리게 할 때). */
+function drawPxArr(P,n,opaque){const [x0,y0,x1,y1]=visCells(n);blitCells(n,x0,y0,x1-x0,y1-y0,(i,x,y,o,q)=>{const p=i*4;if(!P[p+3])return;o[q]=P[p];o[q+1]=P[p+1];o[q+2]=P[p+2];o[q+3]=opaque?255:P[p+3]})}
+/* 칸 i에 칠할 색(RGBA 배열 또는 null)을 col(i)로 받아 보이는 칸만 칠해요 */
+function drawCellsBy(n,col){const [x0,y0,x1,y1]=visCells(n);blitCells(n,x0,y0,x1-x0,y1-y0,(i,x,y,o,q)=>{const c=col(i);if(!c)return;o[q]=c[0];o[q+1]=c[1];o[q+2]=c[2];o[q+3]=c[3]})}
+/* fin이 바뀔 때만 다시 계산하는 것들(색 수·칠한 칸 수·숨은 그림 캔버스 p1) */
+let finSeen=null,finCols=new Map(),finFilled=0;
+function finSync(){if(finSeen===fin)return;finSeen=fin;const p1=$('p1');if(p1.width!==N||p1.height!==N){p1.width=p1.height=N}
+ p1.getContext('2d').putImageData(new ImageData(fin.length===N*N*4?fin:new Uint8ClampedArray(N*N*4),N,N),0,0);
+ finCols=colorsOf(fin);let f=0;for(let i=3;i<fin.length;i+=4)if(fin[i])f++;finFilled=f;drawNav()}
+const hexRgba=(h,a)=>{const c=unhex(h);c[3]=Math.round(a*255);return c};
+/* 격자: 보이는 줄만. 칸이 3픽셀보다 작으면 격자가 그림을 덮으니 그리지 않아요. */
+function drawGrid(n,e,lw,B,major){if(W/n<3)return;const [x0,y0,x1,y1]=visCells(n),[vx,vy,vw,vh]=VR;
+ for(let k=Math.max(1,x0);k<=Math.min(n-1,x1);k++){lx.fillStyle=major(k)?B.g8:B.g;lx.fillRect(e(k),vy,lw,vh)}
+ for(let k=Math.max(1,y0);k<=Math.min(n-1,y1);k++){lx.fillStyle=major(k)?B.g8:B.g;lx.fillRect(vx,e(k),vw,lw)}}
 const curA=()=>AN.find(a=>a.id===anim)||AN[0];
 function render(){
  const B=BGS[view.bg],lw=Math.max(1,Math.floor(window.devicePixelRatio||1));
  const r=mode!=='convert'?ensureRig():null;
+ vwSync();finSync();
  if(mode==='anim'){renderAnim(B,lw)}
  else{
  const e=k=>Math.round(k*W/N),cell=(x,y)=>[e(x),e(y),e(x+1)-e(x),e(y+1)-e(y)];
- for(let y=0;y<N;y++)for(let x=0;x<N;x++){lx.fillStyle=(x+y)&1?B.b:B.a;lx.fillRect(...cell(x,y))}
+ drawChecker(B,N);
  if(typeof drawRef==='function')drawRef(lx,'under');
  if(mode==='convert'&&view.orig&&src){const s=Math.min(W/src.w,W/src.h),w=src.w*s,h=src.h*s;lx.imageSmoothingEnabled=!S.raw;lx.drawImage(srcCanvas,(W-w)/2,(W-h)/2,w,h)}
- else for(let i=0;i<N*N;i++){const p=i*4;if(!fin[p+3])continue;lx.fillStyle=fin[p+3]<255?`rgba(${fin[p]},${fin[p+1]},${fin[p+2]},${fin[p+3]/255})`:`rgb(${fin[p]},${fin[p+1]},${fin[p+2]})`;lx.fillRect(...cell(i%N,(i/N)|0))}
+ else{const [x0,y0,x1,y1]=visCells(N),s=W/N;lx.imageSmoothingEnabled=false;lx.drawImage($('p1'),x0,y0,x1-x0,y1-y0,x0*s,y0*s,(x1-x0)*s,(y1-y0)*s)}
  if(typeof drawCmp==='function')drawCmp(lx,cell,lw,B);
  if(typeof drawRef==='function')drawRef(lx,'over');
- if(r&&view.parts){lx.globalAlpha=.42;for(let i=0;i<N*N;i++){if(!fin[i*4+3])continue;lx.fillStyle=PCOL[PARTS[R.pm[i]-1]];lx.fillRect(...cell(i%N,(i/N)|0))}lx.globalAlpha=1}
- if(r&&rsel&&!/^(eye|mouth)/.test(rsel)){const pi=PARTS.indexOf(rsel)+1;lx.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<N*N;i++){if(!fin[i*4+3]||R.pm[i]===pi)continue;lx.fillRect(...cell(i%N,(i/N)|0))}}
- if(view.grid){const st=(typeof vx!=='undefined'?vx.step:8);for(let k=1;k<N;k++){lx.fillStyle=st&&k%st===0?B.g8:B.g;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}}
+ if(r&&view.parts){const pc=PARTS.map(p=>hexRgba(PCOL[p],1));lx.globalAlpha=.42;drawCellsBy(N,i=>fin[i*4+3]&&pc[R.pm[i]-1]||null);lx.globalAlpha=1}
+ if(r&&rsel&&!/^(eye|mouth)/.test(rsel)){const pi=PARTS.indexOf(rsel)+1,wc=[255,255,255,140];drawCellsBy(N,i=>fin[i*4+3]&&R.pm[i]!==pi?wc:null)}
+ if(view.grid)drawGrid(N,e,lw,B,k=>{const st=(typeof vx!=='undefined'?vx.step:8);return st&&k%st===0});
  if(typeof drawGuides==='function')drawGuides(lx,e,lw);
  {const [rw,rh]=cwh();if(rw<N||rh<N){lx.fillStyle='rgba(27,15,23,.55)';lx.fillRect(e(rw),0,W-e(rw),W);lx.fillRect(0,e(rh),e(rw),W-e(rh));lx.strokeStyle='#d4145a';lx.lineWidth=2*lw;lx.strokeRect(0,0,e(rw),e(rh))}}
- if(mode==='convert'&&tool==='swap'&&swapHover&&swapHover.pl.show&&!view.orig){const m=swapHover.pl.show.m;lx.fillStyle='rgba(212,20,90,.5)';for(let i=0;i<N*N;i++)if(m[i])lx.fillRect(...cell(i%N,(i/N)|0));lx.strokeStyle='#d4145a';lx.lineWidth=2*lw;const [hx,hy,hw,hh]=cell(swapHover.p.x,swapHover.p.y);lx.strokeRect(hx,hy,hw,hh)}
+ if(mode==='convert'&&tool==='swap'&&swapHover&&swapHover.pl.show&&!view.orig){const m=swapHover.pl.show.m;const pk=[212,20,90,128];drawCellsBy(N,i=>m[i]?pk:null);lx.strokeStyle='#d4145a';lx.lineWidth=2*lw;const [hx,hy,hw,hh]=cell(swapHover.p.x,swapHover.p.y);lx.strokeRect(hx,hy,hw,hh)}
  if(typeof drawMask==='function')drawMask(lx,cell,lw);
  if(typeof drawFxOver==='function')drawFxOver(lx,cell,lw);
  if(typeof drawGrad==='function'&&mode==='convert')drawGrad(lx,e,lw);
  if(typeof drawVec==='function'&&mode==='convert')drawVec(lx,e,lw);
  if(typeof drawFoot==='function')drawFoot(lx,e,cell,lw);
- if(rdStroke&&mode==='convert'){lx.fillStyle='rgba(212,20,90,.45)';const M=rdStroke.M;for(let i=0;i<N*N;i++)if(M[i])lx.fillRect(...cell(i%N,(i/N)|0))}
- {const pv=mode==='convert'&&!view.orig&&pmPreview();if(pv&&pv.size){lx.fillStyle='rgba(212,20,90,.55)';for(let i=0;i<N*N;i++){const q=i*4;if(fin[q+3]&&pv.has(hex([fin[q],fin[q+1],fin[q+2]])))lx.fillRect(...cell(i%N,(i/N)|0))}}}
+ if(rdStroke&&mode==='convert'){const M=rdStroke.M,pk=[212,20,90,115];drawCellsBy(N,i=>M[i]?pk:null)}
+ {const pv=mode==='convert'&&!view.orig&&pmPreview();if(pv&&pv.size){const pk=[212,20,90,140];drawCellsBy(N,i=>{const q=i*4;return fin[q+3]&&pv.has(hex([fin[q],fin[q+1],fin[q+2]]))?pk:null})}}
  if(mode==='convert'&&sel&&!view.orig){/* 선택 테두리: 고른 칸과 안 고른 칸 사이 변만 그어요 */
-  lx.beginPath();for(let y=0;y<sel.h;y++)for(let x=0;x<sel.w;x++){if(!sel.m[y*sel.w+x])continue;const X=sel.x+x,Y=sel.y+y,on=(a,b)=>a>=0&&b>=0&&a<sel.w&&b<sel.h&&sel.m[b*sel.w+a];
+  const [vx0,vy0,vx1,vy1]=visCells(N);lx.beginPath();for(let y=Math.max(0,vy0-sel.y);y<Math.min(sel.h,vy1-sel.y);y++)for(let x=Math.max(0,vx0-sel.x);x<Math.min(sel.w,vx1-sel.x);x++){if(!sel.m[y*sel.w+x])continue;const X=sel.x+x,Y=sel.y+y,on=(a,b)=>a>=0&&b>=0&&a<sel.w&&b<sel.h&&sel.m[b*sel.w+a];
    if(!on(x,y-1)){lx.moveTo(e(X),e(Y));lx.lineTo(e(X+1),e(Y))}if(!on(x,y+1)){lx.moveTo(e(X),e(Y+1));lx.lineTo(e(X+1),e(Y+1))}if(!on(x-1,y)){lx.moveTo(e(X),e(Y));lx.lineTo(e(X),e(Y+1))}if(!on(x+1,y)){lx.moveTo(e(X+1),e(Y));lx.lineTo(e(X+1),e(Y+1))}}
   lx.lineWidth=2*lw;lx.strokeStyle='#ffffff';lx.stroke();lx.strokeStyle=flt?'#d4145a':'#1b0f17';lx.setLineDash([4*lw,3*lw]);lx.stroke();lx.setLineDash([])}
  if(mode==='convert'&&selDrag&&selDrag.kind==='lasso'&&selDrag.pts.length>1){const k=W/N;lx.beginPath();selDrag.pts.forEach(([x,y],i)=>i?lx.lineTo(x*k,y*k):lx.moveTo(x*k,y*k));lx.closePath();lx.lineWidth=2*lw;lx.strokeStyle='#ffffff';lx.stroke();lx.strokeStyle='#d4145a';lx.setLineDash([5*lw,4*lw]);lx.stroke();lx.setLineDash([]);lx.fillStyle='rgba(212,20,90,.12)';lx.fill()}
@@ -97,10 +159,7 @@ function render(){
   R.eyes.forEach(b=>{if(b)ring(b,'#d4145a')});
   (r.eyeR||[]).forEach((rc,k)=>{if(!rc)return;const [hx,hy]=eyeHandle(rc,k),on=dragE&&dragE.size&&(dragE.k===k||r.eyeLink!==false);lx.beginPath();lx.arc(hx*W/N,hy*W/N,Math.max(5*lw,W/N*.45),0,Math.PI*2);lx.fillStyle=on?'#d4145a':'#ffffff';lx.fill();lx.lineWidth=2*lw;lx.strokeStyle='#d4145a';lx.stroke()});if(r.mouthR){const m=r.mouthR;ring({x0:m.x0,y0:m.y0,x1:m.x0+m.w-1,y1:m.y0+m.h-1},'#2f7bff');const on=dragE&&dragE.size&&dragE.k==='m';lx.beginPath();lx.arc((m.x0+m.w)*W/N,(m.y0+m.h)*W/N,Math.max(5*lw,W/N*.45),0,Math.PI*2);lx.fillStyle=on?'#2f7bff':'#ffffff';lx.fill();lx.lineWidth=2*lw;lx.strokeStyle='#2f7bff';lx.stroke()}
  }}
- const id=new ImageData(new Uint8ClampedArray(fin),N,N);
- for(const c of ['p1'])$(c).getContext('2d').putImageData(id,0,0);
- drawNav(id);
- const cols=colorsOf(fin);let filled=0;for(let i=0;i<N*N;i++)if(fin[i*4+3])filled++;
+ const cols=finCols,filled=finFilled;
  if(mode==='anim'){const a=curA(),f=fi%a.frames.length;$('stat').textContent=`${a.name} ${f+1}/${a.frames.length} · ${a.frames[f].d}ms · ${PNAME[selK]} 고름`}
  else if(r){$('stat').textContent=`${szL(N)} · 부위 ${R.cnt.filter(Boolean).length}개 · 칠한 칸 ${filled}/${N*N}`;sideRig()}
  else{$('stat').textContent=`${view.orig?'원본 보는 중':'배경 '+B.n} · 격자 ${view.grid?'켬':'끔'} · 색 ${cols.size}개 · 칠한 칸 ${filled}/${N*N}`;sideConvert(cols)}
@@ -147,14 +206,14 @@ function drawBones(fr,m,e,lw){
 }
 function renderAnim(B,lw){
  const a=curA(),f=fi%a.frames.length,fr=a.frames[f],C=composite(fr),V=C.V,m=C.m,e=k=>Math.round(k*W/V),cell=(x,y)=>[e(x),e(y),e(x+1)-e(x),e(y+1)-e(y)];
- for(let y=0;y<V;y++)for(let x=0;x<V;x++){lx.fillStyle=(x+y)&1?B.b:B.a;lx.fillRect(...cell(x,y))}
+ drawChecker(B,V);
  const rr=[e(m),e(m),e(m+N)-e(m)];if(typeof drawRef==='function')drawRef(lx,'under',rr);
  const sh=shadowRect(fr,m);if(sh){lx.fillStyle='rgba(41,51,31,.22)';for(let x=sh.x;x<sh.x+sh.w;x++)for(let y=sh.y;y<sh.y+sh.h;y++)lx.fillRect(...cell(x,y))}
- if(view.onion&&a.frames.length>1){const P=composite(a.frames[(f-1+a.frames.length)%a.frames.length],false).px;lx.globalAlpha=.3;for(let j=0;j<V*V;j++){if(!P[j*4+3])continue;lx.fillStyle=`rgb(${P[j*4]},${P[j*4+1]},${P[j*4+2]})`;lx.fillRect(...cell(j%V,(j/V)|0))}lx.globalAlpha=1}
- for(let j=0;j<V*V;j++){const p=j*4;if(!C.px[p+3])continue;lx.fillStyle=`rgb(${C.px[p]},${C.px[p+1]},${C.px[p+2]})`;lx.fillRect(...cell(j%V,(j/V)|0))}
+ if(view.onion&&a.frames.length>1){const P=composite(a.frames[(f-1+a.frames.length)%a.frames.length],false).px;lx.globalAlpha=.3;drawPxArr(P,V,true);lx.globalAlpha=1}
+ drawPxArr(C.px,V,true);
  if(typeof drawRef==='function')drawRef(lx,'over',rr);
- const want=paintMode()?new Set():selIds();lx.globalAlpha=.4;for(let j=0;j<V*V;j++){if(!want.has(C.ids[j]))continue;lx.fillStyle=selK==='root'?'#ffffff':PCOL[PARTS[C.ids[j]-1]];lx.fillRect(...cell(j%V,(j/V)|0))}lx.globalAlpha=1;
- if(view.grid)for(let k=1;k<V;k++){lx.fillStyle=(k-m)%8?B.g:B.g8;lx.fillRect(e(k),0,lw,W);lx.fillRect(0,e(k),W,lw)}
+ const want=paintMode()?new Set():selIds();if(want.size){const pc=PARTS.map(p=>selK==='root'?[255,255,255,255]:hexRgba(PCOL[p],1));lx.globalAlpha=.4;drawCellsBy(V,j=>want.has(C.ids[j])?pc[C.ids[j]-1]:null);lx.globalAlpha=1}
+ if(view.grid)drawGrid(V,e,lw,B,k=>!((k-m)%8));
  lx.setLineDash([4*lw,3*lw]);lx.lineWidth=1.5*lw;lx.strokeStyle=view.bg===3?'rgba(255,255,255,.6)':'rgba(41,51,31,.65)';lx.strokeRect(e(m),e(m),e(m+N)-e(m),e(m+N)-e(m));lx.setLineDash([]);
  if(typeof apOverlay==='function')apOverlay(e,lw,m,fr);
  if(view.bones&&!paintMode())drawBones(fr,m,e,lw);

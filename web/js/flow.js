@@ -35,10 +35,10 @@ async function loadFile(f){
  let r;try{r=await readImage(f)}catch(e){toast("이미지를 읽지 못했어요. 파일이 손상됐을 수 있어요. 지금 작업은 그대로예요. 다른 파일이나 PNG로 다시 저장해 열어 보세요",6000);return}
  if(imp&&imp.r.url!==r.url)URL.revokeObjectURL(imp.r.url);
  const info=analyze(f,r),k0=info.keep[0];
- /* 원본 크기: 키운 도트면 f로 나눈 크기. 256칸까지 열 수 있어요. */
- const P0=r.exact||(r.px.w===info.w?r.px:null),of=P0?dotF(P0):1,ow=Math.round(info.w/of),oh=Math.round(info.h/of),origOk=ow<=256&&oh<=256;
+ /* 원본 크기: 키운 도트면 f로 나눈 크기. 가로 MAXW·세로 MAXH칸까지 열 수 있어요. */
+ const P0=r.exact||(r.px.w===info.w?r.px:null),of=P0?dotF(P0):1,ow=Math.round(info.w/of),oh=Math.round(info.h/of),origOk=ow<=MAXW&&oh<=MAXH;
  const useOrig=!k0&&info.dot&&origOk;
- imp={f,r,info,mode:k0||useOrig?'keep':'conv',sz:useOrig?'orig':'std',n:k0?k0.n:128,ow,oh,of,origOk,cw:Math.min(256,Math.max(ow,8)),ch:Math.min(256,Math.max(oh,8)),anc:[1,1],k:24,corr:'off',raw:!k0&&info.dot,rawFx:false,dest:workDirty()?'new':'replace',sure:false};
+ imp={f,r,info,mode:k0||useOrig?'keep':'conv',sz:useOrig?'orig':'std',n:k0?k0.n:128,ow,oh,of,origOk,cw:Math.min(MAXW,Math.max(ow,8)),ch:Math.min(MAXH,Math.max(oh,8)),anc:[1,1],k:24,corr:'off',raw:!k0&&info.dot,rawFx:false,dest:workDirty()?'new':'replace',sure:false};
  if(!$('wl').hidden)closeWorks();if(!$('ex').hidden)$('ex').hidden=true;
  $('imp').hidden=false;impSync();$('impGo').focus()}
 function impS(){/* 이 창에서 고른 대로 만든 변환 설정. 같은 파일·같은 선택이면 늘 같은 설정(이전 작업 설정이 섞이지 않게 기본값에서 시작). */
@@ -72,10 +72,10 @@ function impSync(){if(!imp)return;const {info}=imp,keepOk=imp.sz!=='std'||info.k
  $('impModeHint').textContent=imp.mode==='keep'?'픽셀·투명도를 그대로 옮겨요. 줄이거나 자르거나 색을 바꾸지 않아요.':imp.mode==='tidy'?"그대로 연 뒤 '색상만 정리' 창이 열려요. 모양(자리·투명도)은 그대로 두고 비슷한 색만 합쳐요.":
   keepOk||imp.sz!=='std'?'원본을 다시 칸에 맞춰 줄이고 색을 줄여요. 왼쪽 미리보기가 결과예요.':`${info.w}×${info.h}는 그대로 열 수 있는 크기(32·64·128 정사각형)가 아니라서, 자동으로 줄이거나 자르지 않고 변환 결과를 먼저 보여 드려요.`;
  for(const b of $('impN').children){const v=b.dataset.v||b.dataset.n,n=+v;b.setAttribute('aria-pressed',String(v==='orig'||v==='custom'?imp.sz===v:imp.sz==='std'&&n===imp.n));b.disabled=v==='orig'?!imp.origOk:v==='custom'?false:imp.mode!=='conv'&&!info.keep.some(k=>k.n===n)}
- $('impOrig').textContent=`원본 크기 ${imp.ow}×${imp.oh}`;$('impOrig').title=imp.origOk?(imp.of>1?`${imp.of}배로 키운 도트라 ${imp.ow}×${imp.oh}로 되돌려 열어요`:'원본 픽셀 그대로 같은 크기 캔버스로 열어요'):'256칸보다 커서 원본 크기로는 못 열어요';
+ $('impOrig').textContent=`원본 크기 ${imp.ow}×${imp.oh}`;$('impOrig').title=imp.origOk?(imp.of>1?`${imp.of}배로 키운 도트라 ${imp.ow}×${imp.oh}로 되돌려 열어요`:'원본 픽셀 그대로 같은 크기 캔버스로 열어요'):`가로 ${MAXW}·세로 ${MAXH}칸보다 커서 원본 크기로는 못 열어요`;
  $('impCustom').hidden=imp.sz!=='custom';if(document.activeElement!==$('impCW'))$('impCW').value=imp.cw;if(document.activeElement!==$('impCH'))$('impCH').value=imp.ch;
  $('impAnc').hidden=$('impAncL').hidden=imp.mode==='conv';for(const b of $('impAnc').children)b.setAttribute('aria-pressed',String(+b.dataset.x===imp.anc[0]&&+b.dataset.y===imp.anc[1]));
- $('impNHint').textContent=imp.sz==='orig'?(imp.origOk?`캔버스를 원본과 같은 ${imp.ow}×${imp.oh}로 만들어요`+(imp.of>1?` (${imp.of}배로 키운 도트를 원래 크기로)`:'')+'.':'원본이 256칸보다 커서 이 크기로는 열 수 없어요.'):imp.sz==='custom'?(imp.mode==='conv'?`그림을 ${IW}×${IH} 안에 맞게 줄여 넣어요.`:`원본 픽셀을 그대로(1:1) ${IW}×${IH} 캔버스의 고른 자리에 놓아요. 넘치는 곳은 잘려요.`):'';
+ $('impNHint').textContent=imp.sz==='orig'?(imp.origOk?`캔버스를 원본과 같은 ${imp.ow}×${imp.oh}로 만들어요`+(imp.of>1?` (${imp.of}배로 키운 도트를 원래 크기로)`:'')+'.':`원본이 가로 ${MAXW}·세로 ${MAXH}칸보다 커서 이 크기로는 열 수 없어요.`):imp.sz==='custom'?(imp.mode==='conv'?`그림을 ${IW}×${IH} 안에 맞게 줄여 넣어요.`:`원본 픽셀을 그대로(1:1) ${IW}×${IH} 캔버스의 고른 자리에 놓아요. 넘치는 곳은 잘려요.`):'';
  $('impConv').hidden=imp.mode!=='conv';$('impRaw').checked=imp.raw;$('impRawFxRow').hidden=!imp.raw;$('impRawFx').checked=imp.rawFx;for(const el of document.querySelectorAll('.impnr'))el.hidden=imp.raw&&!imp.rawFx;
  $('impK').value=String(imp.k);for(const b of $('impCorr').children)b.setAttribute('aria-pressed',String(b.dataset.v===imp.corr));
  const s=impS();
@@ -90,13 +90,13 @@ function impSync(){if(!imp)return;const {info}=imp,keepOk=imp.sz!=='std'||info.k
 function impPreview(){if(!imp||$('imp').hidden)return;const {r,info}=imp,s=impS(),[W,H,n]=impWH();
  let out,res;const ro=rectOverride;try{rectOverride=[W,H];out=withTemp(n,s,r.im,r.exact,()=>{const o=new Uint8ClampedArray(n*n*4);res=convertInto(o);res={...res,raw:rawInfo};return o})}catch(e){console.warn(e);return}finally{rectOverride=ro}
  if(W<n||H<n){const o=new Uint8ClampedArray(W*H*4);for(let y=0;y<H;y++)o.set(out.subarray(y*n*4,(y*n+W)*4),y*W*4);out=o}
- const c=$('impC');c.width=W;c.height=H;c.getContext('2d').putImageData(new ImageData(out,W,H),0,0);const z=Math.max(1,Math.floor(256/Math.max(W,H)));c.style.width=W*z+'px';c.style.height=H*z+'px';
+ const c=$('impC');c.width=W;c.height=H;c.getContext('2d').putImageData(new ImageData(out,W,H),0,0);const M=Math.max(W,H),z=M<=256?Math.max(1,Math.floor(256/M)):256/M;c.style.width=Math.round(W*z)+'px';c.style.height=Math.round(H*z)+'px';
  let cols=new Set();for(let i=0;i<out.length;i+=4)if(out[i+3])cols.add(out[i]<<16|out[i+1]<<8|out[i+2]);
  $('impCN').textContent=`결과 ${W}×${H} · ${cols.size}색 · ${z}배로 보기`+(res.ex?' · 1:1 그대로':res.raw&&res.raw.shrunk?' · 칸보다 커서 줄였어요':'')+(!res.bb&&!res.ex?' · 남은 그림이 없어요':'')}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 $('impMode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;imp.mode=b.dataset.v;impSync()});
 $('impN').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const v=b.dataset.n;if(v==='orig'||v==='custom'){imp.sz=v;if(imp.mode==='conv'&&v==='orig'&&imp.info.dot)imp.mode='keep'}else{imp.sz='std';imp.n=+v}impSync()});
-for(const [id,k] of [['impCW','cw'],['impCH','ch']])$(id).addEventListener('input',()=>{const v=clamp(+$(id).value|0,1,256);if(v){imp[k]=v;impSync()}});
+for(const [id,k] of [['impCW','cw'],['impCH','ch']])$(id).addEventListener('input',()=>{const v=clamp(+$(id).value|0,1,k==='cw'?MAXW:MAXH);if(v){imp[k]=v;impSync()}});
 $('impAnc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;imp.anc=[+b.dataset.x,+b.dataset.y];impSync()});
 $('impK').addEventListener('change',()=>{imp.k=+$('impK').value;impSync()});
 $('impRaw').addEventListener('change',()=>{imp.raw=$('impRaw').checked;impSync()});
@@ -179,7 +179,7 @@ function syncFlow(){
 /* ===== PNG 빠른 저장 ===== */
 const qsBase=()=>((isSample&&typeof workName!=='undefined'?workName:srcName)||'sprite').replace(/[^\w가-힣-]+/g,'_');
 const rgbCount=px=>{const m=new Set();for(let p=0;p<px.length;p+=4)if(px[p+3])m.add(px[p]<<16|px[p+1]<<8|px[p+2]);return m.size};
-function qsName(v){return `${qsBase()}_${N}x${N}_${rgbCount(fin)}c_v${String(v).padStart(2,'0')}.png`}
+function qsName(v){return `${qsBase()}_${N}x${N}_${fin===finSeen?finCols.size:rgbCount(fin)}c_v${String(v).padStart(2,'0')}.png`}
 function afterRender(nc){const el=$('qsInfo');if(el){el.textContent=`${szL(N)} · ${nc}색`;$('qsBtn').title=`지금 보이는 그림을 원래 크기(${szL(N)}) 투명 PNG로 저장해요. 다음 파일 이름: ${qsName(qsVer+1)}`}}
 async function quickSave(){if(convSess){$('qsAsk').hidden=false;$('qsApply').focus();return}
  dropFloat();qsVer++;const name=qsName(qsVer);saveSoon();

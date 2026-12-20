@@ -56,7 +56,7 @@ lcd.addEventListener('pointerdown',e=>{
  pushUndo();
  if(tool==='fill'){flood(p);commit();return}
  if(tool==='line'||tool==='rect'){const L=actL();shape={a:p,L,base:layerArr(L)};try{lcd.setPointerCapture(e.pointerId)}catch(err){}drawShape(p,e.shiftKey);return}
- drawing=true;last=p;try{lcd.setPointerCapture(e.pointerId)}catch(err){}paint(p);commit();
+ drawing=true;last=p;try{lcd.setPointerCapture(e.pointerId)}catch(err){}paint(p);commit();if(N*N>=262144)cellDirty=[];
 });
 lcd.addEventListener('pointermove',e=>{
  if(pan)return;
@@ -78,7 +78,11 @@ lcd.addEventListener('pointermove',e=>{
  if(grDrag){const p=cellAt(e);if(p&&(p.x!==grDrag.b.x||p.y!==grDrag.b.y)){grDrag.b=p;render()}return}
  if(rdStroke){const p=cellAt(e);if(p)rdMove(p);return}
  if(smStroke){const p=cellAt(e);if(p)smMove(p);return}
- if(!drawing)return;const p=cellAt(e);if(!p||(p.x===last.x&&p.y===last.y))return;line(last,p);last=p;commit()});
+ if(!drawing)return;const p=cellAt(e);if(!p||(p.x===last.x&&p.y===last.y))return;line(last,p);last=p;commitSoon()});
+/* 큰 캔버스는 다시 합치는 데 시간이 걸려서, 붓질 중에는 화면 한 장(프레임)에 한 번만 합쳐요. 손을 떼면 바로 마저 합쳐요. */
+let cmRaf=0,cmFast=false;
+function commitSoon(){if(N*N<262144){commit();return}if(!cmRaf)cmRaf=requestAnimationFrame(()=>{cmRaf=0;if(drawing&&cellDirty){cmFast=true;commitCells()}else commit()})}
+function commitFlush(){const p=cmRaf||cmFast;if(cmRaf){cancelAnimationFrame(cmRaf);cmRaf=0}cellDirty=null;cmFast=false;if(p)commit()}
 /* 선택을 마치면(손을 떼면) 메뉴를 띄워요. 사각형을 끌지 않고 누르기만 하면 선택을 풀어요. */
 /* 끌지 않고 톡 누르기만 하면(새로 고르기 방식일 때) 선택을 풀어요: 고른 곳 안이든 밖이든. */
 function endSelDrag(){const d=selDrag;selDrag=null;
@@ -86,7 +90,7 @@ function endSelDrag(){const d=selDrag;selDrag=null;
  if(d.kind==='lasso'){sel=d.base;if(d.far&&d.pts.length>=3){sel=combineSel(polyMask(d.pts),d.op)}else if(d.op==='new')sel=null}
  else if(d.kind==='rect'&&(!d.moved||!d.far)&&d.op==='new')sel=null;
  render();sideSel();if(sel)showSelMenu(...menuAt);else hideSelMenu()}
-const stop=()=>{drawing=false;if(grDrag){const g=grDrag;grDrag=null;grFill(g.a,g.b)}if(rdStroke)rdEnd();if(smStroke)smEnd();if(shape){shape=null;render()}gCand=null;if(selDrag){endSelDrag()}if(paintA){paintA=null;refreshAnim()}if(apS)apUp();if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
+const stop=()=>{drawing=false;commitFlush();if(grDrag){const g=grDrag;grDrag=null;grFill(g.a,g.b)}if(rdStroke)rdEnd();if(smStroke)smEnd();if(shape){shape=null;render()}gCand=null;if(selDrag){endSelDrag()}if(paintA){paintA=null;refreshAnim()}if(apS)apUp();if(dragE){dragE=null;if(mode==='rig')render()}if(dragG){dragG=null;render()}if(dragA){const ch=dragA.pushed;dragA=null;if(ch){saveA();refreshAnim()}}if(dragR){const ch=dragR.pushed;dragR=null;if(ch){saveA();refreshAnim()}}if(dragJ){const ch=dragJ.pushed;dragJ=null;if(ch){saveA();saveSoon();refreshAnim()}}};
 lcd.addEventListener('pointerup',stop);lcd.addEventListener('pointercancel',stop);
 
 $('bBg').onclick=()=>{view.bg=(view.bg+1)%BGS.length;render()};
@@ -218,12 +222,16 @@ function openExport(){pause();ensureRig();$('saveN').textContent=`지금 크기 
 $('exportBtn').onclick=openExport;
 
 let tt=0;function toast(m,ms){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},ms||Math.max(2400,m.length*70))}
-const fit=()=>{const rc=lcd.getBoundingClientRect(),px=clamp(Math.round(rc.width*(window.devicePixelRatio||1)),64,4096);if(px!==lcd.width){lcd.width=lcd.height=px;W=px;render()}};
+/* W = lcd 전체를 기기 픽셀로 잰 크기(그림은 lcdV에 보이는 부분만 그려요, view.js vwSync) */
+const fit=()=>{const rc=lcd.getBoundingClientRect(),px=Math.max(64,Math.round(rc.width*(window.devicePixelRatio||1)));if(px!==W){W=px}render()};
 const ro=new ResizeObserver(fit);ro.observe(lcd);
 /* 보기 확대·축소: zoom 1 = 보기 창에 꼭 맞는 크기. 휠은 마우스 위치를 기준으로 확대·축소, Shift+휠은 그대로 스크롤. */
 const vport=$('vport');let zoom=1;
+/* 가장 크게: 칸 하나가 화면에서 32픽셀쯤 될 때까지(큰 캔버스는 16배보다 더 확대해요) */
+const zMax=()=>Math.max(16,Math.ceil(32*N/fitPx()));
+let vwRaf=0;vport.addEventListener('scroll',()=>{if(vwRaf)return;vwRaf=requestAnimationFrame(()=>{vwRaf=0;render()})},{passive:true});
 const fitPx=()=>Math.max(120,Math.min(vport.clientWidth,vport.clientHeight)-26);
-function setZoom(z,cx,cy){const old=lcd.getBoundingClientRect(),vr=vport.getBoundingClientRect();z=clamp(z,.25,16);
+function setZoom(z,cx,cy){const old=lcd.getBoundingClientRect(),vr=vport.getBoundingClientRect();z=clamp(z,.25,zMax());
  const ax=cx==null?vr.left+vr.width/2:cx,ay=cy==null?vr.top+vr.height/2:cy,fx=(ax-old.left)/old.width,fy=(ay-old.top)/old.height;
  zoom=z;const sz=Math.round(fitPx()*zoom);lcd.style.width=lcd.style.height=sz+'px';$('zV').textContent=Math.round(zoom*100)+'%';
  const nw=lcd.getBoundingClientRect();vport.scrollLeft+=nw.left+fx*nw.width-ax;vport.scrollTop+=nw.top+fy*nw.height-ay;fit()}
