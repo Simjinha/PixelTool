@@ -1,11 +1,15 @@
 //! 화면과 입력: 위 메뉴·도구 옵션 줄 / 왼쪽 도구 상자 / 가운데 캔버스 / 오른쪽 패널(미리보기·색·레이어) / 아래 상태 줄.
 
 use crate::color::{self, Px, CLEAR};
+use crate::doc::Role;
 use crate::doc::{self, Document, Floating, Selection, MAX_H, MAX_W, PROJECT_EXT};
 use crate::ops::{self, Pattern};
 use egui::{Color32, Key, PointerButton, Pos2, Rect, Sense, Stroke, StrokeKind, TextureHandle, TextureOptions, Vec2};
 use std::collections::HashSet;
 use std::path::PathBuf;
+
+mod conv_ui;
+use conv_ui::Import;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tool {
@@ -166,6 +170,7 @@ enum Dialog {
     Resize { w: usize, h: usize, ax: usize, ay: usize },
     Scale { w: usize, h: usize, keep: bool },
     Export { scale: usize },
+    Import(Box<Import>),
     Quit,
 }
 
@@ -286,14 +291,7 @@ impl DotApp {
                 Err(e) => self.status = e,
             }
         } else {
-            match doc::load_image(p) {
-                Ok((w, h, px)) => {
-                    let name = p.file_stem().and_then(|s| s.to_str()).unwrap_or("그림").to_string();
-                    self.status = format!("이미지를 열었어요: {name} ({w}×{h})");
-                    self.replace_doc(Document::from_pixels(w, h, px, &name), None);
-                }
-                Err(e) => self.status = e,
-            }
+            self.begin_import(p);
         }
     }
 
@@ -1550,6 +1548,14 @@ impl DotApp {
                     l.visible = !l.visible;
                     changed = true;
                 }
+                if l.role == Role::Outline {
+                    ui.add_enabled(
+                        false,
+                        egui::Button::new(format!("{} (자동)", l.name)).min_size(Vec2::new(150.0, 0.0)),
+                    )
+                    .on_disabled_hover_text("외곽선 설정으로 자동으로 생겨요. '외곽선을 그림에 합치기'로 굳힐 수 있어요.");
+                    return;
+                }
                 let resp = ui.add(egui::Button::new(&l.name).selected(active).min_size(Vec2::new(150.0, 0.0)));
                 if resp.clicked() && !active {
                     self.doc.commit_floating();
@@ -1761,6 +1767,11 @@ impl DotApp {
                         });
                     });
             }
+            Dialog::Import(imp) => {
+                if self.import_window(ctx, imp) {
+                    close = true;
+                }
+            }
             Dialog::Quit => {
                 egui::Modal::new(egui::Id::unique("quit")).show(ctx, |ui| {
                     ui.heading("저장하지 않은 그림이 있어요");
@@ -1835,6 +1846,9 @@ impl eframe::App for DotApp {
         if matches!(self.dialog, Dialog::None) {
             self.shortcuts(&ctx);
         }
+        if self.doc.outline_dirty && self.drag.is_none() {
+            self.doc.refresh_outline();
+        }
 
         let name = self
             .path
@@ -1890,6 +1904,10 @@ impl eframe::App for DotApp {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 self.preview(ui);
                 ui.separator();
+                let has_src = self.doc.source.is_some();
+                egui::CollapsingHeader::new("이미지 변환")
+                    .default_open(has_src)
+                    .show(ui, |ui| self.convert_panel(ui));
                 egui::CollapsingHeader::new("색")
                     .default_open(true)
                     .show(ui, |ui| self.color_panel(ui));

@@ -1,6 +1,7 @@
 //! 그림 문서: 레이어, 되돌리기 기록, 선택 영역, 파일 저장·불러오기.
 
 use crate::color::{over, Px, CLEAR};
+use crate::convert::{self, ConvInfo, ConvSettings, Src};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -18,6 +19,19 @@ pub struct Layer {
     pub alpha_lock: bool,
     /// 칸 색. Arc라서 되돌리기 기록은 바뀐 레이어만 복사해요.
     pub px: Arc<Vec<Px>>,
+    pub role: Role,
+    /// 바탕 레이어: 마지막 변환 결과(손본 칸 = px와 다른 칸)
+    pub conv_base: Option<Arc<Vec<Px>>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum Role {
+    #[default]
+    Normal,
+    /// 이미지 변환 결과 + 손본 칸
+    Base,
+    /// 자동 외곽선(늘 맨 위, 직접 고칠 수 없음)
+    Outline,
 }
 
 impl Layer {
@@ -28,6 +42,8 @@ impl Layer {
             opacity: 1.0,
             alpha_lock: false,
             px: Arc::new(vec![CLEAR; w * h]),
+            role: Role::Normal,
+            conv_base: None,
         }
     }
 }
@@ -39,6 +55,8 @@ pub struct Snapshot {
     h: usize,
     layers: Vec<Layer>,
     active: usize,
+    conv: ConvSettings,
+    source: Option<Arc<Src>>,
 }
 
 /// 선택 영역: 칸마다 골랐는지(자유 모양).
@@ -102,6 +120,15 @@ pub struct Document {
     pub changed: bool,
     /// 붓질처럼 일부만 바뀌었을 때 바뀐 칸 상자 [x0, y0, x1, y1]
     pub region: Option<[usize; 4]>,
+    /// 이미지 변환 설정과 원본
+    pub conv: ConvSettings,
+    pub source: Option<Arc<Src>>,
+    pub source_name: String,
+    pub conv_info: ConvInfo,
+    /// 외곽선 레이어를 다시 만들어야 하는지(붓질이 끝난 뒤 만들어요)
+    pub outline_dirty: bool,
+    /// 같은 이름의 되돌리기 기록을 이어 붙여도 되는지(변환 설정 막대를 끄는 동안)
+    merge_label: Option<String>,
 }
 
 impl Document {
@@ -119,14 +146,13 @@ impl Document {
             dirty: false,
             changed: true,
             region: None,
+            conv: ConvSettings::default(),
+            source: None,
+            source_name: String::new(),
+            conv_info: ConvInfo::default(),
+            outline_dirty: false,
+            merge_label: None,
         }
-    }
-
-    pub fn from_pixels(w: usize, h: usize, px: Vec<Px>, name: &str) -> Self {
-        let mut d = Self::new(w, h);
-        d.layers[0].name = name.to_string();
-        d.layers[0].px = Arc::new(px);
-        d
     }
 
     fn snap(&self, label: &str) -> Snapshot {
@@ -136,6 +162,8 @@ impl Document {
             h: self.h,
             layers: self.layers.clone(),
             active: self.active,
+            conv: self.conv.clone(),
+            source: self.source.clone(),
         }
     }
 
@@ -144,14 +172,20 @@ impl Document {
         self.h = s.h;
         self.layers = s.layers;
         self.active = s.active.min(self.layers.len() - 1);
+        self.conv = s.conv;
+        self.source = s.source;
+        self.merge_label = None;
         self.sel = None;
         self.floating = None;
         self.changed = true;
         self.dirty = true;
+        self.outline_dirty = true;
     }
 
     /// 고치기 전에 불러요. 지금 상태를 되돌리기 기록에 남겨요.
     pub fn checkpoint(&mut self, label: &str) {
+        self.merge_label = None;
+        self.outline_dirty = true;
         self.undo.push(self.snap(label));
         if self.undo.len() > 200 {
             self.undo.remove(0);
@@ -159,6 +193,18 @@ impl Document {
         self.redo.clear();
         self.dirty = true;
         self.changed = true;
+    }
+
+    /// 막대를 끄는 동안처럼 이어지는 같은 동작은 되돌리기 한 번으로 묶어요.
+    pub fn checkpoint_merged(&mut self, label: &str) {
+        if self.merge_label.as_deref() == Some(label) && self.undo.last().is_some_and(|s| s.label == label) {
+            self.dirty = true;
+            self.changed = true;
+            self.outline_dirty = true;
+            return;
+        }
+        self.checkpoint(label);
+        self.merge_label = Some(label.to_string());
     }
 
     pub fn undo(&mut self) -> bool {
@@ -276,6 +322,169 @@ impl Document {
             }
         }
         out
+    }
+
+    // ---------- 이미지 변환 ----------
+    /// 바탕 레이어 번호(없으면 맨 아래에 만들어요)
+    pub fn base_index(&mut self) -> usize {
+        if let Some(i) = self.layers.iter().position(|l| l.role == Role::Base) {
+            return i;
+        }
+        let mut l = Layer::new("바탕(변환)", self.w, self.h);
+        l.role = Role::Base;
+        self.layers.insert(0, l);
+        self.active += 1;
+        0
+    }
+
+    /// 지금 설정으로 원본을 다시 변환해 바탕 레이어에 넣어요. 손본 칸(지난 변환과 다른 칸)은 그대로 둬요.
+    pub fn run_conversion(&mut self) {
+        let Some(src) = self.source.clone() else { return };
+        let (out, info) = convert::convert(&self.conv, &src, self.w, self.h);
+        self.conv_info = info;
+        let bi = self.base_index();
+        let l = &mut self.layers[bi];
+        let mut px = out.clone();
+        if let Some(old) = &l.conv_base {
+            if old.len() == px.len() && l.px.len() == px.len() {
+                for (i, (cur, was)) in l.px.iter().zip(old.iter()).enumerate() {
+                    if cur != was {
+                        px[i] = *cur;
+                    }
+                }
+            }
+        } else if l.px.iter().any(|p| p[3] != 0) && l.px.len() == px.len() {
+            // 변환 전에 그린 칸은 손본 칸으로 남겨요
+            for (i, cur) in l.px.iter().enumerate() {
+                if cur[3] != 0 {
+                    px[i] = *cur;
+                }
+            }
+        }
+        l.px = Arc::new(px);
+        l.conv_base = Some(Arc::new(out));
+        self.changed = true;
+        self.outline_dirty = true;
+    }
+
+    /// 바탕 레이어의 손본 칸을 지우고 변환 결과로 되돌려요.
+    pub fn clear_edits(&mut self) {
+        let Some(bi) = self.layers.iter().position(|l| l.role == Role::Base) else {
+            return;
+        };
+        let Some(cb) = self.layers[bi].conv_base.clone() else { return };
+        self.checkpoint("손본 칸 지우기");
+        self.layers[bi].px = cb;
+    }
+
+    /// 바탕 레이어의 손본 칸 수
+    pub fn edit_count(&self) -> usize {
+        self.layers
+            .iter()
+            .find(|l| l.role == Role::Base)
+            .and_then(|l| {
+                l.conv_base
+                    .as_ref()
+                    .map(|cb| l.px.iter().zip(cb.iter()).filter(|(a, b)| a != b).count())
+            })
+            .unwrap_or(0)
+    }
+
+    /// 외곽선 레이어를 지금 보이는 그림(외곽선 빼고)으로 다시 만들어요.
+    pub fn refresh_outline(&mut self) {
+        self.outline_dirty = false;
+        let oi = self.layers.iter().position(|l| l.role == Role::Outline);
+        if self.conv.outline == "none" {
+            if let Some(oi) = oi {
+                self.layers.remove(oi);
+                if self.active >= oi && self.active > 0 {
+                    self.active -= 1;
+                }
+                self.active = self.active.min(self.layers.len() - 1);
+                self.changed = true;
+            }
+            return;
+        }
+        let pic = self.composite_without_outline();
+        let n = self.w.max(self.h);
+        let mut grid = vec![0u8; n * n * 4];
+        for y in 0..self.h {
+            for x in 0..self.w {
+                let o = (y * n + x) * 4;
+                grid[o..o + 4].copy_from_slice(&pic[y * self.w + x]);
+            }
+        }
+        let cells = convert::outline_cells(&self.conv, &grid, n);
+        let mut px = vec![CLEAR; self.w * self.h];
+        for (i, c) in cells {
+            let (x, y) = (i % n, i / n);
+            if x < self.w && y < self.h {
+                px[y * self.w + x] = c;
+            }
+        }
+        let oi = match oi {
+            Some(i) => i,
+            None => {
+                let mut l = Layer::new("외곽선", self.w, self.h);
+                l.role = Role::Outline;
+                self.layers.push(l);
+                self.layers.len() - 1
+            }
+        };
+        // 늘 맨 위
+        let last = self.layers.len() - 1;
+        if oi != last {
+            let l = self.layers.remove(oi);
+            self.layers.push(l);
+            if self.active > oi {
+                self.active -= 1;
+            }
+        }
+        if self.active == last && self.layers.len() > 1 {
+            self.active = last - 1;
+        }
+        let l = self.layers.last_mut().unwrap();
+        if *l.px != px {
+            l.px = Arc::new(px);
+            self.changed = true;
+        }
+    }
+
+    pub fn composite_without_outline(&self) -> Vec<Px> {
+        let mut out = vec![CLEAR; self.w * self.h];
+        for l in &self.layers {
+            if !l.visible || l.opacity <= 0.0 || l.role == Role::Outline {
+                continue;
+            }
+            for (o, p) in out.iter_mut().zip(l.px.iter()) {
+                if p[3] != 0 {
+                    *o = if o[3] == 0 && l.opacity >= 1.0 {
+                        *p
+                    } else {
+                        over(*o, *p, l.opacity)
+                    };
+                }
+            }
+        }
+        out
+    }
+
+    /// 외곽선 레이어를 고른 레이어에 찍고 외곽선 설정을 '없음'으로(그림에 합치기)
+    pub fn bake_outline(&mut self) {
+        let Some(oi) = self.layers.iter().position(|l| l.role == Role::Outline) else {
+            return;
+        };
+        self.commit_floating();
+        self.checkpoint("외곽선 그림에 합치기");
+        let ol = self.layers.remove(oi);
+        self.active = self.active.min(self.layers.len() - 1);
+        let px = Arc::make_mut(&mut self.layers[self.active].px);
+        for (o, p) in px.iter_mut().zip(ol.px.iter()) {
+            if p[3] != 0 {
+                *o = *p;
+            }
+        }
+        self.conv.outline = "none".into();
     }
 
     // ---------- 레이어 ----------
@@ -595,6 +804,10 @@ struct LayerFile {
     alpha_lock: bool,
     /// RGBA 칸 색을 base64로
     rgba: String,
+    #[serde(default)]
+    role: Role,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    conv_base: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -607,6 +820,13 @@ pub struct ProjectFile {
     layers: Vec<LayerFile>,
     #[serde(default)]
     pub palette: Vec<String>,
+    #[serde(default)]
+    conv: ConvSettings,
+    /// 원본 이미지(PNG, base64)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    source: Option<String>,
+    #[serde(default)]
+    source_name: String,
 }
 
 pub const PROJECT_EXT: &str = "dotpj";
@@ -629,9 +849,21 @@ impl Document {
                     opacity: l.opacity,
                     alpha_lock: l.alpha_lock,
                     rgba: b64.encode(l.px.iter().flatten().copied().collect::<Vec<u8>>()),
+                    role: l.role,
+                    conv_base: l
+                        .conv_base
+                        .as_ref()
+                        .map(|c| b64.encode(c.iter().flatten().copied().collect::<Vec<u8>>())),
                 })
                 .collect(),
             palette: palette.iter().map(|c| crate::color::hex(*c)).collect(),
+            conv: self.conv.clone(),
+            source: self
+                .source
+                .as_ref()
+                .and_then(|s| encode_png(s.w, s.h, &s.data).ok())
+                .map(|b| b64.encode(b)),
+            source_name: self.source_name.clone(),
         }
     }
 
@@ -648,18 +880,32 @@ impl Document {
                 return Err(format!("레이어 '{}'의 칸 수가 맞지 않아요", lf.name));
             }
             let px = raw.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect();
-            d.layers.push(Layer {
-                name: lf.name.clone(),
-                visible: lf.visible,
-                opacity: lf.opacity.clamp(0.0, 1.0),
-                alpha_lock: lf.alpha_lock,
-                px: Arc::new(px),
-            });
+            let conv_base = lf
+                .conv_base
+                .as_ref()
+                .and_then(|c| b64.decode(c).ok())
+                .filter(|r| r.len() == p.w * p.h * 4);
+            let mut l = Layer::new(lf.name.clone(), 0, 0);
+            l.visible = lf.visible;
+            l.opacity = lf.opacity.clamp(0.0, 1.0);
+            l.alpha_lock = lf.alpha_lock;
+            l.px = Arc::new(px);
+            l.role = lf.role;
+            l.conv_base = conv_base.map(|r| Arc::new(r.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect()));
+            d.layers.push(l);
         }
         if d.layers.is_empty() {
             d.layers.push(Layer::new("레이어 1", p.w, p.h));
         }
         d.active = p.active.min(d.layers.len() - 1);
+        d.conv = p.conv.clone();
+        d.source_name = p.source_name.clone();
+        d.source = p
+            .source
+            .as_ref()
+            .and_then(|s| b64.decode(s).ok())
+            .and_then(|b| decode_src(&b).ok())
+            .map(Arc::new);
         Ok(d)
     }
 
@@ -689,6 +935,34 @@ impl Document {
         }
         image::save_buffer(path, &buf, ow as u32, oh as u32, image::ExtendedColorType::Rgba8).map_err(|e| e.to_string())
     }
+}
+
+pub fn encode_png(w: usize, h: usize, rgba: &[u8]) -> Result<Vec<u8>, String> {
+    let mut buf = std::io::Cursor::new(Vec::new());
+    image::write_buffer_with_format(
+        &mut buf,
+        rgba,
+        w as u32,
+        h as u32,
+        image::ExtendedColorType::Rgba8,
+        image::ImageFormat::Png,
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(buf.into_inner())
+}
+
+pub fn decode_src(bytes: &[u8]) -> Result<Src, String> {
+    let img = image::load_from_memory(bytes).map_err(|e| e.to_string())?.to_rgba8();
+    Ok(Src {
+        w: img.width() as usize,
+        h: img.height() as usize,
+        data: img.into_raw(),
+    })
+}
+
+pub fn load_src(path: &std::path::Path) -> Result<Src, String> {
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    decode_src(&bytes).map_err(|e| format!("이미지를 열지 못했어요: {e}"))
 }
 
 /// 이미지 파일을 칸 색으로 읽어요. 너무 크면 한도 안으로 가까운 점만 골라 줄여요.
