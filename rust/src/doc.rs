@@ -1,7 +1,8 @@
 //! 그림 문서: 레이어, 되돌리기 기록, 선택 영역, 파일 저장·불러오기.
 
-use crate::color::{over, Px, CLEAR};
+use crate::color::{Px, CLEAR};
 use crate::convert::{self, ConvInfo, ConvSettings, Src};
+use crate::layers::{self, Area, Blend, Group, LayerView, Modifier};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -22,6 +23,14 @@ pub struct Layer {
     pub role: Role,
     /// 바탕 레이어: 마지막 변환 결과(손본 칸 = px와 다른 칸)
     pub conv_base: Option<Arc<Vec<Px>>>,
+    pub blend: Blend,
+    /// 아래 모양 안에만(바로 아래 보통 레이어에 칠한 칸 안에서만 보여요)
+    pub clip: bool,
+    /// 가리개: 가린 칸(칸은 지우지 않아요)
+    pub mask: Option<Arc<Vec<bool>>>,
+    /// 묶음 번호
+    pub group: Option<u32>,
+    pub mods: Vec<Modifier>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -44,7 +53,16 @@ impl Layer {
             px: Arc::new(vec![CLEAR; w * h]),
             role: Role::Normal,
             conv_base: None,
+            blend: Blend::Normal,
+            clip: false,
+            mask: None,
+            group: None,
+            mods: vec![],
         }
+    }
+
+    pub fn mask_count(&self) -> usize {
+        self.mask.as_ref().map_or(0, |m| m.iter().filter(|b| **b).count())
     }
 }
 
@@ -57,6 +75,7 @@ pub struct Snapshot {
     active: usize,
     conv: ConvSettings,
     source: Option<Arc<Src>>,
+    groups: Vec<Group>,
 }
 
 /// 선택 영역: 칸마다 골랐는지(자유 모양).
@@ -129,6 +148,11 @@ pub struct Document {
     pub outline_dirty: bool,
     /// 같은 이름의 되돌리기 기록을 이어 붙여도 되는지(변환 설정 막대를 끄는 동안)
     merge_label: Option<String>,
+    pub groups: Vec<Group>,
+    /// 저장한 명암 줄(작업마다)
+    pub ramps: Vec<Vec<Px>>,
+    /// 보호 칸: 칸 번호 → 보호할 때 색(자동 색 처리에서 그대로 둬요)
+    pub protect: std::collections::HashMap<usize, Px>,
 }
 
 impl Document {
@@ -152,6 +176,9 @@ impl Document {
             conv_info: ConvInfo::default(),
             outline_dirty: false,
             merge_label: None,
+            groups: vec![],
+            ramps: vec![],
+            protect: Default::default(),
         }
     }
 
@@ -164,6 +191,7 @@ impl Document {
             active: self.active,
             conv: self.conv.clone(),
             source: self.source.clone(),
+            groups: self.groups.clone(),
         }
     }
 
@@ -174,6 +202,7 @@ impl Document {
         self.active = s.active.min(self.layers.len() - 1);
         self.conv = s.conv;
         self.source = s.source;
+        self.groups = s.groups;
         self.merge_label = None;
         self.sel = None;
         self.floating = None;
@@ -236,6 +265,10 @@ impl Document {
         (x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h).then(|| y as usize * self.w + x as usize)
     }
 
+    pub fn is_protected(&self, i: usize) -> bool {
+        self.protect.contains_key(&i)
+    }
+
     pub fn in_sel(&self, i: usize) -> bool {
         self.sel.as_ref().is_none_or(|s| s.mask[i])
     }
@@ -283,45 +316,7 @@ impl Document {
 
     /// 상자 [x0..=x1, y0..=y1] 안만 합친 그림(가로 x1-x0+1칸씩 줄 순서)
     pub fn composite_rect(&self, x0: usize, y0: usize, x1: usize, y1: usize) -> Vec<Px> {
-        let rw = x1 - x0 + 1;
-        let rh = y1 - y0 + 1;
-        let mut out = vec![CLEAR; rw * rh];
-        for (li, l) in self.layers.iter().enumerate() {
-            if !l.visible || l.opacity <= 0.0 {
-                continue;
-            }
-            for y in 0..rh {
-                let row = &l.px[(y0 + y) * self.w + x0..(y0 + y) * self.w + x0 + rw];
-                for (o, p) in out[y * rw..(y + 1) * rw].iter_mut().zip(row) {
-                    if p[3] != 0 {
-                        *o = if o[3] == 0 && l.opacity >= 1.0 {
-                            *p
-                        } else {
-                            over(*o, *p, l.opacity)
-                        };
-                    }
-                }
-            }
-            if li == self.active {
-                if let Some(f) = &self.floating {
-                    for fy in 0..f.h {
-                        for fx in 0..f.w {
-                            let p = f.px[fy * f.w + fx];
-                            if p[3] == 0 {
-                                continue;
-                            }
-                            let (tx, ty) = (f.x + fx as i32, f.y + fy as i32);
-                            if tx < x0 as i32 || ty < y0 as i32 || tx > x1 as i32 || ty > y1 as i32 {
-                                continue;
-                            }
-                            let i = (ty as usize - y0) * rw + tx as usize - x0;
-                            out[i] = over(out[i], p, l.opacity);
-                        }
-                    }
-                }
-            }
-        }
-        out
+        self.composite_with(x0, y0, x1, y1, false)
     }
 
     // ---------- 이미지 변환 ----------
@@ -451,22 +446,67 @@ impl Document {
     }
 
     pub fn composite_without_outline(&self) -> Vec<Px> {
-        let mut out = vec![CLEAR; self.w * self.h];
-        for l in &self.layers {
-            if !l.visible || l.opacity <= 0.0 || l.role == Role::Outline {
-                continue;
+        self.composite_with(0, 0, self.w - 1, self.h - 1, true)
+    }
+
+    fn views(&self, skip_auto: bool) -> Vec<LayerView<'_>> {
+        self.layers
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| !(skip_auto && l.role == Role::Outline))
+            .map(|(i, l)| LayerView {
+                px: &l.px,
+                visible: l.visible,
+                opacity: l.opacity as f64,
+                blend: l.blend,
+                clip: l.clip,
+                mask: l.mask.as_ref().map(|m| m.as_slice()),
+                group: l.group,
+                mods: &l.mods,
+                floating: if i == self.active {
+                    self.floating.as_ref().map(|f| (f.w, f.h, f.px.as_slice(), f.x, f.y))
+                } else {
+                    None
+                },
+                auto: l.role == Role::Outline,
+            })
+            .collect()
+    }
+
+    fn composite_with(&self, x0: usize, y0: usize, x1: usize, y1: usize, skip_auto: bool) -> Vec<Px> {
+        let views = self.views(skip_auto);
+        if layers::needs_full(&views, &self.groups) && (x0, y0, x1, y1) != (0, 0, self.w - 1, self.h - 1) {
+            let full = layers::composite(
+                &views,
+                &self.groups,
+                &Area {
+                    x0: 0,
+                    y0: 0,
+                    rw: self.w,
+                    rh: self.h,
+                    w: self.w,
+                    h: self.h,
+                },
+            );
+            let rw = x1 - x0 + 1;
+            let mut out = Vec::with_capacity(rw * (y1 - y0 + 1));
+            for y in y0..=y1 {
+                out.extend_from_slice(&full[y * self.w + x0..y * self.w + x0 + rw]);
             }
-            for (o, p) in out.iter_mut().zip(l.px.iter()) {
-                if p[3] != 0 {
-                    *o = if o[3] == 0 && l.opacity >= 1.0 {
-                        *p
-                    } else {
-                        over(*o, *p, l.opacity)
-                    };
-                }
-            }
+            return out;
         }
-        out
+        layers::composite(
+            &views,
+            &self.groups,
+            &Area {
+                x0,
+                y0,
+                rw: x1 - x0 + 1,
+                rh: y1 - y0 + 1,
+                w: self.w,
+                h: self.h,
+            },
+        )
     }
 
     /// 외곽선 레이어를 고른 레이어에 찍고 외곽선 설정을 '없음'으로(그림에 합치기)
@@ -530,16 +570,151 @@ impl Document {
         }
         self.commit_floating();
         self.checkpoint("아래로 합치기");
-        let top = self.layers.remove(self.active);
-        self.active -= 1;
-        let below = &mut self.layers[self.active];
-        let px = Arc::make_mut(&mut below.px);
-        if top.visible {
-            for (o, p) in px.iter_mut().zip(top.px.iter()) {
-                if p[3] != 0 {
-                    *o = over(*o, *p, top.opacity);
-                }
+        // 두 장만 합친 모습(섞는 방식·불투명도·가리개·모디파이어 반영)을 아래 레이어에 굽어요
+        let a = self.active;
+        let mut below = self.layers[a - 1].clone();
+        below.visible = true;
+        below.group = None;
+        let mut top = self.layers[a].clone();
+        top.group = None;
+        let pair = [below.clone(), top];
+        let views: Vec<LayerView> = pair
+            .iter()
+            .map(|l| LayerView {
+                px: &l.px,
+                visible: l.visible,
+                opacity: l.opacity as f64,
+                blend: l.blend,
+                clip: l.clip,
+                mask: l.mask.as_ref().map(|m| m.as_slice()),
+                group: None,
+                mods: &l.mods,
+                floating: None,
+                auto: false,
+            })
+            .collect();
+        let px = layers::composite(
+            &views,
+            &[],
+            &Area {
+                x0: 0,
+                y0: 0,
+                rw: self.w,
+                rh: self.h,
+                w: self.w,
+                h: self.h,
+            },
+        );
+        self.layers.remove(a);
+        self.active = a - 1;
+        let l = &mut self.layers[a - 1];
+        l.px = Arc::new(px);
+        l.mods.clear();
+        l.mask = None;
+        l.opacity = 1.0;
+        l.blend = Blend::Normal;
+    }
+
+    // ---------- 묶음 · 가리개 · 모디파이어 ----------
+    /// 고른 레이어를 바로 아래 레이어와 묶어요.
+    pub fn group_with_below(&mut self) {
+        let a = self.active;
+        if a == 0 || self.layers[a - 1].role == Role::Outline {
+            return;
+        }
+        self.checkpoint("묶기");
+        let g = match self.layers[a - 1].group.or(self.layers[a].group) {
+            Some(g) => g,
+            None => {
+                let id = self.groups.iter().map(|g| g.id).max().unwrap_or(0) + 1;
+                self.groups.push(Group {
+                    id,
+                    name: format!("묶음 {}", self.groups.len() + 1),
+                    visible: true,
+                    mods: vec![],
+                });
+                id
             }
+        };
+        self.layers[a].group = Some(g);
+        self.layers[a - 1].group = Some(g);
+    }
+
+    pub fn ungroup(&mut self) {
+        let a = self.active;
+        let Some(g) = self.layers[a].group else { return };
+        self.checkpoint("묶음 풀기");
+        self.layers[a].group = None;
+        if !self.layers.iter().any(|l| l.group == Some(g)) {
+            self.groups.retain(|x| x.id != g);
+        }
+    }
+
+    pub fn ungroup_all(&mut self, g: u32) {
+        self.checkpoint("묶음 풀기");
+        for l in &mut self.layers {
+            if l.group == Some(g) {
+                l.group = None;
+            }
+        }
+        self.groups.retain(|x| x.id != g);
+    }
+
+    /// 가리개 편집: 가리기(true) / 다시 보이기(false)
+    pub fn set_mask(&mut self, x: i32, y: i32, hide: bool) {
+        let Some(i) = self.idx(x, y) else { return };
+        if !self.in_sel(i) {
+            return;
+        }
+        let n = self.w * self.h;
+        let l = &mut self.layers[self.active];
+        let m = Arc::make_mut(l.mask.get_or_insert_with(|| Arc::new(vec![false; n])));
+        m[i] = hide;
+        self.changed = true;
+    }
+
+    pub fn mask_clear(&mut self) {
+        if self.layers[self.active].mask.is_none() {
+            return;
+        }
+        self.checkpoint("가리기 지우기");
+        self.layers[self.active].mask = None;
+    }
+
+    /// 가린 칸을 정말 지우고 가리개를 비워요.
+    pub fn mask_apply(&mut self) {
+        let Some(m) = self.layers[self.active].mask.clone() else { return };
+        self.checkpoint("가리기 적용");
+        let px = self.active_px();
+        for (i, h) in m.iter().enumerate() {
+            if *h {
+                px[i] = CLEAR;
+            }
+        }
+        self.layers[self.active].mask = None;
+    }
+
+    /// 지금 모디파이어 결과를 고른 레이어에 굽고 모디파이어를 비워요.
+    pub fn bake_mods(&mut self) {
+        let a = self.active;
+        if !layers::mods_on(&self.layers[a].mods) {
+            return;
+        }
+        self.checkpoint("모디파이어 굽기");
+        let l = &self.layers[a];
+        let mut buf: Vec<Px> =
+            l.px.iter()
+                .enumerate()
+                .map(|(i, p)| if l.mask.as_ref().is_some_and(|m| m[i]) { CLEAR } else { *p })
+                .collect();
+        layers::apply_mods(&mut buf, self.w, self.h, &l.mods);
+        let op = layers::mod_opacity(&l.mods);
+        let l = &mut self.layers[a];
+        l.px = Arc::new(buf);
+        l.mask = None;
+        l.mods.clear();
+        if op < 1.0 {
+            l.opacity = (l.opacity as f64 * op) as f32;
         }
     }
 
@@ -737,25 +912,40 @@ impl Document {
         self.checkpoint("캔버스 크기");
         let ox = (nw as i64 - self.w as i64) * ax as i64 / 2;
         let oy = (nh as i64 - self.h as i64) * ay as i64 / 2;
-        for l in &mut self.layers {
-            let mut px = vec![CLEAR; nw * nh];
-            for y in 0..self.h {
-                let ty = y as i64 + oy;
-                if ty < 0 || ty >= nh as i64 {
-                    continue;
-                }
-                for x in 0..self.w {
-                    let tx = x as i64 + ox;
-                    if tx >= 0 && tx < nw as i64 {
-                        px[ty as usize * nw + tx as usize] = l.px[y * self.w + x];
+        let (w, h) = (self.w, self.h);
+        let map = |x: usize, y: usize| -> Option<usize> {
+            let (sx, sy) = (x as i64 - ox, y as i64 - oy);
+            (sx >= 0 && sy >= 0 && sx < w as i64 && sy < h as i64).then(|| sy as usize * w + sx as usize)
+        };
+        self.remap_all(nw, nh, map);
+    }
+
+    /// 모든 레이어(가리개·변환 결과 포함)를 새 크기로 옮겨요. map(x, y) = 예전 칸 번호
+    fn remap_all(&mut self, nw: usize, nh: usize, map: impl Fn(usize, usize) -> Option<usize>) {
+        fn rm<T: Copy>(src: &[T], nw: usize, nh: usize, empty: T, map: &dyn Fn(usize, usize) -> Option<usize>) -> Vec<T> {
+            let mut out = vec![empty; nw * nh];
+            for y in 0..nh {
+                for x in 0..nw {
+                    if let Some(i) = map(x, y) {
+                        out[y * nw + x] = src[i];
                     }
                 }
             }
-            l.px = Arc::new(px);
+            out
+        }
+        for l in &mut self.layers {
+            l.px = Arc::new(rm(&l.px, nw, nh, CLEAR, &map));
+            if let Some(cb) = &l.conv_base {
+                l.conv_base = Some(Arc::new(rm(cb, nw, nh, CLEAR, &map)));
+            }
+            if let Some(m) = &l.mask {
+                l.mask = Some(Arc::new(rm(m, nw, nh, false, &map)));
+            }
         }
         self.w = nw;
         self.h = nh;
         self.sel = None;
+        self.changed = true;
     }
 
     /// 그림 크기를 정수 배로 키우거나 줄이기(가까운 칸, 새 색 없음)
@@ -763,19 +953,8 @@ impl Document {
         let (nw, nh) = (nw.clamp(1, MAX_W), nh.clamp(1, MAX_H));
         self.commit_floating();
         self.checkpoint("그림 크기");
-        for l in &mut self.layers {
-            let mut px = vec![CLEAR; nw * nh];
-            for y in 0..nh {
-                let sy = y * self.h / nh;
-                for x in 0..nw {
-                    px[y * nw + x] = l.px[sy * self.w + x * self.w / nw];
-                }
-            }
-            l.px = Arc::new(px);
-        }
-        self.w = nw;
-        self.h = nh;
-        self.sel = None;
+        let (w, h) = (self.w, self.h);
+        self.remap_all(nw, nh, |x, y| Some((y * h / nh) * w + x * w / nw));
     }
 
     /// 그림에 쓴 색(많이 쓴 순)
@@ -808,6 +987,17 @@ struct LayerFile {
     role: Role,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     conv_base: Option<String>,
+    #[serde(default)]
+    blend: Blend,
+    #[serde(default)]
+    clip: bool,
+    /// 가린 칸 번호들
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    mask: Vec<u32>,
+    #[serde(default)]
+    group: Option<u32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    mods: Vec<Modifier>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -827,6 +1017,10 @@ pub struct ProjectFile {
     source: Option<String>,
     #[serde(default)]
     source_name: String,
+    #[serde(default)]
+    groups: Vec<Group>,
+    #[serde(default)]
+    ramps: Vec<Vec<String>>,
 }
 
 pub const PROJECT_EXT: &str = "dotpj";
@@ -854,6 +1048,15 @@ impl Document {
                         .conv_base
                         .as_ref()
                         .map(|c| b64.encode(c.iter().flatten().copied().collect::<Vec<u8>>())),
+                    blend: l.blend,
+                    clip: l.clip,
+                    mask: l
+                        .mask
+                        .as_ref()
+                        .map(|m| m.iter().enumerate().filter(|(_, b)| **b).map(|(i, _)| i as u32).collect())
+                        .unwrap_or_default(),
+                    group: l.group,
+                    mods: l.mods.clone(),
                 })
                 .collect(),
             palette: palette.iter().map(|c| crate::color::hex(*c)).collect(),
@@ -864,6 +1067,12 @@ impl Document {
                 .and_then(|s| encode_png(s.w, s.h, &s.data).ok())
                 .map(|b| b64.encode(b)),
             source_name: self.source_name.clone(),
+            groups: self.groups.clone(),
+            ramps: self
+                .ramps
+                .iter()
+                .map(|r| r.iter().map(|c| crate::color::hex(*c)).collect())
+                .collect(),
         }
     }
 
@@ -892,6 +1101,19 @@ impl Document {
             l.px = Arc::new(px);
             l.role = lf.role;
             l.conv_base = conv_base.map(|r| Arc::new(r.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect()));
+            l.blend = lf.blend;
+            l.clip = lf.clip;
+            if !lf.mask.is_empty() {
+                let mut m = vec![false; p.w * p.h];
+                for &i in &lf.mask {
+                    if let Some(b) = m.get_mut(i as usize) {
+                        *b = true;
+                    }
+                }
+                l.mask = Some(Arc::new(m));
+            }
+            l.group = lf.group;
+            l.mods = lf.mods.clone();
             d.layers.push(l);
         }
         if d.layers.is_empty() {
@@ -900,6 +1122,12 @@ impl Document {
         d.active = p.active.min(d.layers.len() - 1);
         d.conv = p.conv.clone();
         d.source_name = p.source_name.clone();
+        d.groups = p.groups.clone();
+        d.ramps = p
+            .ramps
+            .iter()
+            .map(|r| r.iter().filter_map(|h| crate::color::unhex(h)).collect())
+            .collect();
         d.source = p
             .source
             .as_ref()

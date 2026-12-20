@@ -8,7 +8,9 @@ use egui::{Color32, Key, PointerButton, Pos2, Rect, Sense, Stroke, StrokeKind, T
 use std::collections::HashSet;
 use std::path::PathBuf;
 
+mod color_ui;
 mod conv_ui;
+mod layer_ui;
 use conv_ui::Import;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -211,6 +213,12 @@ pub struct DotApp {
     dialog: Dialog,
     allow_close: bool,
     title: String,
+    mask_edit: bool,
+    mod_group: bool,
+    prefs: crate::prefs::Prefs,
+    ramp_base: Px,
+    hs_link: bool,
+    hs_sess: Option<Vec<(usize, usize, i32)>>,
 }
 
 fn c32(p: Px) -> Color32 {
@@ -260,6 +268,12 @@ impl DotApp {
             dialog: Dialog::None,
             allow_close: false,
             title: String::new(),
+            mask_edit: false,
+            mod_group: false,
+            prefs: crate::prefs::Prefs::load(),
+            ramp_base: [0x29, 0x33, 0x1f, 255],
+            hs_link: false,
+            hs_sess: None,
         };
         if let Some(p) = open {
             app.open_path(&p);
@@ -412,11 +426,20 @@ impl DotApp {
                 }
                 let p = self.doc.get(cx, cy);
                 if p[3] != 0 {
-                    self.doc.put(cx, cy, color::shade_step(p, dir));
+                    // 웹 shadeCell: 그 색의 명암 단계에서 한 칸 어둡게/밝게
+                    let r = color::ramp_of(p, &self.prefs.hs);
+                    let m = (r.len() - 1) / 2;
+                    let c = r[(m as i32 + dir).clamp(0, r.len() as i32 - 1) as usize];
+                    self.doc.put(cx, cy, [c[0], c[1], c[2], p[3]]);
                 }
                 continue;
             }
             if !self.pattern.hit(cx, cy) {
+                continue;
+            }
+            if self.mask_edit {
+                // 가리기 편집: 지우개 = 가리기, 연필 = 다시 보이기
+                self.doc.set_mask(cx, cy, color.is_none());
                 continue;
             }
             self.doc.put(cx, cy, color.unwrap_or(CLEAR));
@@ -1388,197 +1411,6 @@ impl DotApp {
         p.rect_stroke(b1, 2.0, Stroke::new(1.0, Color32::WHITE), StrokeKind::Outside);
         if ui.small_button("⇄").on_hover_text("주색·보조색 맞바꾸기 (X)").clicked() {
             std::mem::swap(&mut self.primary, &mut self.secondary);
-        }
-    }
-
-    fn swatch(&mut self, ui: &mut egui::Ui, c: Px, size: f32) {
-        let (r, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
-        ui.painter().rect_filled(r, 2.0, c32(c));
-        let sel = c == self.primary;
-        ui.painter().rect_stroke(
-            r,
-            2.0,
-            Stroke::new(
-                if sel { 2.0 } else { 1.0 },
-                if sel { Color32::WHITE } else { Color32::from_gray(70) },
-            ),
-            StrokeKind::Inside,
-        );
-        let resp = resp.on_hover_text(format!("{}  (왼쪽 = 주색, 오른쪽 = 보조색)", color::hex(c)));
-        if resp.clicked() {
-            self.primary = c;
-            if let Some(t) = self.back_tool.take() {
-                self.tool = t;
-            }
-        }
-        if resp.secondary_clicked() {
-            self.secondary = c;
-        }
-    }
-
-    fn color_panel(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.label("주색");
-            let mut c = c32(self.primary);
-            if egui::color_picker::color_edit_button_srgba(ui, &mut c, egui::color_picker::Alpha::OnlyBlend).changed() {
-                self.primary = px_of(c);
-            }
-            ui.label("보조색");
-            let mut c2 = c32(self.secondary);
-            if egui::color_picker::color_edit_button_srgba(ui, &mut c2, egui::color_picker::Alpha::OnlyBlend).changed() {
-                self.secondary = px_of(c2);
-            }
-            if ui.small_button("⇄").clicked() {
-                std::mem::swap(&mut self.primary, &mut self.secondary);
-            }
-            if ui
-                .small_button("⊙")
-                .on_hover_text("스포이드 한 번(찍고 쓰던 도구로 돌아가요)")
-                .clicked()
-            {
-                if self.tool != Tool::Picker {
-                    self.back_tool = Some(self.tool);
-                }
-                self.tool = Tool::Picker;
-            }
-        });
-        let mut hx = color::hex(self.primary);
-        ui.horizontal(|ui| {
-            ui.label("16진수");
-            if ui.add(egui::TextEdit::singleline(&mut hx).desired_width(80.0)).changed() {
-                if let Some(c) = color::unhex(&hx) {
-                    self.primary = c;
-                }
-            }
-        });
-        ui.add_space(4.0);
-        ui.label("명암 단계 (어둡게 ← 주색 → 밝게)");
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            for c in color::ramp(self.primary, 3) {
-                self.swatch(ui, c, 22.0);
-            }
-        });
-        ui.add_space(6.0);
-        ui.horizontal(|ui| {
-            ui.label("팔레트");
-            let cur = self.preset;
-            egui::ComboBox::from_id_salt("preset")
-                .selected_text(color::PRESETS.get(cur).map_or("내 팔레트", |p| p.name))
-                .show_ui(ui, |ui| {
-                    for (i, p) in color::PRESETS.iter().enumerate() {
-                        if ui.selectable_label(cur == i, p.name).clicked() {
-                            self.preset = i;
-                            self.palette = p.colors.iter().filter_map(|h| color::unhex(h)).collect();
-                        }
-                    }
-                });
-            if ui.small_button("+").on_hover_text("주색을 팔레트에 더하기").clicked() && !self.palette.contains(&self.primary) {
-                self.palette.push(self.primary);
-                self.preset = usize::MAX;
-            }
-            if ui.small_button("−").on_hover_text("주색을 팔레트에서 빼기").clicked() {
-                let p = self.primary;
-                self.palette.retain(|c| *c != p);
-                self.preset = usize::MAX;
-            }
-        });
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::splat(2.0);
-            for c in self.palette.clone() {
-                self.swatch(ui, c, 20.0);
-            }
-        });
-        ui.add_space(6.0);
-        if self.used_dirty && self.drag.is_none() {
-            self.used = self.doc.used_colors(64);
-            self.used_dirty = false;
-        }
-        ui.horizontal(|ui| {
-            ui.label(format!("그림에 쓴 색 ({})", self.used.len()));
-            if ui
-                .small_button("팔레트로")
-                .on_hover_text("그림에 쓴 색으로 팔레트를 바꿔요")
-                .clicked()
-            {
-                self.palette = self.used.iter().map(|u| u.0).collect();
-                self.preset = usize::MAX;
-            }
-        });
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::splat(2.0);
-            for (c, _) in self.used.clone() {
-                self.swatch(ui, c, 16.0);
-            }
-        });
-    }
-
-    fn layer_panel(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            if ui.button("＋").on_hover_text("새 레이어").clicked() {
-                self.doc.add_layer();
-            }
-            if ui.button("⧉").on_hover_text("복제").clicked() {
-                self.doc.dup_layer();
-            }
-            if ui.button("▲").on_hover_text("위로").clicked() {
-                self.doc.move_layer(true);
-            }
-            if ui.button("▼").on_hover_text("아래로").clicked() {
-                self.doc.move_layer(false);
-            }
-            if ui.button("⤓").on_hover_text("아래로 합치기").clicked() {
-                self.doc.merge_down();
-            }
-            if ui.button("🗑").on_hover_text("지우기").clicked() {
-                self.doc.del_layer();
-            }
-        });
-        let mut changed = false;
-        let n = self.doc.layers.len();
-        for i in (0..n).rev() {
-            let active = i == self.doc.active;
-            ui.horizontal(|ui| {
-                let l = &mut self.doc.layers[i];
-                if ui
-                    .selectable_label(l.visible, if l.visible { "👁" } else { "  " })
-                    .on_hover_text("보임/숨김")
-                    .clicked()
-                {
-                    l.visible = !l.visible;
-                    changed = true;
-                }
-                if l.role == Role::Outline {
-                    ui.add_enabled(
-                        false,
-                        egui::Button::new(format!("{} (자동)", l.name)).min_size(Vec2::new(150.0, 0.0)),
-                    )
-                    .on_disabled_hover_text("외곽선 설정으로 자동으로 생겨요. '외곽선을 그림에 합치기'로 굳힐 수 있어요.");
-                    return;
-                }
-                let resp = ui.add(egui::Button::new(&l.name).selected(active).min_size(Vec2::new(150.0, 0.0)));
-                if resp.clicked() && !active {
-                    self.doc.commit_floating();
-                    self.doc.active = i;
-                }
-            });
-        }
-        ui.separator();
-        let a = self.doc.active;
-        let l = &mut self.doc.layers[a];
-        ui.horizontal(|ui| {
-            ui.label("이름");
-            ui.text_edit_singleline(&mut l.name);
-        });
-        let mut op = (l.opacity * 100.0).round() as i32;
-        if ui.add(egui::Slider::new(&mut op, 0..=100).text("불투명도 %")).changed() {
-            l.opacity = op as f32 / 100.0;
-            changed = true;
-        }
-        ui.checkbox(&mut l.alpha_lock, "빈칸 잠금 (칠한 칸의 색만 바꿔요)");
-        if changed {
-            self.doc.changed = true;
-            self.doc.dirty = true;
         }
     }
 

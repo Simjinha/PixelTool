@@ -19,131 +19,6 @@ pub fn unhex(s: &str) -> Option<Px> {
     Some([p(0)?, p(2)?, p(4)?, a])
 }
 
-fn lin(v: u8) -> f32 {
-    let v = v as f32 / 255.0;
-    if v <= 0.04045 {
-        v / 12.92
-    } else {
-        ((v + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-fn unlin(v: f32) -> u8 {
-    let v = if v <= 0.0031308 {
-        12.92 * v
-    } else {
-        1.055 * v.powf(1.0 / 2.4) - 0.055
-    };
-    (255.0 * v.clamp(0.0, 1.0)).round() as u8
-}
-
-/// sRGB → OKLab [L, a, b]
-pub fn lab(c: Px) -> [f32; 3] {
-    let (r, g, b) = (lin(c[0]), lin(c[1]), lin(c[2]));
-    let l = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_99 * b).cbrt();
-    let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
-    let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
-    [
-        0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
-        1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
-        0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s,
-    ]
-}
-
-fn lab_lin(l: f32, a: f32, b: f32) -> [f32; 3] {
-    let l_ = (l + 0.396_337_78 * a + 0.215_803_76 * b).powi(3);
-    let m_ = (l - 0.105_561_346 * a - 0.063_854_17 * b).powi(3);
-    let s_ = (l - 0.089_484_18 * a - 1.291_485_5 * b).powi(3);
-    [
-        4.076_741_7 * l_ - 3.307_711_6 * m_ + 0.230_969_94 * s_,
-        -1.268_438 * l_ + 2.609_757_4 * m_ - 0.341_319_4 * s_,
-        -0.004_196_086_3 * l_ - 0.703_418_6 * m_ + 1.707_614_7 * s_,
-    ]
-}
-
-/// OKLab → sRGB (알파 255)
-pub fn lab_rgb(l: f32, a: f32, b: f32) -> Px {
-    let c = lab_lin(l, a, b);
-    [unlin(c[0]), unlin(c[1]), unlin(c[2]), 255]
-}
-
-/// 화면에 나올 수 있는 색이 될 때까지 색 진하기(C)만 줄여요. 밝기·색조는 그대로.
-pub fn lab_fit(l: f32, c: f32, h: f32) -> Px {
-    let ok = |c: f32| {
-        let v = lab_lin(l, c * h.cos(), c * h.sin());
-        let e = 1e-4;
-        v.iter().all(|x| *x >= -e && *x <= 1.0 + e)
-    };
-    let mut c = c;
-    if !ok(c) {
-        let (mut lo, mut hi) = (0.0, c);
-        for _ in 0..14 {
-            let mid = (lo + hi) / 2.0;
-            if ok(mid) {
-                lo = mid
-            } else {
-                hi = mid
-            }
-        }
-        c = lo;
-    }
-    lab_rgb(l, c * h.cos(), c * h.sin())
-}
-
-pub fn lch(c: Px) -> [f32; 3] {
-    let [l, a, b] = lab(c);
-    [l, (a * a + b * b).sqrt(), b.atan2(a)]
-}
-
-/// 명암 단계: 가운데가 지금 색, 왼쪽은 어둡게(푸른 쪽으로 살짝), 오른쪽은 밝게(노란 쪽으로 살짝).
-/// 어둡게는 색 진하기를 지키거나 조금 올려 탁해지지 않게, 밝게는 진하기를 조금 내려요.
-pub fn ramp(c: Px, n: usize) -> Vec<Px> {
-    let [l, ch, h] = lch(c);
-    let cool = 264f32.to_radians(); // 푸른 쪽
-    let warm = 90f32.to_radians(); // 노란 쪽
-    let turn = |h: f32, to: f32, t: f32| {
-        let mut d = to - h;
-        while d > std::f32::consts::PI {
-            d -= std::f32::consts::TAU
-        }
-        while d < -std::f32::consts::PI {
-            d += std::f32::consts::TAU
-        }
-        h + d * t
-    };
-    let mut out = Vec::new();
-    for i in (1..=n).rev() {
-        let t = i as f32 / (n as f32 + 1.0);
-        let nl = (l - 0.09 * i as f32).max(0.08);
-        let nc = (ch * (1.0 + 0.08 * i as f32)).min(0.3);
-        let nh = if ch < 0.02 { h } else { turn(h, cool, 0.12 * t * 2.0) };
-        let mut p = lab_fit(nl, nc, nh);
-        p[3] = c[3];
-        out.push(p);
-    }
-    out.push(c);
-    for i in 1..=n {
-        let t = i as f32 / (n as f32 + 1.0);
-        let nl = (l + 0.08 * i as f32).min(0.98);
-        let nc = ch * (1.0 - 0.12 * i as f32).max(0.2);
-        let nh = if ch < 0.02 { h } else { turn(h, warm, 0.10 * t * 2.0) };
-        let mut p = lab_fit(nl, nc, nh);
-        p[3] = c[3];
-        out.push(p);
-    }
-    out
-}
-
-/// 한 단계 어둡게(-1) / 밝게(+1). 명암 붓에 써요.
-pub fn shade_step(c: Px, dir: i32) -> Px {
-    let r = ramp(c, 1);
-    if dir < 0 {
-        r[0]
-    } else {
-        r[2]
-    }
-}
-
 pub struct Preset {
     pub name: &'static str,
     pub colors: &'static [&'static str],
@@ -174,34 +49,69 @@ pub const PRESETS: &[Preset] = &[
     },
 ];
 
-/// 위 색(top, 곧은 알파)을 아래 색(dst) 위에 얹어요. op = 레이어 불투명도(0~1).
-pub fn over(dst: Px, top: Px, op: f32) -> Px {
-    let ta = top[3] as f32 / 255.0 * op;
-    if ta <= 0.0 {
-        return dst;
+/// 휴 시프트 명암 단계(웹 rampOf): 어두운 n개 + 기본색 + 밝은 n개(어두운 색부터). 어두우면 푸른빛(264°), 밝으면 노란빛(100°) 쪽으로 돌아요.
+pub fn ramp_of(c: Px, p: &crate::prefs::HueShift) -> Vec<Px> {
+    let [l0, a, b] = lab64([c[0] as f64, c[1] as f64, c[2] as f64]);
+    let c0 = a.hypot(b);
+    let h0 = b.atan2(a);
+    let r = std::f64::consts::PI / 180.0;
+    let grey = (c0 / 0.03).clamp(0.0, 1.0);
+    let turn = |tg: f64, deg: f64| {
+        let d = (tg - h0).sin().atan2((tg - h0).cos());
+        let amt = deg * r * grey;
+        if amt >= 0.0 {
+            h0 + d.signum() * d.abs().min(amt)
+        } else {
+            h0 - d.signum() * std::f64::consts::PI.min(-amt)
+        }
+    };
+    let n = p.n.clamp(2, 5);
+    let mut ws = vec![];
+    let mut w = 0.0;
+    for t in 1..=n {
+        w += p.dark_m.powi(t as i32 - 1);
+        ws.push(w);
     }
-    let da = dst[3] as f32 / 255.0;
-    let oa = ta + da * (1.0 - ta);
-    if oa <= 0.0 {
-        return CLEAR;
+    let px = |v: [f64; 3]| [v[0] as u8, v[1] as u8, v[2] as u8, 255];
+    let mut out = vec![];
+    for t in (1..=n).rev() {
+        let w = ws[t - 1];
+        out.push(px(lab_fit64(
+            (l0 - p.dark_l / 100.0 * w).clamp(0.02, 1.0),
+            (c0 * (1.0 + p.dark_s / 100.0 * w)).max(0.0),
+            turn(264.0 * r, p.dark_h * w),
+        )));
     }
-    let mut o = [0u8; 4];
-    for k in 0..3 {
-        let v = (top[k] as f32 * ta + dst[k] as f32 * da * (1.0 - ta)) / oa;
-        o[k] = v.round().clamp(0.0, 255.0) as u8;
+    out.push([c[0], c[1], c[2], 255]);
+    for t in 1..=n {
+        let t = t as f64;
+        out.push(px(lab_fit64(
+            (l0 + p.light_l / 100.0 * t).clamp(0.0, 0.995),
+            (c0 * (1.0 + p.light_s / 100.0 * t)).max(0.0),
+            turn(100.0 * r, p.light_h * t),
+        )));
     }
-    o[3] = (oa * 255.0).round() as u8;
-    o
+    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
+    fn ramp_of_shape() {
+        let r = ramp_of([180, 90, 60, 255], &crate::prefs::HueShift::default());
+        assert_eq!(r.len(), 7);
+        assert_eq!(r[3], [180, 90, 60, 255]);
+        for w in r.windows(2) {
+            let l = |c: Px| lab64([c[0] as f64, c[1] as f64, c[2] as f64])[0];
+            assert!(l(w[0]) <= l(w[1]) + 1e-3);
+        }
+    }
+    #[test]
     fn lab_roundtrip() {
         for c in [[0, 0, 0, 255], [255, 255, 255, 255], [200, 30, 90, 255], [12, 180, 240, 255]] {
-            let [l, a, b] = lab(c);
-            let r = lab_rgb(l, a, b);
+            let [l, a, b] = lab64([c[0] as f64, c[1] as f64, c[2] as f64]);
+            let r = lab_rgb64(l, a, b);
             for k in 0..3 {
                 assert!((r[k] as i32 - c[k] as i32).abs() <= 1, "{c:?} -> {r:?}");
             }
@@ -211,14 +121,6 @@ mod tests {
     fn hex_roundtrip() {
         assert_eq!(unhex("#ff8000"), Some([255, 128, 0, 255]));
         assert_eq!(hex([255, 128, 0, 255]), "#ff8000");
-    }
-    #[test]
-    fn ramp_orders_by_lightness() {
-        let r = ramp([180, 90, 60, 255], 3);
-        assert_eq!(r.len(), 7);
-        for w in r.windows(2) {
-            assert!(lab(w[0])[0] <= lab(w[1])[0] + 1e-3);
-        }
     }
 }
 
@@ -291,4 +193,41 @@ pub fn lab_fit64(l: f64, c: f64, h: f64) -> [f64; 3] {
         c = lo;
     }
     lab_rgb64(l, c * h.cos(), c * h.sin())
+}
+
+#[cfg(test)]
+mod parity {
+    #[test]
+    #[ignore]
+    fn dump_ramps() {
+        use crate::prefs::HueShift;
+        let mut out: Vec<Vec<String>> = vec![];
+        for c in [[180, 90, 60], [20, 20, 20], [240, 230, 200], [40, 120, 200], [128, 128, 128]] {
+            out.push(
+                super::ramp_of([c[0], c[1], c[2], 255], &HueShift::default())
+                    .iter()
+                    .map(|p| super::hex(*p))
+                    .collect(),
+            );
+        }
+        let hs = HueShift {
+            n: 5,
+            dark_h: 20.0,
+            dark_s: -30.0,
+            dark_l: 5.0,
+            dark_m: 1.6,
+            light_h: -10.0,
+            light_s: 20.0,
+            light_l: 20.0,
+        };
+        for c in [[180, 90, 60], [40, 120, 200]] {
+            out.push(
+                super::ramp_of([c[0], c[1], c[2], 255], &hs)
+                    .iter()
+                    .map(|p| super::hex(*p))
+                    .collect(),
+            );
+        }
+        println!("RAMPS{}", serde_json::to_string(&out).unwrap());
+    }
 }

@@ -5,7 +5,9 @@ mod app;
 mod color;
 mod convert;
 mod doc;
+mod layers;
 mod ops;
+mod prefs;
 
 fn main() -> eframe::Result {
     // 창 없이 변환만: dot-gongbang --convert 원본.png 가로 세로 결과.png [설정.json]
