@@ -8,6 +8,7 @@ use egui::{Color32, Key, PointerButton, Pos2, Rect, Sense, Stroke, StrokeKind, T
 use std::collections::HashSet;
 use std::path::PathBuf;
 
+mod anim_ui;
 mod color_ui;
 mod conv_ui;
 mod layer_ui;
@@ -261,6 +262,7 @@ pub struct DotApp {
     dz: Option<tools_ui::DzSess>,
     pm: tools_ui::PalMerge,
     ref_tex: Option<(String, TextureHandle)>,
+    an: anim_ui::AnimState,
 }
 
 fn c32(p: Px) -> Color32 {
@@ -321,6 +323,7 @@ impl DotApp {
             dz: None,
             pm: Default::default(),
             ref_tex: None,
+            an: Default::default(),
         };
         if let Some(p) = open {
             app.open_path(&p);
@@ -336,6 +339,7 @@ impl DotApp {
         self.fit_next = true;
         self.used_dirty = true;
         self.tex = None;
+        self.anim_reset();
     }
 
     fn open_path(&mut self, p: &std::path::Path) {
@@ -734,7 +738,7 @@ impl DotApp {
         let pressed = |b| pointer.button_pressed(b);
         let press_pos = press_at.or(pointer.press_origin());
         let started_here = press_pos.is_some_and(|p| avail.contains(p)) && resp.hovered();
-        if self.drag.is_none() && started_here {
+        if self.drag.is_none() && started_here && matches!(self.dialog, Dialog::None) {
             // 누른 자리 기준(한 화면 사이에 누르고 끌기까지 와도 시작점이 맞게)
             let at = press_pos.or(hover_pos).unwrap_or_default();
             let cell = to_cell(at);
@@ -1813,8 +1817,13 @@ impl eframe::App for DotApp {
         }
 
         if matches!(self.dialog, Dialog::None) {
-            self.shortcuts(&ctx);
+            if self.an.mode == anim_ui::Mode::Draw {
+                self.shortcuts(&ctx);
+            } else {
+                self.anim_shortcuts(&ctx);
+            }
         }
+        self.anim_tick(&ctx);
         if self.doc.outline_dirty && self.drag.is_none() {
             self.doc.refresh_outline();
         }
@@ -1834,7 +1843,10 @@ impl eframe::App for DotApp {
 
         egui::Panel::top("menu").show(ui, |ui| {
             self.menu(ui);
-            self.options_bar(ui);
+            self.mode_bar(ui);
+            if self.an.mode == anim_ui::Mode::Draw {
+                self.options_bar(ui);
+            }
         });
         egui::Panel::bottom("status").show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -1866,11 +1878,26 @@ impl eframe::App for DotApp {
                 ui.label(&self.status);
             });
         });
-        egui::Panel::left("tools").resizable(false).exact_size(48.0).show(ui, |ui| {
-            ui.vertical_centered(|ui| self.toolbox(ui));
-        });
+        if self.an.mode == anim_ui::Mode::Draw {
+            egui::Panel::left("tools").resizable(false).exact_size(48.0).show(ui, |ui| {
+                ui.vertical_centered(|ui| self.toolbox(ui));
+            });
+        }
         egui::Panel::right("dock").resizable(true).default_size(280.0).show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
+                if self.an.mode != anim_ui::Mode::Draw {
+                    if self.an.mode == anim_ui::Mode::Rig {
+                        egui::CollapsingHeader::new("골격(부위 나누기)")
+                            .default_open(true)
+                            .show(ui, |ui| self.rig_panel(ui));
+                    } else {
+                        self.anim_panel(ui);
+                    }
+                    egui::CollapsingHeader::new("색")
+                        .default_open(false)
+                        .show(ui, |ui| self.color_panel(ui));
+                    return;
+                }
                 self.preview(ui);
                 ui.separator();
                 let has_src = self.doc.source.is_some();
@@ -1892,7 +1919,13 @@ impl eframe::App for DotApp {
                     .show(ui, |ui| self.history_panel(ui));
             });
         });
-        egui::CentralPanel::no_frame().show(ui, |ui| self.canvas(ui));
+        egui::CentralPanel::no_frame().show(ui, |ui| {
+            if self.an.mode == anim_ui::Mode::Draw {
+                self.canvas(ui)
+            } else {
+                self.anim_canvas(ui)
+            }
+        });
 
         self.dialogs(&ctx);
     }

@@ -153,6 +153,10 @@ pub struct Document {
     pub ramps: Vec<Vec<Px>>,
     /// 보호 칸: 칸 번호 → 보호할 때 색(자동 색 처리에서 그대로 둬요)
     pub protect: std::collections::HashMap<usize, Px>,
+    /// 동작(애니메이션) 목록
+    pub anims: Vec<crate::anim::Anim>,
+    /// 부위 나누기(지금 캔버스 크기 기준)
+    pub rig: Option<crate::anim::Rig>,
 }
 
 impl Document {
@@ -179,6 +183,8 @@ impl Document {
             groups: vec![],
             ramps: vec![],
             protect: Default::default(),
+            anims: crate::anim::def_anims(),
+            rig: None,
         }
     }
 
@@ -944,6 +950,7 @@ impl Document {
     // ---------- 캔버스 크기 ----------
     /// 캔버스 크기 바꾸기. (ax, ay) = 기준(0=왼쪽/위, 1=가운데, 2=오른쪽/아래)
     pub fn resize_canvas(&mut self, nw: usize, nh: usize, ax: usize, ay: usize) {
+        self.rig = None;
         let (nw, nh) = (nw.clamp(1, MAX_W), nh.clamp(1, MAX_H));
         if nw == self.w && nh == self.h {
             return;
@@ -990,6 +997,7 @@ impl Document {
 
     /// 그림 크기를 정수 배로 키우거나 줄이기(가까운 칸, 새 색 없음)
     pub fn scale_image(&mut self, nw: usize, nh: usize) {
+        self.rig = None;
         let (nw, nh) = (nw.clamp(1, MAX_W), nh.clamp(1, MAX_H));
         self.commit_floating();
         self.checkpoint("그림 크기");
@@ -1061,6 +1069,10 @@ pub struct ProjectFile {
     groups: Vec<Group>,
     #[serde(default)]
     ramps: Vec<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    anims: Vec<crate::anim::Anim>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rig: Option<crate::anim::Rig>,
 }
 
 pub const PROJECT_EXT: &str = "dotpj";
@@ -1113,6 +1125,8 @@ impl Document {
                 .iter()
                 .map(|r| r.iter().map(|c| crate::color::hex(*c)).collect())
                 .collect(),
+            anims: self.anims.clone(),
+            rig: self.rig.clone(),
         }
     }
 
@@ -1174,6 +1188,10 @@ impl Document {
             .and_then(|s| b64.decode(s).ok())
             .and_then(|b| decode_src(&b).ok())
             .map(Arc::new);
+        if !p.anims.is_empty() {
+            d.anims = p.anims.clone();
+        }
+        d.rig = p.rig.clone();
         Ok(d)
     }
 

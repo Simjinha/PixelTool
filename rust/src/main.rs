@@ -1,6 +1,8 @@
 //! 도트 공방 — Rust + egui 데스크톱 도트 편집기
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 
+mod anim;
+mod animio;
 mod app;
 mod color;
 mod convert;
@@ -29,6 +31,21 @@ fn main() -> eframe::Result {
         }
         image::save_buffer(&args[5], &raw, w as u32, h as u32, image::ExtendedColorType::Rgba8).unwrap();
         println!("{info:?}");
+        return Ok(());
+    }
+    // 웹과 비교용: dot-gongbang --anim 그림.png '장 JSON' 결과.rgba
+    if args.get(1).map(|s| s.as_str()) == Some("--anim") && args.len() >= 5 {
+        let (w, h, px) = doc::load_image(std::path::Path::new(&args[2])).expect("그림");
+        let fr: anim::Frame = serde_json::from_str(&args[3]).expect("장");
+        let r = anim::ensure_rig(&px, w, h, None);
+        let a = anim::def_anims().remove(0);
+        let c = anim::composite(&r, &a, &fr, true);
+        let raw: Vec<u8> = c.px.iter().flatten().copied().collect();
+        std::fs::write(&args[4], raw).unwrap();
+        println!(
+            "{} {} neck={} hip={} armL={} armR={} split={}",
+            c.vw, c.vh, r.rig.neck, r.rig.hip, r.rig.arm_l, r.rig.arm_r, r.rig.split
+        );
         return Ok(());
     }
     let open = std::env::args_os().nth(1).map(std::path::PathBuf::from);
