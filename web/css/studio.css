@@ -103,6 +103,7 @@ input[type=range].short{width:110px}
 /* 캔버스 */
 .vport{position:relative;touch-action:none;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .vstage{display:flex;align-items:center;justify-content:center;min-width:100%;min-height:100%;width:max-content;height:max-content;padding:16px}
+#lcdV{position:absolute;left:0;top:0;pointer-events:none;image-rendering:pixelated}
 #lcd{display:block;flex:none;width:400px;height:400px;image-rendering:pixelated;box-shadow:0 0 0 1px var(--line),0 8px 30px rgba(0,0,0,.25);touch-action:none;cursor:crosshair}
 body[data-tool=view] #lcd{cursor:grab}
 body.panning #lcd,body.space #lcd{cursor:grabbing}

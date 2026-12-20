@@ -11,14 +11,39 @@ const idbGet=k=>idb().then(db=>new Promise((res,rej)=>{const q=db.transaction(DB
 const idbTx=fn=>idb().then(db=>new Promise((res,rej)=>{const t=db.transaction(DB_STORE,'readwrite');fn(t.objectStore(DB_STORE));t.oncomplete=()=>res();t.onerror=t.onabort=()=>rej(t.error)}));
 const newWid=()=>'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const srcToBlob=()=>{if(isSample)return Promise.resolve(null);if(srcFile)return Promise.resolve(srcFile);if(blobVer===srcVer)return Promise.resolve(srcBlob);const v=srcVer;return new Promise(r=>srcCanvas.toBlob(r,'image/png')).then(b=>{if(v===srcVer){srcBlob=b;blobVer=v}return b})};
-const thumb=()=>{try{const c=document.createElement('canvas');c.width=c.height=N*2;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage($('p1'),0,0,N*2,N*2);return c.toDataURL('image/png')}catch(e){return ''}};
-const snap=()=>({v:2,id:curId,wname:workName,autoName,S,N,mode,AN,anim,selK,...Object.fromEntries(SIZES.flatMap(n=>[['e'+n,[...editsBy[n]]],['r'+n,rigBy[n]],['u'+n,undoBy[n].map(serU)],['l'+n,serLy(lyBy[n])],['p'+n,[...protBy[n]]]])),ramps,qsVer,vers:vers.map(serVer),
+const thumb=()=>{try{const c=document.createElement('canvas'),t=Math.min(N*2,256);c.width=c.height=t;const x=c.getContext('2d');x.imageSmoothingEnabled=N*2>t;x.drawImage($('p1'),0,0,t,t);return c.toDataURL('image/png')}catch(e){return ''}};
+const snap=()=>({v:2,id:curId,wname:workName,autoName,S,N,mode,AN,anim,selK,...Object.fromEntries(SIZES.flatMap(n=>[['e'+n,cmEnc(editsBy[n])],['r'+n,rigBy[n]],['u'+n,undoBy[n].map(serU)],['l'+n,serLy(lyBy[n])],['p'+n,[...protBy[n]]]])),ramps,qsVer,vers:vers.map(serVer),
  sizes:SIZES.slice(),rU:rigUndo.slice(),aU:aUndo.slice(),space:typeof spaceSnap==='function'?spaceSnap():undefined,fb:typeof finBy!=='undefined'?{...finBy}:undefined,name:srcName,sample:isSample,srcInfo,t:Date.now()});
 function upsertIndex(e){const i=works.findIndex(w=>w.id===e.id);if(i<0)works.unshift(e);else works[i]=e;works.sort((a,b)=>b.t-a.t)}
 let saving=Promise.resolve();
 /* 상태는 부른 순간에 찍어 두고(작업을 바꿔도 섞이지 않게) 저장만 차례로 해요. */
+/* 큰 캔버스 저장: IndexedDB에 한 번에 아주 큰 값을 넣으면 Chrome이 저장에 실패해요. 그래서
+   칸 지도 묶음(cmEnc)의 배열은 같은 배열을 한 번만 모아 큰 Blob 몇 개(cmP·cmH)로, 1MB 넘는 typed array는 Blob 하나({tb,tt})로 바꿔 넣고,
+   읽을 때 unpackWork로 되돌려요. 되돌리기 기록끼리 같이 쓰는 묶음은 한 번만 저장돼요. */
+const PKN=1024,TYPED={Uint8ClampedArray,Uint8Array,Int8Array,Uint16Array,Int16Array,Uint32Array,Int32Array,Float32Array,Float64Array};
+function packWork(d){const iP=new Map(),iH=new Map(),P=[],H=[],ix=(a,L,M)=>{let i=M.get(a);if(i===undefined){i=L.length;L.push(a);M.set(a,i)}return i};
+ const walk=o=>{if(o instanceof Blob)return o;if(ArrayBuffer.isView(o))return o.byteLength>(1<<20)?{tb:new Blob([o]),tt:o.constructor.name}:o;
+  if(o.cm===1&&Array.isArray(o.k))return{cm:2,k:o.k,p:o.p.map(a=>ix(a,P,iP)),h:o.h.map(a=>ix(a,H,iH))};
+  if(Array.isArray(o)){for(let i=0;i<o.length;i++){const v=o[i];if(v&&typeof v==='object')o[i]=walk(v)}return o}
+  for(const k in o){const v=o[k];if(v&&typeof v==='object')o[k]=walk(v)}return o};
+ walk(d);const blobs=L=>{const out=[];for(let i=0;i<L.length;i+=PKN)out.push(new Blob(L.slice(i,i+PKN)));return out};
+ if(P.length){d.cmP=blobs(P);d.cmH=blobs(H)}return d}
+async function unpackWork(d){if(!d||typeof d!=='object')return d;const rd=L=>Array.isArray(L)?Promise.all(L.map(b=>b.arrayBuffer())):Promise.resolve([]);
+ const [P,H]=await Promise.all([rd(d.cmP),rd(d.cmH)]);delete d.cmP;delete d.cmH;
+ const view=(B,i,sz,T)=>{const b=B[Math.floor(i/PKN)],o=(i%PKN)*sz;return b&&b.byteLength>=o+sz?new T(b,o,sz):null},tbs=[];
+ const walk=o=>{if(o instanceof Blob||ArrayBuffer.isView(o))return o;
+  if(o.cm===2&&Array.isArray(o.k))return{cm:1,k:o.k,p:o.p.map(i=>view(P,i,16384,Uint8ClampedArray)),h:o.h.map(i=>view(H,i,4096,Uint8Array))};
+  if(o.tb instanceof Blob){tbs.push(o);return o}
+  if(Array.isArray(o)){for(let i=0;i<o.length;i++){const v=o[i];if(v&&typeof v==='object')o[i]=walk(v)}return o}
+  for(const k in o){const v=o[k];if(v&&typeof v==='object')o[k]=walk(v)}return o};
+ walk(d);if(!tbs.length)return d;
+ await Promise.all(tbs.map(async o=>{const T=TYPED[o.tt];o.arr=T?new T(await o.tb.arrayBuffer()):null}));
+ const put=o=>{if(o instanceof Blob||ArrayBuffer.isView(o))return o;if(o.tb instanceof Blob)return o.arr;
+  if(Array.isArray(o)){for(let i=0;i<o.length;i++){const v=o[i];if(v&&typeof v==='object')o[i]=put(v)}return o}
+  for(const k in o){const v=o[k];if(v&&typeof v==='object')o[k]=put(v)}return o};
+ return put(d)}
 function saveNow(){clearTimeout(saveT);if(!booted||!curId)return saving;
- const d=structuredClone(snap()),bp=srcToBlob(),th=thumb();
+ const d=packWork(structuredClone(snap())),bp=srcToBlob(),th=thumb();
  const e={id:d.id,name:d.wname,t:d.t,thumb:th};upsertIndex(e);renderWorkBar();
  saving=saving.then(()=>bp).then(b=>{d.src=b;const idx=works.map(w=>({...w}));return idbTx(s=>{s.put(d,'w:'+d.id);s.put(idx,'index');s.put(d.id,'cur')})}).then(()=>{saveFailed=false}).catch(err=>{console.warn('작업 저장 실패',err);saveFail(err)});
  return saving}
@@ -43,7 +68,7 @@ function applyWork(d,done){
  d=d||{};booted=false;clearTimeout(saveT);
  curId=d.id||curId;workName=d.wname||d.name||'새 작업';autoName=d.autoName!==undefined?!!d.autoName:!d.wname;
  S={...DEF,...(d.S||{})};
- dropFloat();sel=null;resetSizes();if(Array.isArray(d.sizes))for(const n of d.sizes)if(n>=8&&n<=256&&!STD.includes(n))ensureSize(n);if(!SIZES.includes(N))N=32;for(const n of SIZES){protBy[n]=new Map(d['p'+n]||[]);editsBy[n]=new Map(d['e'+n]||[]);undoBy[n]=(d['u'+n]||[]).map(deU).filter(Boolean);rigBy[n]=d['r'+n]||null;lyBy[n]=deLy(d['l'+n])}
+ dropFloat();sel=null;resetSizes();if(Array.isArray(d.sizes))for(const n of d.sizes)if(n>=8&&n<=MAXW&&!STD.includes(n))ensureSize(n);if(!SIZES.includes(N))N=32;for(const n of SIZES){protBy[n]=new Map(d['p'+n]||[]);editsBy[n]=cmDec(d['e'+n]);undoBy[n]=(d['u'+n]||[]).map(deU).filter(Boolean);rigBy[n]=d['r'+n]||null;lyBy[n]=deLy(d['l'+n])}
  ramps=Array.isArray(d.ramps)?d.ramps.filter(r=>Array.isArray(r)):[];
  if(typeof spaceLoad==='function')spaceLoad(d);
  qsVer=+d.qsVer||0;vers=Array.isArray(d.vers)?d.vers.map(deVer).filter(Boolean):[];if(typeof convEnd==='function')convEnd();if(typeof cmpEnd==='function')cmpEnd();
@@ -65,7 +90,7 @@ function applyWork(d,done){
 async function openWork(id,stay){
  if(id===curId){closeWorks();return}
  await saveNow();
- let d=null;try{d=prepWork(await idbGet('w:'+id))}catch(e){console.warn(e)}
+ let d=null;try{d=prepWork(await unpackWork(await idbGet('w:'+id)))}catch(e){console.warn(e)}
  if(!d){toast('작업을 읽지 못했어요');return}
  d.id=id;
  applyWork(d,()=>{saveNow();if(stay)renderWorkList();else{closeWorks();toast(`'${workName}' 작업을 열었어요`)}});
@@ -116,8 +141,8 @@ async function boot(){
  try{
   works=(await idbGet('index'))||[];
   const id=await idbGet('cur');
-  if(id)d=prepWork(await idbGet('w:'+id));
-  if(!d&&works.length)d=prepWork(await idbGet('w:'+works[0].id));
+  if(id)d=prepWork(await unpackWork(await idbGet('w:'+id)));
+  if(!d&&works.length)d=prepWork(await unpackWork(await idbGet('w:'+works[0].id)));
   if(!d){const old=prepWork(await idbGet('current'));if(old){old.id=newWid();old.wname=old.name&&!old.sample?old.name:'내 작업';d=old}}
  }catch(e){console.warn('저장된 작업을 읽지 못했어요',e)}
  if(d){if(!d.id)d.id=works[0]?.id||newWid();curId=d.id;d.restored=true}else{curId=newWid();d={id:curId,wname:'새 작업 1',autoName:true}}

@@ -22,7 +22,7 @@ function vFlat(p,M){const T=p.pts.map(a=>({p:M.f(a.x,a.y),i:M.v(a.in[0],a.in[1])
 /* 픽셀 퍼펙트: ㄱ자로 꺾인 가운데 칸을 빼서 1칸 두께 대각선으로 */
 function vPerfect(c){const r=[];for(const q of c){if(r.length>=2){const a=r[r.length-2],b=r[r.length-1];if((a[0]===b[0]||a[1]===b[1])&&(q[0]===b[0]||q[1]===b[1])&&a[0]!==q[0]&&a[1]!==q[1])r.pop()}r.push(q)}return r}
 /* 레이어(또는 동작 장 변형 ex) → 칸 지도 */
-function vRaster(l,ex){const M=vMat(l,ex),d=new Map(),set=(x,y,c)=>{if(x>=0&&y>=0&&x<N&&y<N)d.set(y*N+x,c)};
+function vRaster(l,ex){const M=vMat(l,ex),d=CM(),set=(x,y,c)=>{if(x>=0&&y>=0&&x<N&&y<N)d.set(y*N+x,c)};
  for(const p of l.paths||[]){if(!p.pts||!p.pts.length)continue;const C=[...unhex(p.col||'#000000')],poly=vFlat(p,M);
   /* holes: 안쪽 구멍 고리들(도트 → 벡터에서 생겨요). 바깥 고리와 같이 홀짝 규칙으로 채워요 */
   const rings=[poly,...(p.holes||[]).map(h=>vFlat({pts:h,closed:true},M)).filter(r=>r.length>2)];
@@ -42,7 +42,7 @@ const vSync=l=>{if(isVec(l))l.d=vRaster(l)};
 
 /* ---------- 벡터 펜 도구 ---------- */
 let vCur=null,vSel=null,vd=null,vecKey='',vecLive=false,vDown=[];
-function vNewLayer(){let id;lyOp(()=>{id=newLid();const k=ly.L.filter(isVec).length+1,l={id,name:'벡터 '+k,vis:true,kind:'vector',paths:[],xf:{tx:0,ty:0,rot:0,s:100},d:new Map()};const oi=ly.L.findIndex(x=>x.auto);ly.L.splice(oi>=0?oi:ly.L.length,0,l);ly.act=id});vCur=null;vSel=null;return actL()}
+function vNewLayer(){let id;lyOp(()=>{id=newLid();const k=ly.L.filter(isVec).length+1,l={id,name:'벡터 '+k,vis:true,kind:'vector',paths:[],xf:{tx:0,ty:0,rot:0,s:100},d:CM()};const oi=ly.L.findIndex(x=>x.auto);ly.L.splice(oi>=0?oi:ly.L.length,0,l);ly.act=id});vCur=null;vSel=null;return actL()}
 /* 고치기(경로 깊은 복사 → fn → 다시 찍기). push = 이 동작에서 처음이면 되돌리기 한 칸. */
 function vMut(fn,push,label){const L=actL();if(!isVec(L))return;if(push){uLabel=label||'벡터 펜';pushUndo(true)}const P=JSON.parse(JSON.stringify(L.paths||[]));fn(P,L);L.paths=P;vSync(L);lyKey='';commit()}
 function vSetXf(fn,push){const L=actL();if(!isVec(L))return;if(push){uLabel='벡터 변형';pushUndo(true)}L.xf=fn({tx:0,ty:0,rot:0,s:100,...(L.xf||{})});vSync(L);lyKey='';commit()}

@@ -15,7 +15,7 @@ function colorFn(m){const cache=new Map(),H=(m.h||0)*Math.PI/180,Sk=1+(m.s||0)/1
   L=Lk>0?L+(1-L)*Lk:L+L*Lk;L=clamp(.5+(L-.5)*Ck,0,1);v=labFit(L,C,h);cache.set(k,v);return v}}
 /* 외곽선: 칸 지도 d(칠한 칸)의 바깥 w칸 / 안쪽 가장자리 w칸 */
 function outlineFn(d,m){const w=clamp(m.w|0||1,1,4),col=unhex(/^#[0-9a-f]{6}$/i.test(m.col||'')?m.col:'#2a1a12'),d8=m.cn==8;
- const inN=m.pos==='inner'?w:m.pos==='center'?w>>1:0,outN=w-inN,A=new Uint8Array(N*N),out=new Map(d),C=[col[0],col[1],col[2],255];for(const i of d.keys())if(i<N*N)A[i]=1;
+ const inN=m.pos==='inner'?w:m.pos==='center'?w>>1:0,outN=w-inN,A=new Uint8Array(N*N),out=CM(d),C=[col[0],col[1],col[2],255];for(const i of d.keys())if(i<N*N)A[i]=1;
  /* 한 겹 찾기: want=0이면 칠한 칸 옆 빈 칸(바깥), want=1이면 빈 칸(또는 캔버스 끝) 옆 칠한 칸(안쪽) */
  const ring=(cur,want)=>{const e=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;if(cur[i]!==want)continue;let hit=false;
    for(let dy=-1;dy<=1&&!hit;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy||(!d8&&dx&&dy))continue;const X=x+dx,Y=y+dy,inb=X>=0&&Y>=0&&X<N&&Y<N;if(want?(!inb||!cur[Y*N+X]):(inb&&cur[Y*N+X])){hit=true;break}}
@@ -24,9 +24,9 @@ function outlineFn(d,m){const w=clamp(m.w|0||1,1,4),col=unhex(/^#[0-9a-f]{6}$/i.
  if(inN){const cur=A.slice();for(let p=0;p<inN;p++)for(const i of ring(cur,1)){cur[i]=0;out.set(i,C)}}
  return out}
 /* 칸 지도에 모디파이어 스택을 순서대로. mk = 가린 칸(먼저 빼요). 결과는 새 Map. */
-function modCells(d,mk,mods){let r=new Map();for(const [i,c] of d)if(c[3]&&!(mk&&mk.has(i))&&i<N*N)r.set(i,c);
+function modCells(d,mk,mods){let r=CM();for(const [i,c] of d)if(c[3]&&!(mk&&mk.has(i))&&i<N*N)r.set(i,c);
  for(const m of mods||[]){if(!m||!m.on)continue;
-  if(m.t==='color'){if(!(m.h||m.s||m.l||m.c))continue;const f=colorFn(m),n=new Map();for(const [i,c] of r){const v=f(c);n.set(i,[v[0],v[1],v[2],c[3]])}r=n}
+  if(m.t==='color'){if(!(m.h||m.s||m.l||m.c))continue;const f=colorFn(m),n=CM();for(const [i,c] of r){const v=f(c);n.set(i,[v[0],v[1],v[2],c[3]])}r=n}
   else if(m.t==='outline')r=outlineFn(r,m)}
  return r}
 /* 하위에도 적용(rec): clip으로 이어진 위 레이어는 아래 기준 레이어(또는 바탕)의 rec 색 수정을 물려받아요. */

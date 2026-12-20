@@ -134,7 +134,7 @@ ok('T06b',t6.match&&t6.m2&&t6.indep&&t6.undoBack,`복원 시 버전 픽셀과 �
 {await p.evaluate(()=>{setTool('pen');pushUndo();setCell(5,[1,2,3,255]);commit()});const w0=await p.evaluate(()=>({id:curId,n:works.length,N}));
  await p.click('#resSeg [data-n="64"]');const asked=await p.isVisible('#nAsk');await p.click('#nAskCopy');await W8(1500);
  const w1=await p.evaluate(()=>({id:curId,n:works.length,N,name:workName,e128:editsBy[128].size}));
- const orig=await p.evaluate(async id=>{const d=await idbGet('w:'+id);return{N:d.N,e:d.e128.length}},w0.id);
+ const orig=await p.evaluate(async id=>{const d=await idbGet('w:'+id);return{N:d.N,e:d.e128.k?d.e128.k.length:d.e128.length}},w0.id);
  ok('UX04e',asked&&w1.id!==w0.id&&w1.N===64&&w1.n===w0.n+1&&orig.N===128&&orig.e>0,`크기 바꾸기 → 물어봄, 사본 '${w1.name}' 64칸, 원본 작업은 128칸 그대로`)}
 // ---------- T08 ----------
 const pre=await st();await feed('fx/broken.png','drop');const post=await st();const toastT=await p.textContent('#toast');

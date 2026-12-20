@@ -24,8 +24,8 @@ function tidyColors(A,M,str){const cnt=new Map(),ok=i=>A[i*4+3]&&(!M||M[i])&&!is
  return{B,ch,n,from:cs.length,to:str>0?reps.length:cs.length}}
 let ct=null;/* {l,A,M,fin0,r,m0} */
 /* 레이어 칸 지도를 통째로 기억했다가 되돌려요. 칸별로 다시 써 넣으면 바탕에 '손본 칸'이 남아 변환을 다시 해도 안 바뀌어요. */
-const lyMapGet=l=>l?new Map(l.d):new Map(edits);
-function lyMapSet(l,m){if(l)l.d=new Map(m);else edits=editsBy[N]=new Map(m)}
+const lyMapGet=l=>l?CM(l.d):CM(edits);
+function lyMapSet(l,m){if(l)l.d=CM(m);else edits=editsBy[N]=CM(m)}
 function openTidy(){if(mode!=='convert')setMode('convert');dropFloat();hideSelMenu();if(!$('adj').hidden)adjCancel();if(!$('iso').hidden)$('iso').hidden=true;
  const l=actL();ct={l,A:layerArr(l),M:sel?fullMask(sel):null,fin0:fin.slice(),r:null,m0:lyMapGet(l)};
  $('ctTarget').textContent=(sel?`고른 곳 ${selCount()}칸`:'전체')+' · '+(l?l.name:'바탕')+(protBy[N].size?` · 보호 ${protBy[N].size}칸 제외`:'');
@@ -82,11 +82,11 @@ function cmpSync(){$('cmpBar').hidden=!cmp;$('bCmp').setAttribute('aria-pressed'
  const r=cmpRefPx();$('cmpNote').textContent=cmp.ref==='src'?(isSample?'예시 이미지(원본)':'')+' 변환 때와 같은 배율·여백으로 맞춰 보여요':!r?'':r.n!==N?`이 기준은 ${r.n}×${r.n}이라 지금 크기(${N})와 맞지 않아요`:'캔버스를 끌어 분할선을 옮겨요'}
 function drawCmp(lx,cell,lw,B){if(!cmp||mode!=='convert')return;const sx=Math.round(cmp.x*W);
  lx.save();lx.beginPath();lx.rect(0,0,sx,W);lx.clip();
- for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=cell(x,y);if(c[0]>sx)break;lx.fillStyle=(x+y)&1?B.b:B.a;lx.fillRect(...c)}
+ drawChecker(B,N,Math.ceil(sx*N/W)+1);
  if(cmp.ref==='src'&&src){const f=W/N;lx.imageSmoothingEnabled=!S.raw;
   if(convXf){const {bb,k,ox,oy}=convXf;lx.drawImage(srcCanvas,(ox-bb.x0/k)*f,(oy-bb.y0/k)*f,src.w/k*f,src.h/k*f)}
   else{const s=Math.min(W/src.w,W/src.h);lx.drawImage(srcCanvas,(W-src.w*s)/2,(W-src.h*s)/2,src.w*s,src.h*s)}}
- else{const r=cmpRefPx();if(r&&r.n===N){const P=r.px;for(let i=0;i<N*N;i++){const p=i*4;if(!P[p+3])continue;lx.fillStyle=`rgba(${P[p]},${P[p+1]},${P[p+2]},${P[p+3]/255})`;lx.fillRect(...cell(i%N,(i/N)|0))}}}
+ else{const r=cmpRefPx();if(r&&r.n===N){drawPxArr(r.px,N)}}
  lx.restore();
  lx.fillStyle='#ffffff';lx.fillRect(sx-2*lw,0,4*lw,W);lx.fillStyle='#d4145a';lx.fillRect(sx-lw,0,2*lw,W);
  lx.beginPath();lx.arc(sx,W/2,9*lw,0,Math.PI*2);lx.fillStyle='#d4145a';lx.fill();lx.lineWidth=2*lw;lx.strokeStyle='#fff';lx.stroke();
@@ -119,8 +119,8 @@ const srcKeyNow=()=>isSample?'sample':srcFile?`${srcFile.name||srcName}|${srcFil
 const serVer=v=>({...v,px:new Uint8ClampedArray(v.px)});
 const deVer=v=>{try{if(!v||!v.id||!SIZES.includes(v.N)||!v.px||v.px.length!==v.N*v.N*4)return null;return{...v,S:{...DEF,...v.S},px:new Uint8ClampedArray(v.px)}}catch(e){return null}};
 const verSum=s=>s.raw&&!s.rawFx?(s.exact?'그대로 열기':'이미 도트'):(s.raw?'도트 · ':'')+`${s.pal==='auto'?s.k+'색':s.pal==='none'?'줄이지 않음':s.pal} · 채도 ${s.sat} · 대비 ${s.con} · 밝기 ${s.bri}`;
-function verMake(name){dropFloat();const th=(()=>{try{const c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(fin),N,N),0,0);return c.toDataURL('image/png')}catch(e){return ''}})();
- return{id:'v'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,t:Date.now(),N,colors:rgbCount(fin),S:{...S},e:[...edits].map(([i,c])=>[i,[...c]]),l:clone(serLy(ly)),p:[...protBy[N]].map(([i,c])=>[i,[...c]]),px:new Uint8ClampedArray(fin),thumb:th,srcKey:srcKeyNow()}}
+function verMake(name){dropFloat();const th=(()=>{try{const c=document.createElement('canvas'),t=Math.min(N,256);c.width=c.height=t;const x=c.getContext('2d');x.imageSmoothingEnabled=N>t;x.drawImage($('p1'),0,0,t,t);return c.toDataURL('image/png')}catch(e){return ''}})();
+ return{id:'v'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,t:Date.now(),N,colors:rgbCount(fin),S:{...S},e:cmEnc(edits),l:structuredClone(serLy(ly)),p:[...protBy[N]].map(([i,c])=>[i,[...c]]),px:new Uint8ClampedArray(fin),thumb:th,srcKey:srcKeyNow()}}
 function verAdd(v){vers.push(v);renderVers();if(cmp)cmpSync();saveNow()}
 $('verSave').onclick=()=>{if(convSess)convApply(true);const v=verMake(`버전 ${vers.length+1}`);verAdd(v);toast(`'${v.name}'을 저장했어요 (${v.N}×${v.N} · ${v.colors}색)`)};
 /* 2절의 세 설정: 지금 손본 칸·레이어는 그대로 두고 변환 설정만 바꿔 각각 버전으로 남긴 뒤, 원래 설정으로 돌아와요. */
@@ -129,8 +129,8 @@ $('verTri').onclick=()=>{if(convSess)convApply(true);const s0={...S};
  S=s0;run();syncUI();renderVers();if(cmp)cmpSync();saveNow();toast('세 가지 설정을 버전으로 저장했어요. 비교에서 골라 봐요')};
 function verRestore(v){if(v.srcKey!==srcKeyNow()){toast('다른 원본 이미지로 만든 버전이라 복원할 수 없어요. 비교로만 볼 수 있어요',5000);return}
  if(convSess)convApply(true);if(ct)ctClose(false);if(v.N!==N)setN(v.N);dropFloat();sel=null;
- const f0=fin.slice();redoSt.length=0;undoSt.push({all:true,e:new Map(edits),ly:lyClone(ly),conv:{...S},pr:new Map(protBy[N]),lb:'버전 복원: '+v.name,t:Date.now()});if(undoSt.length>80)undoSt.shift();
- edits=editsBy[N]=new Map(v.e.map(([i,c])=>[i,[...c]]));ly=lyBy[N]=deLy(clone(v.l));protBy[N]=new Map(v.p.map(([i,c])=>[i,[...c]]));
+ const f0=fin.slice();redoSt.length=0;undoSt.push({all:true,e:CM(edits),ly:lyClone(ly),conv:{...S},pr:new Map(protBy[N]),lb:'버전 복원: '+v.name,t:Date.now()});if(undoSt.length>80)undoSt.shift();
+ edits=editsBy[N]=cmDec(v.e);ly=lyBy[N]=deLy(structuredClone(v.l));protBy[N]=new Map(v.p.map(([i,c])=>[i,[...c]]));
  cmpPrev={px:f0,n:N,lb:'복원 직전'};applyConvS({...v.S});lyKey='';commit();protInfo();syncUndo();saveSoon();toast(`'${v.name}'으로 돌아왔어요. 되돌리기로 취소할 수 있어요`)}
 function renderVers(){const ul=$('verList');if(!ul)return;ul.textContent='';$('verN').textContent=vers.length?vers.length+'개':'';
  for(const v of [...vers].reverse()){const li=document.createElement('li'),im=document.createElement('img');im.alt='';if(v.thumb)im.src=v.thumb;
