@@ -67,6 +67,12 @@ pub struct Prefs {
     pub tone_str: i32,
     pub tone_mode: String,
     pub tone_pal: bool,
+    /// 저장한 선택(캔버스 크기 "가로x세로"마다, 고른 칸 번호)
+    pub sel_saved: std::collections::BTreeMap<String, Vec<Vec<u32>>>,
+    /// 안내선(캔버스 크기마다): (세로줄인지, 칸 경계 위치)
+    pub guides: std::collections::BTreeMap<String, Vec<(bool, usize)>>,
+    /// 참고 이미지 파일
+    pub ref_path: String,
 }
 
 impl Default for Prefs {
@@ -88,12 +94,15 @@ impl Default for Prefs {
             grad_shape: "lin".into(),
             grad_steps: 4,
             grad_dither: true,
-            swap_tol: 24,
+            swap_tol: 30,
             swap_keep: true,
             swap_all: false,
             tone_str: 2,
             tone_mode: "natural".into(),
             tone_pal: false,
+            sel_saved: Default::default(),
+            guides: Default::default(),
+            ref_path: String::new(),
         }
     }
 }

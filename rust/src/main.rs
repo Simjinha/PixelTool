@@ -5,6 +5,7 @@ mod app;
 mod color;
 mod convert;
 mod doc;
+mod edit;
 mod layers;
 mod ops;
 mod prefs;

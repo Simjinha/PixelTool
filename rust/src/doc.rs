@@ -261,6 +261,39 @@ impl Document {
         }
     }
 
+    /// 방금 남긴 되돌리기 기록을 없던 일로 해요(바뀐 게 없을 때).
+    pub fn drop_checkpoint(&mut self) {
+        self.undo.pop();
+        self.merge_label = None;
+    }
+
+    /// 레이어 li 를 b 로 바꿔요. 보호한 칸은 그대로 두고, 바뀐 칸 수를 돌려줘요.
+    pub fn write_layer(&mut self, li: usize, mut b: Vec<Px>) -> usize {
+        let old = &self.layers[li].px;
+        for i in self.protect.keys() {
+            if *i < b.len() {
+                b[*i] = old[*i];
+            }
+        }
+        let n = b.iter().zip(old.iter()).filter(|(a, o)| a != o).count();
+        if n > 0 {
+            self.layers[li].px = Arc::new(b);
+            self.changed = true;
+            self.outline_dirty = true;
+        }
+        n
+    }
+
+    /// 자동 외곽선이 아닌 레이어 번호들
+    pub fn paint_layers(&self) -> Vec<usize> {
+        (0..self.layers.len()).filter(|i| self.layers[*i].role != Role::Outline).collect()
+    }
+
+    /// 선택 영역 마스크(없으면 None)
+    pub fn sel_mask(&self) -> Option<Vec<bool>> {
+        self.sel.as_ref().map(|s| s.mask.clone())
+    }
+
     pub fn idx(&self, x: i32, y: i32) -> Option<usize> {
         (x >= 0 && y >= 0 && (x as usize) < self.w && (y as usize) < self.h).then(|| y as usize * self.w + x as usize)
     }
@@ -758,6 +791,13 @@ impl Document {
             let f = f.clone();
             self.sel_from_floating(&f);
         }
+    }
+
+    /// 떠 있는 조각을 바꿔 넣어요(돌리기·크기 등). 선택 영역도 따라가요.
+    pub fn set_floating(&mut self, f: Floating) {
+        self.sel_from_floating(&f);
+        self.floating = Some(f);
+        self.changed = true;
     }
 
     fn sel_from_floating(&mut self, f: &Floating) {
