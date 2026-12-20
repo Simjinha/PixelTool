@@ -95,7 +95,11 @@ fn clampi(v: i32, a: i32, b: i32) -> i32 {
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct CellData {
     pub n: usize,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub d: BTreeMap<String, String>,
+    /// 벡터 동작 레이어: 칸 대신 선
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paths: Option<Vec<crate::vector::VPath>>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -149,6 +153,9 @@ pub struct Frame {
     /// 이 장의 동작 레이어 칸
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ly: Option<BTreeMap<String, CellData>>,
+    /// 벡터 동작 파츠 변형(레이어 id → 값)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vx: Option<BTreeMap<String, crate::vector::VXf>>,
     /// 모르는 값(웹의 벡터 장 정보 등)은 그대로 들고 다녀요
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -247,6 +254,9 @@ pub struct ALayer {
     pub extra: Map<String, Value>,
 }
 impl ALayer {
+    pub fn is_vec(&self) -> bool {
+        self.extra.get("kind").and_then(|v| v.as_str()) == Some("vector")
+    }
     pub fn char() -> Self {
         Self {
             id: "char".into(),
@@ -1253,6 +1263,15 @@ pub struct Prep {
     mskin: Option<Px>,
     pub under: Vec<(usize, Px)>,
     pub rig: Rig,
+    /// 동작 파츠 벡터 레이어(장마다 다시 찍어요)
+    pub vl: Vec<VaLayer>,
+}
+
+/// 동작 파츠 벡터 레이어(그림 레이어에서 가져온 것)
+#[derive(Clone)]
+pub struct VaLayer {
+    pub v: crate::vector::VecData,
+    pub mods: Vec<crate::layers::Modifier>,
 }
 
 /// 경계선·얼굴이 비었으면 자동으로 채우고 준비해요(웹 ensureRig + prep)
@@ -1344,6 +1363,7 @@ pub fn prep(p: &Pic, r: Rig) -> Prep {
         mskin,
         under,
         rig: r,
+        vl: vec![],
     }
 }
 
@@ -1665,7 +1685,43 @@ pub fn build_frame(r: &Prep, a: &Anim, fr: &Frame) -> (Vec<Px>, Vec<u8>) {
             }
         }
     }
+    vec_frame(r, fr, &mut out, &mut ids);
     al_compose(a, fr, out, ids, w, h)
+}
+
+/// 동작 파츠 벡터 레이어를 장 변형만큼 더 옮겨 다시 찍어 얹어요(웹 vecFrame)
+fn vec_frame(r: &Prep, fr: &Frame, out: &mut [Px], ids: &mut [u8]) {
+    let (w, h) = (r.w, r.h);
+    let s = sc(w, h);
+    for l in &r.vl {
+        let mut ex = fr.vx.as_ref().and_then(|m| m.get(&l.v.id)).copied().unwrap_or_default();
+        let part = if PARTS.contains(&l.v.vpart.as_str()) { l.v.vpart.as_str() } else { "" };
+        if !part.is_empty() {
+            let o = off(fr, part, s);
+            ex.tx += o[0] as f64;
+            ex.ty += o[1] as f64;
+        }
+        let d = crate::vector::raster(&l.v, Some(&ex), w, h);
+        let cells: Vec<(usize, Px)> = if crate::layers::mods_on(&l.mods) {
+            let mut buf = vec![CLEAR; w * h];
+            for (i, c) in &d {
+                buf[*i] = *c;
+            }
+            crate::layers::apply_mods(&mut buf, w, h, &l.mods);
+            buf.into_iter().enumerate().filter(|(_, c)| c[3] != 0).collect()
+        } else {
+            d.into_iter().collect()
+        };
+        let pi = part_id(if part.is_empty() { "body" } else { part });
+        let back = l.v.vz == "back";
+        for (i, c) in cells {
+            if c[3] == 0 || (back && out[i][3] != 0) {
+                continue;
+            }
+            out[i] = [c[0], c[1], c[2], 255];
+            ids[i] = pi;
+        }
+    }
 }
 
 /// 칸 데이터를 지금 크기로(배율). keep_erase 면 "" (지운 칸)도 None 으로 돌려줘요.
@@ -1693,6 +1749,23 @@ pub fn scale_cells(pd: &CellData, w: usize, h: usize, keep_erase: bool) -> Vec<(
         }
     }
     out
+}
+
+/// 벡터 동작 레이어 칸(저장한 크기 n → 지금 크기)
+pub fn vec_paths(pd: &CellData, w: usize, h: usize) -> Vec<crate::vector::VPath> {
+    let f = w.max(h) as f64 / pd.n.max(1) as f64;
+    let mut ps = pd.paths.clone().unwrap_or_default();
+    if f != 1.0 {
+        for p in &mut ps {
+            for a in p.pts.iter_mut().chain(p.holes.iter_mut().flatten()) {
+                *a = crate::vector::Anchor { x: a.x * f, y: a.y * f, i: [a.i[0] * f, a.i[1] * f], o: [a.o[0] * f, a.o[1] * f] };
+            }
+        }
+    }
+    ps
+}
+pub fn vec_cells(pd: &CellData, w: usize, h: usize) -> Vec<(usize, Px)> {
+    crate::vector::raster_paths(&vec_paths(pd, w, h), &crate::vector::Mat::ident(), w, h).into_iter().collect()
 }
 
 /// 동작 레이어 겹치기
@@ -1736,7 +1809,11 @@ fn al_compose(a: &Anim, fr: &Frame, px: Vec<Px>, ids: Vec<u8>, w: usize, h: usiz
         } else {
             fr.ly.as_ref().and_then(|m| m.get(&ly.id))
         };
-        if let Some(pd) = data {
+        if let Some(pd) = data.filter(|_| ly.is_vec()) {
+            for (i, c) in vec_cells(pd, w, h) {
+                over(i, c, ly.op, 0, &mut acc);
+            }
+        } else if let Some(pd) = data {
             for (i, c) in scale_cells(pd, w, h, false) {
                 if let Some(c) = c {
                     over(i, c, ly.op, 0, &mut acc);

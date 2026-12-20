@@ -13,6 +13,7 @@ mod color_ui;
 mod conv_ui;
 mod layer_ui;
 mod tools_ui;
+mod vec_ui;
 use conv_ui::Import;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -33,10 +34,14 @@ pub enum Tool {
     Reduce,
     Smudge,
     Grad,
+    VPen,
+    VBrush,
+    VSel,
+    VShape,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 16] = [
+    pub const ALL: [Tool; 20] = [
         Tool::Hand,
         Tool::Pencil,
         Tool::Eraser,
@@ -53,6 +58,10 @@ impl Tool {
         Tool::Reduce,
         Tool::Smudge,
         Tool::Grad,
+        Tool::VPen,
+        Tool::VBrush,
+        Tool::VSel,
+        Tool::VShape,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -72,6 +81,10 @@ impl Tool {
             Tool::Reduce => "색 줄이기 붓",
             Tool::Smudge => "문지르기",
             Tool::Grad => "그라데이션",
+            Tool::VPen => "벡터 펜",
+            Tool::VBrush => "벡터 붓",
+            Tool::VSel => "선 고르기",
+            Tool::VShape => "벡터 도형",
         }
     }
     pub fn icon(self) -> &'static str {
@@ -92,6 +105,10 @@ impl Tool {
             Tool::Reduce => "⊖",
             Tool::Smudge => "≈",
             Tool::Grad => "◧",
+            Tool::VPen => "✒",
+            Tool::VBrush => "〰",
+            Tool::VSel => "➚",
+            Tool::VShape => "⬠",
         }
     }
     pub fn key(self) -> Key {
@@ -102,7 +119,7 @@ impl Tool {
             Tool::Fill => Key::G,
             Tool::Line => Key::L,
             Tool::Rect => Key::U,
-            Tool::Ellipse => Key::O,
+            Tool::Ellipse => Key::C,
             Tool::Picker => Key::I,
             Tool::Select => Key::M,
             Tool::Lasso => Key::Q,
@@ -112,6 +129,10 @@ impl Tool {
             Tool::Reduce => Key::D,
             Tool::Smudge => Key::S,
             Tool::Grad => Key::J,
+            Tool::VPen => Key::P,
+            Tool::VBrush => Key::Y,
+            Tool::VSel => Key::A,
+            Tool::VShape => Key::O,
         }
     }
     fn is_brush(self) -> bool {
@@ -119,6 +140,26 @@ impl Tool {
     }
     fn is_shape(self) -> bool {
         matches!(self, Tool::Line | Tool::Rect | Tool::Ellipse)
+    }
+    pub fn is_vec(self) -> bool {
+        matches!(self, Tool::VPen | Tool::VBrush | Tool::VSel | Tool::VShape)
+    }
+    /// 벡터 레이어에서 못 쓰는 칸 도구
+    fn edits_px(self) -> bool {
+        matches!(
+            self,
+            Tool::Pencil
+                | Tool::Eraser
+                | Tool::Shade
+                | Tool::Fill
+                | Tool::Line
+                | Tool::Rect
+                | Tool::Ellipse
+                | Tool::Swap
+                | Tool::Reduce
+                | Tool::Smudge
+                | Tool::Grad
+        )
     }
     fn is_sel(self) -> bool {
         matches!(self, Tool::Select | Tool::Lasso | Tool::Wand)
@@ -263,6 +304,7 @@ pub struct DotApp {
     pm: tools_ui::PalMerge,
     ref_tex: Option<(String, TextureHandle)>,
     an: anim_ui::AnimState,
+    vt: vec_ui::VecState,
 }
 
 fn c32(p: Px) -> Color32 {
@@ -324,6 +366,7 @@ impl DotApp {
             pm: Default::default(),
             ref_tex: None,
             an: Default::default(),
+            vt: Default::default(),
         };
         if let Some(p) = open {
             app.open_path(&p);
@@ -733,6 +776,7 @@ impl DotApp {
 
         let z = self.zoom;
         let origin = center + self.pan - Vec2::new(w, h) * z / 2.0;
+        let to_f = move |p: Pos2| -> [f64; 2] { [((p.x - origin.x) / z) as f64, ((p.y - origin.y) / z) as f64] };
         let to_cell = move |p: Pos2| -> (i32, i32) { (((p.x - origin.x) / z).floor() as i32, ((p.y - origin.y) / z).floor() as i32) };
         self.hover = hover_pos.filter(|_| resp.hovered() || self.drag.is_some()).map(to_cell);
         let pressed = |b| pointer.button_pressed(b);
@@ -751,6 +795,8 @@ impl DotApp {
                 let sec = pressed(PointerButton::Secondary);
                 if self.adj.is_some() || self.dz.is_some() {
                     self.status = "열린 창을 닫으면 다시 그릴 수 있어요".into();
+                } else if self.tool.is_vec() {
+                    self.vec_press(to_f(at), sec, &mods);
                 } else {
                     let cell = self.snap_cell(cell);
                     self.begin(cell, sec, &mods, at);
@@ -758,6 +804,9 @@ impl DotApp {
             }
         }
 
+        if let Some(p) = hover_pos.or(pointer.latest_pos()) {
+            self.vec_move(to_f(p), pointer.any_down(), &mods);
+        }
         if let Some(drag) = self.drag.take() {
             let down = pointer.any_down();
             let cell = hover_pos.or(pointer.latest_pos()).map(to_cell).unwrap_or((0, 0));
@@ -859,6 +908,7 @@ impl DotApp {
         }
 
         self.draw_overlays(&painter, origin, [vx0, vy0, vx1, vy1], &mods);
+        self.vec_overlay(&painter, origin);
 
         // 선택 영역 테두리(보이는 곳만)
         if let Some(s) = &self.doc.sel {
@@ -964,6 +1014,10 @@ impl DotApp {
             self.pick(x, y, sec);
             return;
         }
+        if self.tool.edits_px() && self.doc.layer().is_vec() {
+            self.status = "벡터 레이어예요. 벡터 도구(P·Y·A·O)로 고치거나, 레이어의 '픽셀로 굽기'로 보통 레이어로 바꾸세요".into();
+            return;
+        }
         let col = if sec { self.secondary } else { self.primary };
         match self.tool {
             Tool::Hand => self.drag = Some(Drag::Pan),
@@ -1004,6 +1058,7 @@ impl DotApp {
                     self.drag = Some(Drag::Grad { a: cell, b: cell });
                 }
             }
+            Tool::VPen | Tool::VBrush | Tool::VSel | Tool::VShape => {}
             Tool::Select | Tool::Lasso | Tool::Wand => {
                 let mode = Self::sel_mode(mods);
                 let inside = self.doc.idx(x, y).is_some_and(|i| self.doc.sel.as_ref().is_some_and(|s| s.mask[i]));
@@ -1181,10 +1236,11 @@ impl DotApp {
             }
             return;
         }
+        self.vec_keys(ctx);
         let mut copy = false;
         let mut cut = false;
         let mut paste = false;
-        let (mods, keys) = ctx.input(|i| {
+        let (_mods, keys) = ctx.input(|i| {
             for e in &i.events {
                 match e {
                     egui::Event::Copy => copy = true,
@@ -1193,11 +1249,11 @@ impl DotApp {
                     _ => {}
                 }
             }
-            let keys: Vec<Key> = i
+            let keys: Vec<(Key, egui::Modifiers)> = i
                 .events
                 .iter()
                 .filter_map(|e| match e {
-                    egui::Event::Key { key, pressed: true, .. } => Some(*key),
+                    egui::Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
                     _ => None,
                 })
                 .collect();
@@ -1215,7 +1271,7 @@ impl DotApp {
         if paste {
             self.paste();
         }
-        for key in keys {
+        for (key, mods) in keys {
             if mods.command {
                 match key {
                     Key::Z if mods.shift => {
@@ -1495,6 +1551,7 @@ impl DotApp {
                     ui.weak("끌어서 화면 옮기기. 다른 도구에서는 Space+끌기 또는 가운데 버튼");
                 }
                 Tool::Swap | Tool::Reduce | Tool::Smudge | Tool::Grad => self.tool_opts(ui),
+                Tool::VPen | Tool::VBrush | Tool::VSel | Tool::VShape => self.vec_opts(ui),
                 _ => {}
             }
             if self.tool.is_sel() {
@@ -1525,15 +1582,21 @@ impl DotApp {
 
     fn toolbox(&mut self, ui: &mut egui::Ui) {
         ui.add_space(4.0);
-        for t in Tool::ALL {
-            let key = format!("{:?}", self.tool_key(t));
-            let b = egui::Button::new(egui::RichText::new(t.icon()).size(18.0))
-                .selected(self.tool == t)
-                .min_size(Vec2::new(36.0, 32.0));
-            if ui.add(b).on_hover_text(format!("{} ({key})", t.name())).clicked() {
-                self.tool = t;
-                self.back_tool = None;
-            }
+        // 두 줄로(벡터 도구까지 다 보이게)
+        for row in Tool::ALL.chunks(2) {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for &t in row {
+                    let key = format!("{:?}", self.tool_key(t));
+                    let b = egui::Button::new(egui::RichText::new(t.icon()).size(16.0))
+                        .selected(self.tool == t)
+                        .min_size(Vec2::new(36.0, 30.0));
+                    if ui.add(b).on_hover_text(format!("{} ({key})", t.name())).clicked() {
+                        self.tool = t;
+                        self.back_tool = None;
+                    }
+                }
+            });
         }
         ui.add_space(8.0);
         ui.separator();
@@ -1824,6 +1887,7 @@ impl eframe::App for DotApp {
             }
         }
         self.anim_tick(&ctx);
+        self.vec_tick();
         if self.doc.outline_dirty && self.drag.is_none() {
             self.doc.refresh_outline();
         }
@@ -1879,7 +1943,7 @@ impl eframe::App for DotApp {
             });
         });
         if self.an.mode == anim_ui::Mode::Draw {
-            egui::Panel::left("tools").resizable(false).exact_size(48.0).show(ui, |ui| {
+            egui::Panel::left("tools").resizable(false).exact_size(84.0).show(ui, |ui| {
                 ui.vertical_centered(|ui| self.toolbox(ui));
             });
         }

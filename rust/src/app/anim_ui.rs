@@ -52,16 +52,16 @@ pub(super) enum ADrag {
 pub(super) struct AnimState {
     pub mode: Mode,
     prep: Option<Prep>,
-    cur: usize,
-    fi: usize,
-    playing: bool,
+    pub(super) cur: usize,
+    pub(super) fi: usize,
+    pub(super) playing: bool,
     acc: f32,
     sel_k: String,
     rsel: Option<String>,
     onion: bool,
     bones: bool,
     tool: ATool,
-    ly: String,
+    pub(super) ly: String,
     undo: Vec<String>,
     redo: Vec<String>,
     k: usize,
@@ -165,14 +165,21 @@ impl DotApp {
         if self.doc.outline_dirty {
             self.doc.refresh_outline();
         }
-        let src = self.doc.composite();
-        let p = anim::ensure_rig(&src, self.doc.w, self.doc.h, self.doc.rig.clone());
+        let src = self.doc.composite_rig();
+        let mut p = anim::ensure_rig(&src, self.doc.w, self.doc.h, self.doc.rig.clone());
+        p.vl = self
+            .doc
+            .layers
+            .iter()
+            .filter(|l| l.is_vanim() && l.visible)
+            .map(|l| anim::VaLayer { v: (**l.vec.as_ref().unwrap()).clone(), mods: l.mods.clone() })
+            .collect();
         self.doc.rig = Some(p.rig.clone());
         self.an.prep = Some(p);
         self.bump();
     }
 
-    fn bump(&mut self) {
+    pub(super) fn bump(&mut self) {
         self.an.gen += 1;
         self.an.tex = None;
     }
@@ -185,10 +192,10 @@ impl DotApp {
         }
     }
 
-    fn cur_anim(&self) -> &Anim {
+    pub(super) fn cur_anim(&self) -> &Anim {
         &self.doc.anims[self.an.cur.min(self.doc.anims.len() - 1)]
     }
-    fn fi(&self) -> usize {
+    pub(super) fn fi(&self) -> usize {
         self.an.fi % self.cur_anim().frames.len().max(1)
     }
 
@@ -197,7 +204,7 @@ impl DotApp {
         let joints = self.doc.rig.as_ref().map(|r| r.joints.clone()).unwrap_or_default();
         serde_json::to_string(&(&self.doc.anims, self.an.cur, self.an.fi, joints)).unwrap_or_default()
     }
-    fn push_a(&mut self) {
+    pub(super) fn push_a(&mut self) {
         let s = self.snap_a();
         self.an.redo.clear();
         self.an.undo.push(s);
@@ -237,7 +244,7 @@ impl DotApp {
         }
     }
     /// 동작 고치기(되돌리기 기록 남김)
-    fn edit_a(&mut self, f: impl FnOnce(&mut Self)) {
+    pub(super) fn edit_a(&mut self, f: impl FnOnce(&mut Self)) {
         self.an.playing = false;
         self.push_a();
         f(self);
@@ -282,18 +289,18 @@ impl DotApp {
         if ctx.egui_wants_keyboard_input() {
             return;
         }
-        let (mods, keys) = ctx.input(|i| {
-            let k: Vec<Key> = i
+        let (_mods, keys) = ctx.input(|i| {
+            let k: Vec<(Key, egui::Modifiers)> = i
                 .events
                 .iter()
                 .filter_map(|e| match e {
-                    egui::Event::Key { key, pressed: true, .. } => Some(*key),
+                    egui::Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
                     _ => None,
                 })
                 .collect();
             (i.modifiers, k)
         });
-        for key in keys {
+        for (key, mods) in keys {
             if mods.command {
                 match key {
                     Key::Z if mods.shift => self.mode_undo(true),
@@ -992,6 +999,10 @@ impl DotApp {
         let a = &mut self.doc.anims[ci];
         let layers = a.layers();
         let l = layers.iter().find(|l| l.id == lid).cloned().unwrap_or_else(ALayer::char);
+        if l.is_vec() {
+            self.status = "벡터 동작 레이어예요. '픽셀로 굽기'를 하면 칠할 수 있어요".into();
+            return;
+        }
         let fix = |pd: &mut CellData| {
             if pd.n != n {
                 let cells = anim::scale_cells(pd, w, h, true);
@@ -999,24 +1010,24 @@ impl DotApp {
                 for (i, c) in cells {
                     d.insert(format!("{},{}", i % w, i / w), c.map(color::hex).unwrap_or_default());
                 }
-                *pd = CellData { n, d };
+                *pd = CellData { n, d, paths: None };
             }
         };
         let key = format!("{x},{y}");
         if l.id == "char" {
             let fr = &mut a.frames[fi];
-            let pd = fr.px.get_or_insert_with(|| CellData { n, d: BTreeMap::new() });
+            let pd = fr.px.get_or_insert_with(|| CellData { n, d: BTreeMap::new(), paths: None });
             fix(pd);
             pd.d.insert(key, if erase { String::new() } else { col });
         } else {
             let pd = if l.sh {
-                a.ly_d.entry(l.id.clone()).or_insert_with(|| CellData { n, d: BTreeMap::new() })
+                a.ly_d.entry(l.id.clone()).or_insert_with(|| CellData { n, d: BTreeMap::new(), paths: None })
             } else {
                 a.frames[fi]
                     .ly
                     .get_or_insert_with(BTreeMap::new)
                     .entry(l.id.clone())
-                    .or_insert_with(|| CellData { n, d: BTreeMap::new() })
+                    .or_insert_with(|| CellData { n, d: BTreeMap::new(), paths: None })
             };
             fix(pd);
             if erase {
@@ -1075,6 +1086,7 @@ impl DotApp {
         egui::CollapsingHeader::new("동작 레이어")
             .default_open(false)
             .show(ui, |ui| self.alayer_ui(ui));
+        self.vanim_panel(ui);
         egui::CollapsingHeader::new("저장")
             .default_open(false)
             .show(ui, |ui| self.anim_save_ui(ui));
@@ -1527,6 +1539,7 @@ impl DotApp {
                 }
             }
         }
+        self.vec_alayer_ui(ui);
         ui.horizontal(|ui| {
             if ui.button("레이어 더하기(앞)").clicked() {
                 act = Some(Box::new(|me: &mut Self| me.al_add(true)));
@@ -1540,7 +1553,7 @@ impl DotApp {
         }
     }
 
-    fn al_edit(&mut self, f: impl FnOnce(&mut Vec<ALayer>)) {
+    pub(super) fn al_edit(&mut self, f: impl FnOnce(&mut Vec<ALayer>)) {
         self.edit_a(|me| {
             let a = &mut me.doc.anims[me.an.cur];
             if a.layers.is_empty() {

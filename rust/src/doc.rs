@@ -31,6 +31,8 @@ pub struct Layer {
     /// 묶음 번호
     pub group: Option<u32>,
     pub mods: Vec<Modifier>,
+    /// 벡터 레이어: 선 데이터(px 는 찍은 결과)
+    pub vec: Option<Arc<crate::vector::VecData>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -58,7 +60,16 @@ impl Layer {
             mask: None,
             group: None,
             mods: vec![],
+            vec: None,
         }
+    }
+
+    pub fn is_vec(&self) -> bool {
+        self.vec.is_some()
+    }
+    /// 동작 파츠 벡터 레이어(골격 부위 나누기에서 빠져요)
+    pub fn is_vanim(&self) -> bool {
+        self.vec.as_ref().is_some_and(|v| v.vanim)
     }
 
     pub fn mask_count(&self) -> usize {
@@ -298,6 +309,70 @@ impl Document {
     /// 선택 영역 마스크(없으면 None)
     pub fn sel_mask(&self) -> Option<Vec<bool>> {
         self.sel.as_ref().map(|s| s.mask.clone())
+    }
+
+    /// 벡터 레이어 li 를 다시 찍어요
+    pub fn vec_sync(&mut self, li: usize) {
+        let (w, h) = (self.w, self.h);
+        if let Some(v) = self.layers.get(li).and_then(|l| l.vec.clone()) {
+            self.layers[li].px = Arc::new(crate::vector::raster_full(&v, w, h));
+            self.changed = true;
+            self.outline_dirty = true;
+        }
+    }
+
+    /// 지금 레이어의 벡터 데이터를 고쳐요(push = 되돌리기 한 칸 남기기)
+    pub fn vec_mut(&mut self, push: bool, label: &str, f: impl FnOnce(&mut crate::vector::VecData)) -> bool {
+        let li = self.active;
+        if !self.layers[li].is_vec() {
+            return false;
+        }
+        if push {
+            self.checkpoint(label);
+        } else {
+            self.dirty = true;
+        }
+        let v = self.layers[li].vec.as_mut().unwrap();
+        f(Arc::make_mut(v));
+        self.vec_sync(li);
+        true
+    }
+
+    /// 새 벡터 레이어(외곽선 아래, 지금 레이어 위)
+    pub fn add_vec_layer(&mut self, paths: Vec<crate::vector::VPath>) -> usize {
+        let k = self.layers.iter().filter(|l| l.is_vec()).count() + 1;
+        let mut l = Layer::new(format!("벡터 {k}"), self.w, self.h);
+        l.vec = Some(Arc::new(crate::vector::VecData {
+            id: crate::vector::new_id("v"),
+            paths,
+            ..Default::default()
+        }));
+        let oi = self.layers.iter().position(|l| l.role == Role::Outline).unwrap_or(self.layers.len());
+        let at = (self.active + 1).min(oi);
+        self.layers.insert(at, l);
+        self.active = at;
+        self.vec_sync(at);
+        at
+    }
+
+    /// 벡터 레이어 → 보통 레이어
+    pub fn vec_bake(&mut self) {
+        let li = self.active;
+        if self.layers[li].is_vec() {
+            self.checkpoint("픽셀로 굽기");
+            self.layers[li].vec = None;
+        }
+    }
+
+    /// 골격 그림: 동작 파츠 벡터 레이어를 뺀 합성
+    pub fn composite_rig(&self) -> Vec<Px> {
+        if !self.layers.iter().any(|l| l.is_vanim()) {
+            return self.composite();
+        }
+        let mut d = Document::new(self.w, self.h);
+        d.layers = self.layers.iter().filter(|l| !l.is_vanim()).cloned().collect();
+        d.groups = self.groups.clone();
+        d.composite()
     }
 
     pub fn idx(&self, x: i32, y: i32) -> Option<usize> {
@@ -965,6 +1040,29 @@ impl Document {
             (sx >= 0 && sy >= 0 && sx < w as i64 && sy < h as i64).then(|| sy as usize * w + sx as usize)
         };
         self.remap_all(nw, nh, map);
+        self.vec_each(|_, x, y| [x + ox as f64, y + oy as f64], 1.0);
+    }
+
+    /// 벡터 레이어 점들을 옮기고(크기 k배) 다시 찍어요
+    fn vec_each(&mut self, f: impl Fn(usize, f64, f64) -> [f64; 2], k: f64) {
+        for li in 0..self.layers.len() {
+            let Some(v) = self.layers[li].vec.as_mut() else { continue };
+            let v = Arc::make_mut(v);
+            let mv = |a: &mut crate::vector::Anchor| {
+                [a.x, a.y] = f(li, a.x, a.y);
+                a.i = [a.i[0] * k, a.i[1] * k];
+                a.o = [a.o[0] * k, a.o[1] * k];
+            };
+            for p in &mut v.paths {
+                p.pts.iter_mut().for_each(mv);
+                for h in &mut p.holes {
+                    h.iter_mut().for_each(mv);
+                }
+            }
+            v.xf.tx *= k;
+            v.xf.ty *= k;
+            self.vec_sync(li);
+        }
     }
 
     /// 모든 레이어(가리개·변환 결과 포함)를 새 크기로 옮겨요. map(x, y) = 예전 칸 번호
@@ -1003,6 +1101,9 @@ impl Document {
         self.checkpoint("그림 크기");
         let (w, h) = (self.w, self.h);
         self.remap_all(nw, nh, |x, y| Some((y * h / nh) * w + x * w / nw));
+        let k = nw as f64 / w as f64;
+        let kh = nh as f64 / h as f64;
+        self.vec_each(|_, x, y| [x * k, y * kh], k);
     }
 
     /// 그림에 쓴 색(많이 쓴 순)
@@ -1046,6 +1147,8 @@ struct LayerFile {
     group: Option<u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     mods: Vec<Modifier>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    vec: Option<crate::vector::VecData>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1109,6 +1212,7 @@ impl Document {
                         .unwrap_or_default(),
                     group: l.group,
                     mods: l.mods.clone(),
+                    vec: l.vec.as_deref().cloned(),
                 })
                 .collect(),
             palette: palette.iter().map(|c| crate::color::hex(*c)).collect(),
@@ -1168,6 +1272,7 @@ impl Document {
             }
             l.group = lf.group;
             l.mods = lf.mods.clone();
+            l.vec = lf.vec.clone().map(Arc::new);
             d.layers.push(l);
         }
         if d.layers.is_empty() {

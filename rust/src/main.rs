@@ -11,6 +11,7 @@ mod edit;
 mod layers;
 mod ops;
 mod prefs;
+mod vector;
 
 fn main() -> eframe::Result {
     // 창 없이 변환만: dot-gongbang --convert 원본.png 가로 세로 결과.png [설정.json]
@@ -46,6 +47,29 @@ fn main() -> eframe::Result {
             "{} {} neck={} hip={} armL={} armR={} split={}",
             c.vw, c.vh, r.rig.neck, r.rig.hip, r.rig.arm_l, r.rig.arm_r, r.rig.split
         );
+        return Ok(());
+    }
+    // 웹과 비교용: --vec raster N '레이어 JSON' out.rgba / --vec trace N 그림.rgba 0|1 out.rgba
+    if args.get(1).map(|s| s.as_str()) == Some("--vec") && args.len() >= 5 {
+        let n: usize = args[3].parse().expect("N");
+        let mut o = vec![0u8; n * n * 4];
+        let put = |o: &mut Vec<u8>, d: std::collections::BTreeMap<usize, color::Px>| {
+            for (i, c) in d {
+                o[i * 4..i * 4 + 4].copy_from_slice(&c);
+            }
+        };
+        if args[2] == "raster" {
+            let v: vector::VecData = serde_json::from_str(&args[4]).expect("레이어");
+            put(&mut o, vector::raster(&v, None, n, n));
+            std::fs::write(&args[5], o).unwrap();
+        } else {
+            let raw = std::fs::read(&args[4]).unwrap();
+            let px: Vec<color::Px> = raw.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect();
+            let ps = vector::trace(&px, None, n, n, args[5] == "1");
+            println!("{}", ps.len());
+            put(&mut o, vector::raster_paths(&ps, &vector::Mat::ident(), n, n));
+            std::fs::write(&args[6], o).unwrap();
+        }
         return Ok(());
     }
     let open = std::env::args_os().nth(1).map(std::path::PathBuf::from);

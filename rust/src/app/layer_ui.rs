@@ -135,8 +135,10 @@ impl DotApp {
             self.doc.dirty = true;
             self.doc.outline_dirty = true;
         }
+        self.vec_layer_buttons(ui);
         ui.separator();
         self.layer_props(ui);
+        self.vec_layer_panel(ui);
         ui.separator();
         egui::CollapsingHeader::new("모디파이어 (비파괴)")
             .default_open(false)
