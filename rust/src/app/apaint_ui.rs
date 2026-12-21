@@ -53,7 +53,7 @@ pub(super) struct ApS {
 
 pub(super) struct ApState {
     pub sel: Option<Vec<bool>>,
-    flt: Option<AFlt>,
+    pub(super) flt: Option<AFlt>,
     pub drag: Option<ApDrag>,
     pub sw_all: bool,
     pub cont: bool,
@@ -166,7 +166,7 @@ impl DotApp {
     }
 
     /// (A, P0)
-    fn ap_get(&self, fi: usize, l: &ALayer) -> Option<(Vec<Px>, Option<Vec<Px>>)> {
+    pub(super) fn ap_get(&self, fi: usize, l: &ALayer) -> Option<(Vec<Px>, Option<Vec<Px>>)> {
         let r = self.an.prep.as_ref()?;
         let (w, h) = (self.doc.w, self.doc.h);
         let a = self.cur_anim();
@@ -195,7 +195,7 @@ impl DotApp {
         Some((out, None))
     }
 
-    fn ap_put(&mut self, fi: usize, l: &ALayer, aa: &[Px], p0: Option<&[Px]>) {
+    pub(super) fn ap_put(&mut self, fi: usize, l: &ALayer, aa: &[Px], p0: Option<&[Px]>) {
         let (w, h) = (self.doc.w, self.doc.h);
         let n = w.max(h);
         let mut d = BTreeMap::new();

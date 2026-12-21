@@ -72,7 +72,7 @@ pub(super) struct AnimState {
     pub(super) tool: ATool,
     pub(super) ly: String,
     pub(super) undo: Vec<String>,
-    redo: Vec<String>,
+    pub(super) redo: Vec<String>,
     k: usize,
     tween_n: usize,
     baked: bool,
@@ -161,6 +161,7 @@ impl DotApp {
     }
 
     pub(super) fn set_mode(&mut self, m: Mode) {
+        self.close_tool_windows();
         self.doc.commit_floating();
         self.drag = None;
         self.an.drag = None;
@@ -243,7 +244,7 @@ impl DotApp {
             self.refresh_prep();
         }
     }
-    fn undo_a(&mut self, redo: bool) {
+    pub(super) fn undo_a(&mut self, redo: bool) {
         let s = if redo { self.an.redo.pop() } else { self.an.undo.pop() };
         if let Some(s) = s {
             let now = if s.starts_with("RIG") {
@@ -305,6 +306,12 @@ impl DotApp {
 
     pub(super) fn anim_shortcuts(&mut self, ctx: &egui::Context) {
         if ctx.egui_wants_keyboard_input() {
+            return;
+        }
+        if self.adj.is_some() || self.dz.is_some() {
+            if ctx.input(|i| i.key_pressed(Key::Escape)) {
+                self.close_tool_windows();
+            }
             return;
         }
         let (_mods, keys) = ctx.input(|i| {
@@ -1645,6 +1652,14 @@ impl DotApp {
             });
         }
         self.vec_alayer_ui(ui);
+        ui.horizontal(|ui| {
+            if ui.button("색 조정…").on_hover_text("고른 레이어의 이 장(또는 모든 장) 색을 조정해요. 고른 곳이 있으면 그 안만").clicked() {
+                act = Some(Box::new(|me: &mut Self| me.open_adjust()));
+            }
+            if ui.button("도트 크기…").on_hover_text("고른 곳·이 장·모든 장의 도트 크기를 자유롭게 바꿔요").clicked() {
+                act = Some(Box::new(|me: &mut Self| me.open_dz(None)));
+            }
+        });
         ui.horizontal(|ui| {
             if ui.button("레이어 더하기(앞)").clicked() {
                 act = Some(Box::new(|me: &mut Self| me.al_add(true)));
