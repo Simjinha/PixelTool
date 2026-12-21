@@ -948,3 +948,81 @@ mod tests {
         assert_eq!(iso_scan(&a, 4, 4), vec![15]);
     }
 }
+
+/// 마술봉 '선은 선 전체'(웹 wandLineMask): 누른 칸이 가는 선이면 같은 색 4방향 덩어리 대신
+/// 8방향으로 비슷한 색(OKLab 거리 ≤ tol/100)까지 이어진 선 전체를 골라요. 굵은 면이면 None.
+pub fn wand_line_mask(a: &[Px], w: usize, h: usize, x: usize, y: usize, tol: i32) -> Option<Vec<bool>> {
+    let i0 = y * w + x;
+    if a[i0][3] == 0 {
+        return None;
+    }
+    let k0 = key(a[i0]);
+    let mut r = vec![false; w * h];
+    let mut st = vec![i0];
+    r[i0] = true;
+    let mut n = 1usize;
+    let nb4 = [(-1i32, 0i32), (1, 0), (0, -1), (0, 1)];
+    let inb = |x: i32, y: i32| x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < h;
+    while let Some(i) = st.pop() {
+        let (cx, cy) = ((i % w) as i32, (i / w) as i32);
+        for (dx, dy) in nb4 {
+            let (xx, yy) = (cx + dx, cy + dy);
+            if !inb(xx, yy) {
+                continue;
+            }
+            let j = yy as usize * w + xx as usize;
+            if !r[j] && a[j][3] > 0 && key(a[j]) == k0 {
+                r[j] = true;
+                n += 1;
+                st.push(j);
+            }
+        }
+    }
+    let mut inner = 0usize;
+    for i in 0..w * h {
+        if !r[i] {
+            continue;
+        }
+        let (cx, cy) = ((i % w) as i32, (i / w) as i32);
+        if nb4.iter().all(|(dx, dy)| inb(cx + dx, cy + dy) && r[(cy + dy) as usize * w + (cx + dx) as usize]) {
+            inner += 1;
+        }
+    }
+    if n >= 6 && inner as f64 / n as f64 > 0.3 {
+        return None;
+    }
+    let l0 = lab64([a[i0][0] as f64, a[i0][1] as f64, a[i0][2] as f64]);
+    let tol = tol as f64 / 100.0;
+    let mut memo: HashMap<u32, bool> = HashMap::new();
+    let mut m = vec![false; w * h];
+    m[i0] = true;
+    st.push(i0);
+    while let Some(i) = st.pop() {
+        let (cx, cy) = ((i % w) as i32, (i / w) as i32);
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                if dx == 0 && dy == 0 {
+                    continue;
+                }
+                let (xx, yy) = (cx + dx, cy + dy);
+                if !inb(xx, yy) {
+                    continue;
+                }
+                let j = yy as usize * w + xx as usize;
+                if m[j] || a[j][3] == 0 {
+                    continue;
+                }
+                let c = a[j];
+                let near = *memo.entry(key(c)).or_insert_with(|| {
+                    let l = lab64([c[0] as f64, c[1] as f64, c[2] as f64]);
+                    ((l[0] - l0[0]).powi(2) + (l[1] - l0[1]).powi(2) + (l[2] - l0[2]).powi(2)).sqrt() <= tol + 1e-9
+                });
+                if near {
+                    m[j] = true;
+                    st.push(j);
+                }
+            }
+        }
+    }
+    Some(m)
+}

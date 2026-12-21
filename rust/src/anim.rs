@@ -250,6 +250,9 @@ pub struct ALayer {
     /// 모든 장 공통
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sh: bool,
+    /// 모디파이어(색 수정·외곽선): 이 레이어 칸에 합성할 때만 걸어요
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mods: Vec<crate::layers::Modifier>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -264,6 +267,7 @@ impl ALayer {
             vis: true,
             op: 1.0,
             sh: false,
+            mods: vec![],
             extra: Map::new(),
         }
     }
@@ -1467,6 +1471,12 @@ pub fn off(fr: &Frame, part: &str, s: i32) -> [i32; 2] {
 
 /// 장 그림(여백 없이 w×h): (픽셀, 부위 번호)
 pub fn build_frame(r: &Prep, a: &Anim, fr: &Frame) -> (Vec<Px>, Vec<u8>) {
+    let (out, ids) = build_char(r, fr);
+    al_compose(a, fr, out, ids, r.w, r.h)
+}
+
+/// 캐릭터 레이어만(동작 레이어 합성 전): 애니메이션 그리기가 읽고 쓰는 그림
+pub fn build_char(r: &Prep, fr: &Frame) -> (Vec<Px>, Vec<u8>) {
     let (w, h) = (r.w, r.h);
     let (wi, hi) = (w as i32, h as i32);
     let s = sc(w, h);
@@ -1686,7 +1696,7 @@ pub fn build_frame(r: &Prep, a: &Anim, fr: &Frame) -> (Vec<Px>, Vec<u8>) {
         }
     }
     vec_frame(r, fr, &mut out, &mut ids);
-    al_compose(a, fr, out, ids, w, h)
+    (out, ids)
 }
 
 /// 동작 파츠 벡터 레이어를 장 변형만큼 더 옮겨 다시 찍어 얹어요(웹 vecFrame)
@@ -1771,7 +1781,7 @@ pub fn vec_cells(pd: &CellData, w: usize, h: usize) -> Vec<(usize, Px)> {
 /// 동작 레이어 겹치기
 fn al_compose(a: &Anim, fr: &Frame, px: Vec<Px>, ids: Vec<u8>, w: usize, h: usize) -> (Vec<Px>, Vec<u8>) {
     let l = a.layers();
-    if l.len() == 1 && l[0].vis && l[0].op >= 1.0 {
+    if l.len() == 1 && l[0].vis && l[0].op >= 1.0 && !crate::layers::mods_on(&l[0].mods) {
         return (px, ids);
     }
     let mut out = vec![[0u8; 4]; w * h];
@@ -1796,10 +1806,18 @@ fn al_compose(a: &Anim, fr: &Frame, px: Vec<Px>, ids: Vec<u8>, w: usize, h: usiz
         if !ly.vis {
             continue;
         }
+        let on = crate::layers::mods_on(&ly.mods);
         if ly.id == "char" {
+            let src: std::borrow::Cow<[Px]> = if on {
+                let mut b = px.clone();
+                crate::layers::apply_mods(&mut b, w, h, &ly.mods);
+                b.into()
+            } else {
+                (&px[..]).into()
+            };
             for i in 0..w * h {
-                if px[i][3] != 0 {
-                    over(i, px[i], px[i][3] as f64 / 255.0 * ly.op, ids[i], &mut acc);
+                if src[i][3] != 0 {
+                    over(i, src[i], src[i][3] as f64 / 255.0 * ly.op, ids[i], &mut acc);
                 }
             }
             continue;
@@ -1809,15 +1827,27 @@ fn al_compose(a: &Anim, fr: &Frame, px: Vec<Px>, ids: Vec<u8>, w: usize, h: usiz
         } else {
             fr.ly.as_ref().and_then(|m| m.get(&ly.id))
         };
-        if let Some(pd) = data.filter(|_| ly.is_vec()) {
-            for (i, c) in vec_cells(pd, w, h) {
-                over(i, c, ly.op, 0, &mut acc);
-            }
-        } else if let Some(pd) = data {
-            for (i, c) in scale_cells(pd, w, h, false) {
-                if let Some(c) = c {
-                    over(i, c, ly.op, 0, &mut acc);
+        let cells: Vec<(usize, Px)> = match data {
+            Some(pd) if ly.is_vec() => vec_cells(pd, w, h),
+            Some(pd) => scale_cells(pd, w, h, false).into_iter().filter_map(|(i, c)| c.map(|c| (i, c))).collect(),
+            None => vec![],
+        };
+        if on {
+            let mut b = vec![[0u8; 4]; w * h];
+            for (i, c) in cells {
+                if i < w * h {
+                    b[i] = c;
                 }
+            }
+            crate::layers::apply_mods(&mut b, w, h, &ly.mods);
+            for (i, c) in b.into_iter().enumerate() {
+                if c[3] != 0 {
+                    over(i, c, ly.op * c[3] as f64 / 255.0, 0, &mut acc);
+                }
+            }
+        } else {
+            for (i, c) in cells {
+                over(i, c, ly.op * c[3] as f64 / 255.0, 0, &mut acc);
             }
         }
     }

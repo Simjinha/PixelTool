@@ -74,6 +74,9 @@ pub struct Prefs {
     pub grad_steps: usize,
     pub grad_dither: bool,
     pub swap_tol: i32,
+    /// 마술봉 '선은 선 전체'와 그 비슷한 정도(OKLab ×100)
+    pub wand_line: bool,
+    pub wand_ltol: i32,
     pub swap_keep: bool,
     pub swap_all: bool,
     pub tone_str: i32,
@@ -115,6 +118,8 @@ impl Default for Prefs {
             grad_steps: 4,
             grad_dither: true,
             swap_tol: 30,
+            wand_line: true,
+            wand_ltol: 30,
             swap_keep: true,
             swap_all: false,
             tone_str: 2,

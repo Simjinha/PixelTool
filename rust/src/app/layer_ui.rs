@@ -256,9 +256,24 @@ impl DotApp {
                 mods = self.doc.layers[a].mods.clone();
             }
         });
+        mods_edit(ui, &mut mods, self.primary, !target_group, "ly");
+        if mods != before {
+            self.doc.checkpoint_merged("모디파이어");
+            if target_group {
+                if let Some(gr) = self.doc.groups.iter_mut().find(|x| Some(x.id) == g) {
+                    gr.mods = mods;
+                }
+            } else {
+                self.doc.layers[a].mods = mods;
+            }
+        }
+    }
+}
+
+/// 모디파이어 목록 고치기(그림 레이어·묶음·동작 레이어가 같이 써요)
+pub(super) fn mods_edit(ui: &mut egui::Ui, mods: &mut Vec<Modifier>, primary: Px, show_rec: bool, salt: &str) {
         let mut action: Option<(usize, i32)> = None;
-        let primary = self.primary;
-        for (k, m) in mods.iter_mut().enumerate() {
+                for (k, m) in mods.iter_mut().enumerate() {
             egui::Frame::group(ui.style()).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.checkbox(&mut m.on, "");
@@ -280,7 +295,7 @@ impl DotApp {
                         ui.add(egui::Slider::new(&mut m.l, -100..=100).text("명도"));
                         ui.add(egui::Slider::new(&mut m.c, -100..=100).text("대비"));
                         ui.add(egui::Slider::new(&mut m.o, 0..=100).text("불투명도 %"));
-                        if !target_group {
+                        if show_rec {
                             ui.checkbox(&mut m.rec, "하위에도 적용 (위에 '아래 모양 안에만'으로 붙은 레이어까지)");
                         }
                     }
@@ -294,7 +309,7 @@ impl DotApp {
                             if ui.small_button("주색 쓰기").clicked() {
                                 m.col = crate::color::hex(primary);
                             }
-                            egui::ComboBox::from_id_salt(("olpos", k))
+                            egui::ComboBox::from_id_salt(("olpos", salt, k))
                                 .selected_text(match m.pos.as_str() {
                                     "inner" => "안쪽",
                                     "center" => "가운데",
@@ -325,15 +340,4 @@ impl DotApp {
         if mods.is_empty() {
             ui.weak("색 수정·외곽선을 더하면 원본을 바꾸지 않고 합성할 때만 얹혀요.");
         }
-        if mods != before {
-            self.doc.checkpoint_merged("모디파이어");
-            if target_group {
-                if let Some(gr) = self.doc.groups.iter_mut().find(|x| Some(x.id) == g) {
-                    gr.mods = mods;
-                }
-            } else {
-                self.doc.layers[a].mods = mods;
-            }
-        }
-    }
 }

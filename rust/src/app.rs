@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 mod anim_ui;
+mod apaint_ui;
 mod color_ui;
 mod conv_ui;
 mod layer_ui;
@@ -306,6 +307,7 @@ pub struct DotApp {
     pm: tools_ui::PalMerge,
     ref_tex: Option<(String, TextureHandle)>,
     an: anim_ui::AnimState,
+    ap: apaint_ui::ApState,
     vt: vec_ui::VecState,
     ss: space_ui::SpaceState,
     fx: fx_ui::FxState,
@@ -371,6 +373,7 @@ impl DotApp {
             pm: Default::default(),
             ref_tex: None,
             an: Default::default(),
+            ap: Default::default(),
             vt: Default::default(),
             ss: Default::default(),
             fx: Default::default(),
@@ -1158,7 +1161,12 @@ impl DotApp {
                             self.doc.deselect();
                             return;
                         }
-                        let m = ops::region(&self.doc.layer().px, w, h, i % w, i / w, self.wand_tol, self.wand_contig);
+                        let line = if self.wand_contig && self.prefs.wand_line {
+                            crate::edit::wand_line_mask(&self.doc.layer().px, w, h, i % w, i / w, self.prefs.wand_ltol)
+                        } else {
+                            None
+                        };
+                        let m = line.unwrap_or_else(|| ops::region(&self.doc.layer().px, w, h, i % w, i / w, self.wand_tol, self.wand_contig));
                         self.apply_sel(m, mode);
                     }
                 }
@@ -1628,6 +1636,16 @@ impl DotApp {
                 }
                 Tool::Wand => {
                     ui.checkbox(&mut self.wand_contig, "이어진 곳만");
+                    if ui
+                        .checkbox(&mut self.prefs.wand_line, "선은 선 전체")
+                        .on_hover_text("가는 선을 누르면 대각선·비슷한 색까지 이어진 선 전체를 골라요")
+                        .changed()
+                    {
+                        self.prefs.save();
+                    }
+                    if self.prefs.wand_line && ui.add(egui::Slider::new(&mut self.prefs.wand_ltol, 0..=60).text("비슷한 색")).changed() {
+                        self.prefs.save();
+                    }
                     ui.add(egui::Slider::new(&mut self.wand_tol, 0..=128).text("허용 오차"));
                 }
                 Tool::Shade => {
@@ -2042,6 +2060,9 @@ impl eframe::App for DotApp {
         egui::Panel::top("menu").show(ui, |ui| {
             self.menu(ui);
             self.mode_bar(ui);
+            if self.an.mode == anim_ui::Mode::Anim {
+                self.ap_opts(ui);
+            }
             if self.an.mode == anim_ui::Mode::Draw {
                 if self.fx.cmp.is_some() {
                     self.cmp_bar(ui);
