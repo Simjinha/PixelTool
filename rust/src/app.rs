@@ -263,6 +263,9 @@ pub struct DotApp {
     tool: Tool,
     /// 스포이드 버튼으로 한 번만 찍고 돌아갈 도구
     back_tool: Option<Tool>,
+    /// 왼쪽 '색 고르기' 창 (열림, 보조색을 고치는지)
+    color_win: bool,
+    color_win_sec: bool,
     primary: Px,
     secondary: Px,
     brush: i32,
@@ -330,6 +333,8 @@ impl DotApp {
             path: None,
             tool: Tool::Pencil,
             back_tool: None,
+            color_win: false,
+            color_win_sec: false,
             primary: [0x29, 0x33, 0x1f, 255],
             secondary: [255, 255, 255, 255],
             brush: 1,
@@ -646,8 +651,11 @@ impl DotApp {
             self.primary = p
         }
         self.status = format!("색을 골랐어요: {}", color::hex(p));
-        if let Some(t) = self.back_tool.take() {
-            self.tool = t;
+        self.back_tool = None;
+        // 스포이드 도구로 한 번 찍으면 바로 연필로 (Alt+클릭은 쓰던 도구 그대로)
+        if self.tool == Tool::Picker {
+            self.tool = Tool::Pencil;
+            self.status += " · 연필로 바꿨어요";
         }
     }
 
@@ -1707,18 +1715,7 @@ impl DotApp {
         }
         ui.add_space(8.0);
         ui.separator();
-        // 주색·보조색
-        let (r, _) = ui.allocate_exact_size(Vec2::new(36.0, 36.0), Sense::hover());
-        let p = ui.painter();
-        let b2 = Rect::from_min_size(r.min + Vec2::new(12.0, 12.0), Vec2::splat(22.0));
-        let b1 = Rect::from_min_size(r.min, Vec2::splat(22.0));
-        p.rect_filled(b2, 2.0, c32(self.secondary));
-        p.rect_stroke(b2, 2.0, Stroke::new(1.0, Color32::GRAY), StrokeKind::Outside);
-        p.rect_filled(b1, 2.0, c32(self.primary));
-        p.rect_stroke(b1, 2.0, Stroke::new(1.0, Color32::WHITE), StrokeKind::Outside);
-        if ui.small_button("⇄").on_hover_text("주색·보조색 맞바꾸기 (X)").clicked() {
-            std::mem::swap(&mut self.primary, &mut self.secondary);
-        }
+        self.color_box(ui);
     }
 
     fn preview(&mut self, ui: &mut egui::Ui) {
@@ -2106,6 +2103,11 @@ impl eframe::App for DotApp {
                 ui.vertical_centered(|ui| self.toolbox(ui));
             });
         }
+        if self.an.mode == anim_ui::Mode::Anim {
+            egui::Panel::left("atools").resizable(false).exact_size(84.0).show(ui, |ui| {
+                ui.vertical_centered(|ui| self.ap_toolbox(ui));
+            });
+        }
         egui::Panel::right("dock").resizable(true).default_size(280.0).show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 if self.an.mode == anim_ui::Mode::Space {
@@ -2152,6 +2154,9 @@ impl eframe::App for DotApp {
                     .show(ui, |ui| self.history_panel(ui));
             });
         });
+        if self.an.mode == anim_ui::Mode::Anim {
+            egui::Panel::bottom("timeline").resizable(false).show(ui, |ui| self.timeline_ui(ui));
+        }
         egui::CentralPanel::no_frame().show(ui, |ui| {
             if self.an.mode == anim_ui::Mode::Draw {
                 self.canvas(ui)
@@ -2162,6 +2167,7 @@ impl eframe::App for DotApp {
             }
         });
 
+        self.color_window(&ctx);
         self.dialogs(&ctx);
     }
 }
