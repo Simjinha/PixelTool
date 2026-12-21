@@ -225,6 +225,10 @@ impl DotApp {
                 self.doc.checkpoint("다시 변환");
                 self.doc.run_conversion();
             }
+            if ui.button("예시 이미지로").on_hover_text("연습용 예시 그림을 불러와요").clicked() {
+                let imp = Import::new(doc::sample_src(), "chibi".into(), &self.doc.conv, self.doc.w, self.doc.h);
+                self.dialog = Dialog::Import(Box::new(imp));
+            }
             if ui.button("설정 처음으로").clicked() {
                 let raw = self.doc.conv.raw;
                 self.doc.checkpoint("변환 설정");

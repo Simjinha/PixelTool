@@ -2,6 +2,8 @@
 //! 밝게/어둡게, 색 조정 창, 도트 크기 창, 팔레트 합치기, 보기 설정(격자 간격·안내선·참고 이미지), 단축키.
 
 use super::*;
+use super::anim_ui::Mode;
+use crate::anim::ALayer;
 use crate::edit::{self, Adj, PalSort, Smudge, ToneMode, Xf};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -15,6 +17,14 @@ pub(super) struct AdjSess {
     targets: Vec<(usize, Arc<Vec<Px>>)>,
     mask: Option<Vec<bool>>,
     pushed: bool,
+    /// 애니메이션 화면: 고를 레이어와 장마다 (장, 원래 그림, 캐릭터 바탕)
+    an: Option<AnimTg>,
+}
+
+pub(super) struct AnimTg {
+    l: ALayer,
+    snap: Vec<(usize, Vec<Px>, Option<Vec<Px>>)>,
+    sel0: Option<Vec<bool>>,
 }
 
 /// 도트 크기 창
@@ -30,6 +40,7 @@ pub(super) struct DzSess {
     h: usize,
     line: bool,
     lock: bool,
+    an: Option<AnimTg>,
 }
 
 /// 팔레트 합치기
@@ -846,12 +857,51 @@ impl DotApp {
 
     // ---------- 색 조정 창 ----------
     pub(super) fn open_adjust(&mut self) {
-        self.doc.commit_floating();
         self.adj_cancel();
+        if self.an.mode == Mode::Anim {
+            if !self.anim_fx_ok("색 조정 대신 선 색을 바꿔요") {
+                return;
+            }
+        } else {
+            self.doc.commit_floating();
+        }
         self.adj = Some(self.adj_start(false));
     }
 
-    fn adj_start(&self, all: bool) -> AdjSess {
+    /// 애니메이션 화면에서 색 조정·도트 크기를 쓸 수 있는지
+    fn anim_fx_ok(&mut self, vec_msg: &str) -> bool {
+        if self.doc.anims.is_empty() || self.an.prep.is_none() {
+            self.status = "먼저 동작을 만들어요".into();
+            return false;
+        }
+        if self.ap_layer().is_vec() {
+            self.status = format!("벡터 레이어는 {vec_msg}");
+            return false;
+        }
+        self.an.playing = false;
+        true
+    }
+
+    /// 애니메이션: 이 장(또는 모든 장, 같이 쓰는 레이어는 제외)의 그림을 받아 두고 되돌리기 기록을 남겨요
+    fn anim_tg(&mut self, all: bool) -> AnimTg {
+        let l = self.ap_layer();
+        let frs: Vec<usize> = if all && !l.sh { (0..self.cur_anim().frames.len()).collect() } else { vec![self.fi()] };
+        let snap = frs.into_iter().filter_map(|f| self.ap_get(f, &l).map(|(a, p0)| (f, a, p0))).collect();
+        self.push_a();
+        AnimTg { l, snap, sel0: self.ap.sel.clone() }
+    }
+
+    fn anim_tg_cancel(&mut self, t: AnimTg) {
+        self.undo_a(false);
+        self.an.redo.pop();
+        self.ap.sel = t.sel0;
+    }
+
+    fn adj_start(&mut self, all: bool) -> AdjSess {
+        if self.an.mode == Mode::Anim {
+            let t = self.anim_tg(all);
+            return AdjSess { v: Adj::default(), all, targets: vec![], mask: self.ap.sel.clone(), pushed: true, an: Some(t) };
+        }
         let lis = if all { self.doc.paint_layers() } else { vec![self.doc.active] };
         AdjSess {
             v: Adj::default(),
@@ -859,11 +909,16 @@ impl DotApp {
             targets: lis.into_iter().map(|i| (i, self.doc.layers[i].px.clone())).collect(),
             mask: self.doc.sel_mask(),
             pushed: false,
+            an: None,
         }
     }
 
     fn adj_cancel(&mut self) {
-        if let Some(a) = self.adj.take() {
+        if let Some(mut a) = self.adj.take() {
+            if let Some(t) = a.an.take() {
+                self.anim_tg_cancel(t);
+                return;
+            }
             for (li, px) in a.targets {
                 if li < self.doc.layers.len() {
                     self.doc.layers[li].px = px;
@@ -879,6 +934,15 @@ impl DotApp {
 
     fn adj_preview(&mut self) {
         let Some(a) = &mut self.adj else { return };
+        if let Some(t) = &a.an {
+            let l = t.l.clone();
+            let res: Vec<(usize, Vec<Px>, Option<Vec<Px>>)> =
+                t.snap.iter().map(|(f, aa, p0)| (*f, edit::adj_apply(aa, a.mask.as_deref(), &a.v, &|_| false), p0.clone())).collect();
+            for (f, b, p0) in res {
+                self.ap_put(f, &l, &b, p0.as_deref());
+            }
+            return;
+        }
         if !a.pushed {
             a.pushed = true;
             // 되돌리기 기록은 원래 그림 기준으로 남겨요
@@ -906,15 +970,23 @@ impl DotApp {
         let mut changed = false;
         let mut all_toggle = None;
         let (mut ok, mut cancel) = (false, false);
-        let target = format!(
-            "{} · {}",
-            if a.mask.is_some() { "고른 곳" } else { "전체" },
-            if a.all {
-                "모든 레이어".to_string()
-            } else {
-                self.doc.layer().name.clone()
-            }
-        );
+        let target = match &a.an {
+            Some(t) => format!(
+                "{} · {} · {}",
+                match &a.mask {
+                    Some(m) => format!("고른 곳 {}칸", m.iter().filter(|v| **v).count()),
+                    None => "전체".into(),
+                },
+                if t.l.id == "char" { "캐릭터".to_string() } else { t.l.name.clone() },
+                if t.snap.len() > 1 { format!("모든 장({})", t.snap.len()) } else { "이 장".into() }
+            ),
+            None => format!(
+                "{} · {}",
+                if a.mask.is_some() { "고른 곳" } else { "전체" },
+                if a.all { "모든 레이어".to_string() } else { self.doc.layer().name.clone() }
+            ),
+        };
+        let all_label = if a.an.is_some() { "이 동작의 모든 장에 같이 적용" } else { "모든 레이어" };
         egui::Window::new("색 조정")
             .collapsible(false)
             .resizable(false)
@@ -922,7 +994,7 @@ impl DotApp {
             .show(ctx, |ui| {
                 ui.weak(target);
                 let mut all = a.all;
-                if ui.checkbox(&mut all, "모든 레이어").changed() {
+                if ui.checkbox(&mut all, all_label).changed() {
                     all_toggle = Some(all);
                 }
                 let v = &mut a.v;
@@ -970,7 +1042,9 @@ impl DotApp {
             self.adj_cancel();
         } else if ok {
             let a = self.adj.take().unwrap();
-            if a.pushed && !a.v.is_zero() {
+            if a.an.is_some() && !a.v.is_zero() {
+                self.status = "색을 조정했어요. 되돌리기로 돌아갈 수 있어요".into();
+            } else if a.pushed && !a.v.is_zero() {
                 self.status = "색을 조정했어요. 되돌리기로 돌아갈 수 있어요".into();
             } else if a.pushed {
                 self.adj = Some(a);
@@ -982,8 +1056,12 @@ impl DotApp {
     // ---------- 도트 크기 창 ----------
     /// tg: 0 고른 곳, 1 이 레이어, 2 모든 레이어. None 이면 고른 곳이 있으면 그것.
     pub(super) fn open_dz(&mut self, tg: Option<u8>) {
-        self.doc.commit_floating();
         self.dz_cancel();
+        if self.an.mode == Mode::Anim {
+            self.open_dz_anim(tg);
+            return;
+        }
+        self.doc.commit_floating();
         let mut tg = tg.unwrap_or(if self.doc.sel.is_some() { 0 } else { 1 });
         if tg == 0 && self.doc.sel.is_none() {
             tg = 1;
@@ -1021,11 +1099,69 @@ impl DotApp {
             h: bx.3,
             line: true,
             lock: true,
+            an: None,
+        });
+    }
+
+    /// 애니메이션: 0 고른 곳, 1 이 장, 2 이 동작 모든 장
+    fn open_dz_anim(&mut self, tg: Option<u8>) {
+        if !self.anim_fx_ok("그대로 크기를 바꿀 수 없어요. 고른 곳을 벡터로 만든 뒤 크기를 바꿔 보세요") {
+            return;
+        }
+        let mut tg = tg.unwrap_or(if self.ap.sel.is_some() { 0 } else { 1 });
+        if tg == 0 && self.ap.sel.is_none() {
+            tg = 1;
+        }
+        let w = self.doc.w;
+        let mask = if tg == 0 { self.ap.sel.clone() } else { None };
+        let l = self.ap_layer();
+        let frs: Vec<usize> = if tg == 2 && !l.sh { (0..self.cur_anim().frames.len()).collect() } else { vec![self.fi()] };
+        let snap: Vec<(usize, Vec<Px>, Option<Vec<Px>>)> =
+            frs.into_iter().filter_map(|f| self.ap_get(f, &l).map(|(a, p0)| (f, a, p0))).collect();
+        let refs: Vec<&[Px]> = snap.iter().map(|(_, p, _)| p.as_slice()).collect();
+        let bx = match &mask {
+            Some(m) => {
+                let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0, 0);
+                for (i, _) in m.iter().enumerate().filter(|(_, v)| **v) {
+                    let (x, y) = (i % w, i / w);
+                    x0 = x0.min(x);
+                    y0 = y0.min(y);
+                    x1 = x1.max(x);
+                    y1 = y1.max(y);
+                }
+                (x0 != usize::MAX).then(|| (x0 as i32, y0 as i32, x1 - x0 + 1, y1 - y0 + 1))
+            }
+            None => edit::content_box(&refs, w, None),
+        };
+        let Some(bx) = bx else {
+            self.status = "바꿀 그림이 없어요".into();
+            return;
+        };
+        let dk = edit::darkest(&refs, mask.as_deref());
+        let targets = snap.iter().map(|(f, a, _)| (*f, Arc::new(a.clone()))).collect();
+        self.push_a();
+        let sel0 = self.ap.sel.clone();
+        self.dz = Some(DzSess {
+            tg,
+            targets,
+            mask,
+            sel0: None,
+            bx,
+            dk,
+            w: bx.2,
+            h: bx.3,
+            line: true,
+            lock: true,
+            an: Some(AnimTg { l, snap, sel0 }),
         });
     }
 
     fn dz_cancel(&mut self) {
-        if let Some(d) = self.dz.take() {
+        if let Some(mut d) = self.dz.take() {
+            if let Some(t) = d.an.take() {
+                self.anim_tg_cancel(t);
+                return;
+            }
             for (li, px) in d.targets {
                 if li < self.doc.layers.len() {
                     self.doc.layers[li].px = px;
@@ -1041,6 +1177,30 @@ impl DotApp {
     fn dz_preview(&mut self) {
         let Some(d) = &self.dz else { return };
         let (w, h) = (self.doc.w, self.doc.h);
+        if let Some(t) = &d.an {
+            let l = t.l.clone();
+            let mut nm = None;
+            let res: Vec<(usize, Vec<Px>, Option<Vec<Px>>)> = t
+                .snap
+                .iter()
+                .map(|(f, aa, p0)| {
+                    let (b, m) = edit::dz_apply(aa, w, h, d.bx, d.mask.as_deref(), d.w, d.h, d.line.then_some(d.dk).flatten());
+                    nm = Some(m);
+                    (*f, b, p0.clone())
+                })
+                .collect();
+            let tg = d.tg;
+            for (f, b, p0) in res {
+                self.ap_put(f, &l, &b, p0.as_deref());
+            }
+            if tg == 0 {
+                if let Some(m) = nm {
+                    self.ap.flt = None;
+                    self.ap.sel = m.iter().any(|v| *v).then_some(m);
+                }
+            }
+            return;
+        }
         let mut nm = None;
         let res: Vec<(usize, Vec<Px>)> = d
             .targets
@@ -1071,22 +1231,31 @@ impl DotApp {
         let mut changed = false;
         let (mut ok, mut cancel) = (false, false);
         let mut retarget = None;
-        let has_sel = d.sel0.is_some();
-        let lname = self.doc.layer().name.clone();
+        let has_sel = match &d.an {
+            Some(t) => t.sel0.is_some(),
+            None => d.sel0.is_some(),
+        };
+        let an = d.an.is_some();
+        let lname = match &d.an {
+            Some(t) if t.l.id == "char" => "캐릭터".to_string(),
+            Some(t) => t.l.name.clone(),
+            None => self.doc.layer().name.clone(),
+        };
+        let names = if an { ["고른 곳", "이 장", "이 동작 모든 장"] } else { ["고른 곳", "이 레이어", "보이는 모든 레이어"] };
         egui::Window::new("도트 크기 자유롭게")
             .collapsible(false)
             .resizable(false)
             .default_pos(ctx.content_rect().right_top() + Vec2::new(-620.0, 60.0))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    for (t, name) in [(0u8, "고른 곳"), (1, "이 레이어"), (2, "보이는 모든 레이어")] {
+                    for (t, name) in [0u8, 1, 2].into_iter().zip(names) {
                         let en = t != 0 || has_sel;
                         if ui.add_enabled(en, egui::Button::new(name).selected(d.tg == t)).clicked() && d.tg != t {
                             retarget = Some(t);
                         }
                     }
                 });
-                if d.tg == 1 {
+                if d.tg == 1 || an {
                     ui.weak(format!("레이어: {lname}"));
                 }
                 let mut pct = (d.w as f64 / bw as f64 * 100.0).round();

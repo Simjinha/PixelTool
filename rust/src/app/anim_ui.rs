@@ -2,7 +2,7 @@
 //! 그리기 / 골격 / 애니메이션 세 화면을 위쪽 줄에서 바꿔요.
 
 use super::*;
-use crate::anim::{self, ALayer, Anim, CellData, Comp, Frame, Prep, Rig, BONE_PARTS, OFFKEYS};
+use crate::anim::{self, ALayer, Anim, Comp, Frame, Prep, Rig, BONE_PARTS, OFFKEYS};
 use crate::animio;
 use std::collections::BTreeMap;
 
@@ -22,6 +22,18 @@ pub enum ATool {
     Pen,
     Erase,
     Pick,
+    Fill,
+    Line,
+    Rect,
+    Shade,
+    Sel,
+    Lasso,
+    Wand,
+    Grad,
+    Smudge,
+    Reduce,
+    Swap,
+    VPen,
 }
 
 pub(super) enum ADrag {
@@ -43,10 +55,6 @@ pub(super) enum ADrag {
         orig: [f64; 2],
         pushed: bool,
     },
-    Paint {
-        last: (i32, i32),
-        erase: bool,
-    },
     Pan,
 }
 
@@ -61,10 +69,10 @@ pub(super) struct AnimState {
     rsel: Option<String>,
     onion: bool,
     bones: bool,
-    tool: ATool,
+    pub(super) tool: ATool,
     pub(super) ly: String,
-    undo: Vec<String>,
-    redo: Vec<String>,
+    pub(super) undo: Vec<String>,
+    pub(super) redo: Vec<String>,
     k: usize,
     tween_n: usize,
     baked: bool,
@@ -72,10 +80,13 @@ pub(super) struct AnimState {
     gen: u64,
     tex: Option<(TextureHandle, (usize, usize, u64))>,
     onion_tex: Option<TextureHandle>,
-    comp: Option<Comp>,
+    pub(super) comp: Option<Comp>,
     thumbs: Vec<TextureHandle>,
     thumbs_key: Option<(usize, u64)>,
     pushed_dur: bool,
+    fine: bool,
+    flip: bool,
+    pushed_mods: bool,
 }
 
 impl Default for AnimState {
@@ -106,6 +117,9 @@ impl Default for AnimState {
             thumbs: vec![],
             thumbs_key: None,
             pushed_dur: false,
+            fine: false,
+            flip: false,
+            pushed_mods: false,
         }
     }
 }
@@ -117,7 +131,7 @@ fn img_of(w: usize, h: usize, px: &[Px]) -> egui::ColorImage {
 impl DotApp {
     // ---------- 화면 바꾸기 ----------
     pub(super) fn mode_bar(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             for (m, t) in [(Mode::Draw, "그리기"), (Mode::Rig, "골격"), (Mode::Anim, "애니메이션"), (Mode::Space, "작업 공간")] {
                 if ui.selectable_label(self.an.mode == m, t).clicked() && self.an.mode != m {
                     self.set_mode(m);
@@ -125,16 +139,12 @@ impl DotApp {
             }
             if self.an.mode == Mode::Anim {
                 ui.separator();
-                for (t, n) in [
-                    (ATool::Pose, "✋ 자세"),
-                    (ATool::Pen, "✏ 연필"),
-                    (ATool::Erase, "⌫ 지우개"),
-                    (ATool::Pick, "⊙ 스포이드"),
-                ] {
-                    ui.selectable_value(&mut self.an.tool, t, n);
-                }
+                self.ap_tool_bar(ui);
                 ui.separator();
                 ui.checkbox(&mut self.an.bones, "골격 선");
+                if anim::sc(self.doc.w, self.doc.h) > 1 {
+                    ui.checkbox(&mut self.an.fine, "1픽셀씩 옮기기").on_hover_text("부위를 끌거나 화살표로 옮길 때 실제 1픽셀 단위로");
+                }
                 if ui.checkbox(&mut self.an.onion, "앞 장 비치기").changed() {
                     self.an.tex = None;
                 }
@@ -151,9 +161,11 @@ impl DotApp {
     }
 
     pub(super) fn set_mode(&mut self, m: Mode) {
+        self.close_tool_windows();
         self.doc.commit_floating();
         self.drag = None;
         self.an.drag = None;
+        self.ap_reset();
         self.an.mode = m;
         if m != Mode::Draw {
             self.refresh_prep();
@@ -168,7 +180,7 @@ impl DotApp {
     }
 
     /// 그림·골격 설정이 바뀌면 다시 준비해요
-    fn refresh_prep(&mut self) {
+    pub(super) fn refresh_prep(&mut self) {
         if self.doc.outline_dirty {
             self.doc.refresh_outline();
         }
@@ -232,7 +244,7 @@ impl DotApp {
             self.refresh_prep();
         }
     }
-    fn undo_a(&mut self, redo: bool) {
+    pub(super) fn undo_a(&mut self, redo: bool) {
         let s = if redo { self.an.redo.pop() } else { self.an.undo.pop() };
         if let Some(s) = s {
             let now = if s.starts_with("RIG") {
@@ -296,6 +308,12 @@ impl DotApp {
         if ctx.egui_wants_keyboard_input() {
             return;
         }
+        if self.adj.is_some() || self.dz.is_some() {
+            if ctx.input(|i| i.key_pressed(Key::Escape)) {
+                self.close_tool_windows();
+            }
+            return;
+        }
         let (_mods, keys) = ctx.input(|i| {
             let k: Vec<(Key, egui::Modifiers)> = i
                 .events
@@ -307,7 +325,31 @@ impl DotApp {
                 .collect();
             (i.modifiers, k)
         });
+        // Ctrl+C·X·V 는 글쇠 대신 복사·붙여넣기 이벤트로 와요
+        if self.an.mode == Mode::Anim {
+            let (cp, ct, ps, sh) = ctx.input(|i| {
+                let mut r = (false, false, false, i.modifiers.shift);
+                for e in &i.events {
+                    match e {
+                        egui::Event::Copy => r.0 = true,
+                        egui::Event::Cut => r.1 = true,
+                        egui::Event::Paste(_) => r.2 = true,
+                        _ => {}
+                    }
+                }
+                r
+            });
+            if (cp || ct) && self.ap.sel.is_some() {
+                self.ap_copy(ct);
+            }
+            if ps && self.clip.is_some() {
+                self.ap_paste(sh);
+            }
+        }
         for (key, mods) in keys {
+            if self.an.mode == Mode::Anim && self.ap_key(key, &mods) {
+                continue;
+            }
             if mods.command {
                 match key {
                     Key::Z if mods.shift => self.mode_undo(true),
@@ -654,7 +696,8 @@ impl DotApp {
         let to_f = move |p: Pos2| ((p.x - origin.x) / z, (p.y - origin.y) / z);
         // 입력
         let press = press_at.or(pointer.press_origin());
-        if self.an.drag.is_none() && matches!(self.dialog, Dialog::None) && press.is_some_and(|p| avail.contains(p)) && resp.hovered() {
+        let amods = ctx.input(|i| i.modifiers);
+        if self.an.drag.is_none() && self.ap.drag.is_none() && matches!(self.dialog, Dialog::None) && press.is_some_and(|p| avail.contains(p)) && resp.hovered() {
             let at = press.unwrap();
             if pointer.button_pressed(PointerButton::Middle) || (space && pointer.button_pressed(PointerButton::Primary)) {
                 self.an.drag = Some(ADrag::Pan);
@@ -664,8 +707,37 @@ impl DotApp {
                     self.rig_click((fx.floor() as i32, fy.floor() as i32));
                 } else {
                     let sec = pointer.button_pressed(PointerButton::Secondary);
-                    self.anim_press(fx as f64, fy as f64, sec, at);
+                    if self.an.mode == Mode::Anim && self.an.tool.is_ap() && !(amods.alt && !self.an.tool.is_sel() && self.an.tool != ATool::VPen) {
+                        self.an.playing = false;
+                        self.ap_press(fx as f64, fy as f64, sec, &amods);
+                    } else if self.an.mode == Mode::Anim && self.an.tool.is_ap() {
+                        // Alt+클릭 = 스포이드
+                        let t = self.an.tool;
+                        self.an.tool = ATool::Pick;
+                        self.anim_press(fx as f64, fy as f64, sec, at);
+                        self.an.tool = t;
+                    } else {
+                        self.anim_press(fx as f64, fy as f64, sec, at);
+                    }
                 }
+            }
+        }
+        if self.an.mode == Mode::Anim {
+            let pos = hover_pos.or(pointer.latest_pos());
+            if let Some(pos) = pos {
+                let (fx, fy) = to_f(pos);
+                if self.ap.drag.is_some() {
+                    if pointer.any_down() {
+                        self.ap_move(fx as f64, fy as f64, amods.alt);
+                    } else {
+                        self.ap_up();
+                    }
+                } else {
+                    let (_, _, x, y) = self.ap_pt(fx as f64, fy as f64);
+                    self.ap.hover = hover_pos.map(|_| (x, y));
+                }
+            } else if self.ap.drag.is_some() && !pointer.any_down() {
+                self.ap_up();
             }
         }
         if let Some(d) = self.an.drag.take() {
@@ -784,6 +856,9 @@ impl DotApp {
                 }
             }
         }
+        if self.an.mode == Mode::Anim {
+            self.ap_overlay(&painter, origin, z);
+        }
         painter.rect_stroke(crect, 0.0, Stroke::new(1.0, Color32::from_gray(90)), StrokeKind::Outside);
         if resp.hovered() {
             ctx.set_cursor_icon(match self.an.tool {
@@ -791,17 +866,6 @@ impl DotApp {
                 _ => egui::CursorIcon::Crosshair,
             });
         }
-    }
-
-    /// 여백 포함 좌표 → 캐릭터 칸
-    fn frame_cell(&self, fx: f64, fy: f64) -> Option<(i32, i32)> {
-        let c = self.an.comp.as_ref()?;
-        let s = anim::sc(self.doc.w, self.doc.h);
-        let fr = &self.cur_anim().frames[self.fi()];
-        let rt = fr.root.unwrap_or([0.0, 0.0]);
-        let x = fx.floor() as i32 - c.m - (rt[0] * s as f64 + 0.5).floor() as i32;
-        let y = fy.floor() as i32 - c.m - (rt[1] * s as f64 + 0.5).floor() as i32;
-        (x >= 0 && y >= 0 && (x as usize) < self.doc.w && (y as usize) < self.doc.h).then_some((x, y))
     }
 
     fn anim_press(&mut self, fx: f64, fy: f64, sec: bool, at: Pos2) {
@@ -822,17 +886,20 @@ impl DotApp {
                     }
                 }
             }
-            ATool::Pen | ATool::Erase => {
-                let erase = self.an.tool == ATool::Erase || sec;
-                self.push_a();
-                if let Some(cell) = self.frame_cell(fx, fy) {
-                    self.anim_paint(cell, erase);
-                }
-                self.an.drag = Some(ADrag::Paint {
-                    last: (fx.floor() as i32, fy.floor() as i32),
-                    erase,
-                });
-            }
+            ATool::Pen
+            | ATool::Erase
+            | ATool::Fill
+            | ATool::Line
+            | ATool::Rect
+            | ATool::Shade
+            | ATool::Sel
+            | ATool::Lasso
+            | ATool::Wand
+            | ATool::Grad
+            | ATool::Smudge
+            | ATool::Reduce
+            | ATool::Swap
+            | ATool::VPen => {}
             ATool::Pose => {
                 let Some(p) = &self.an.prep else { return };
                 let Some(c) = &self.an.comp else { return };
@@ -927,8 +994,9 @@ impl DotApp {
                 orig,
                 mut pushed,
             } => {
-                let du = ((fx - st.x as f64) / s).round();
-                let dv = ((fy - st.y as f64) / s).round();
+                let stp = self.an_step();
+                let du = ((fx - st.x as f64) / (s * stp)).round() * stp;
+                let dv = ((fy - st.y as f64) / (s * stp)).round() * stp;
                 let nv = [orig[0] + du, orig[1] + dv];
                 let v = self.cur_anim().frames[self.fi()].off(&k).unwrap_or([0.0, 0.0]);
                 if nv[0].clamp(-8.0, 8.0) != v[0] || nv[1].clamp(-8.0, 8.0) != v[1] {
@@ -981,78 +1049,27 @@ impl DotApp {
                 }
                 down.then_some(ADrag::Joint { part, s: st, orig, pushed })
             }
-            ADrag::Paint { last, erase } => {
-                let cur = (fx.floor() as i32, fy.floor() as i32);
-                if cur != last {
-                    for (x, y) in ops::line(last.0, last.1, cur.0, cur.1).into_iter().skip(1) {
-                        if let Some(c) = self.frame_cell(x as f64, y as f64) {
-                            self.anim_paint(c, erase);
-                        }
-                    }
-                }
-                down.then_some(ADrag::Paint { last: cur, erase })
-            }
         }
     }
 
-    /// 고른 동작 레이어(또는 캐릭터의 이 장 손본 칸)에 칠하기
-    fn anim_paint(&mut self, (x, y): (i32, i32), erase: bool) {
-        let n = self.doc.w.max(self.doc.h);
-        let (w, h) = (self.doc.w, self.doc.h);
-        let col = color::hex(self.primary);
-        let lid = self.an.ly.clone();
-        let ci = self.an.cur;
-        let fi = self.fi();
-        let a = &mut self.doc.anims[ci];
-        let layers = a.layers();
-        let l = layers.iter().find(|l| l.id == lid).cloned().unwrap_or_else(ALayer::char);
-        if l.is_vec() {
-            self.status = "벡터 동작 레이어예요. '픽셀로 굽기'를 하면 칠할 수 있어요".into();
-            return;
-        }
-        let fix = |pd: &mut CellData| {
-            if pd.n != n {
-                let cells = anim::scale_cells(pd, w, h, true);
-                let mut d = BTreeMap::new();
-                for (i, c) in cells {
-                    d.insert(format!("{},{}", i % w, i / w), c.map(color::hex).unwrap_or_default());
-                }
-                *pd = CellData { n, d, paths: None };
-            }
-        };
-        let key = format!("{x},{y}");
-        if l.id == "char" {
-            let fr = &mut a.frames[fi];
-            let pd = fr.px.get_or_insert_with(|| CellData { n, d: BTreeMap::new(), paths: None });
-            fix(pd);
-            pd.d.insert(key, if erase { String::new() } else { col });
+    /// 옮기는 단위: 32칸 기준 1칸, '1픽셀씩'이면 실제 1픽셀
+    fn an_step(&self) -> f64 {
+        let s = anim::sc(self.doc.w, self.doc.h).max(1) as f64;
+        if self.an.fine && s > 1.0 {
+            1.0 / s
         } else {
-            let pd = if l.sh {
-                a.ly_d.entry(l.id.clone()).or_insert_with(|| CellData { n, d: BTreeMap::new(), paths: None })
-            } else {
-                a.frames[fi]
-                    .ly
-                    .get_or_insert_with(BTreeMap::new)
-                    .entry(l.id.clone())
-                    .or_insert_with(|| CellData { n, d: BTreeMap::new(), paths: None })
-            };
-            fix(pd);
-            if erase {
-                pd.d.remove(&key);
-            } else {
-                pd.d.insert(key, col);
-            }
+            1.0
         }
-        self.bump();
     }
 
     fn nudge(&mut self, dx: f64, dy: f64) {
         let k = self.an.sel_k.clone();
+        let stp = self.an_step();
         self.edit_a(|me| {
             let fr = me.cur_frame_mut();
             let v = fr.off(&k).unwrap_or([0.0, 0.0]);
             let nv = if dx != 0.0 || dy != 0.0 {
-                [v[0] + dx, v[1] + dy]
+                [v[0] + dx * stp, v[1] + dy * stp]
             } else {
                 [0.0, 0.0]
             };
@@ -1077,6 +1094,31 @@ impl DotApp {
     pub(super) fn anim_panel(&mut self, ui: &mut egui::Ui) {
         if self.doc.anims.is_empty() {
             self.doc.anims = anim::def_anims();
+        }
+        // 미리보기(실제 크기 2배, '왼쪽 보기'면 좌우를 뒤집어 보여요)
+        self.ensure_anim_tex(&ui.ctx().clone());
+        if let Some(t) = self.an.tex.as_ref().map(|(t, _)| t.clone()) {
+            let sz = t.resolution_vec2();
+            let k = (160.0 / sz.x.max(sz.y)).clamp(1.0, 4.0).floor();
+            let uv = if self.an.flip {
+                Rect::from_min_max(Pos2::new(1.0, 0.0), Pos2::new(0.0, 1.0))
+            } else {
+                Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0))
+            };
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(sz * k, Sense::hover());
+                ui.painter().rect_filled(r, 0.0, Color32::from_gray(235));
+                ui.painter().image(t.id(), r, uv, Color32::WHITE);
+                ui.vertical(|ui| {
+                    if ui.button(if self.an.playing { "❚❚ 멈춤" } else { "▶ 재생" }).clicked() {
+                        self.an.playing = !self.an.playing;
+                    }
+                    if ui.button("한 장 넘기기").clicked() {
+                        self.step_frame(1);
+                    }
+                    ui.checkbox(&mut self.an.flip, "왼쪽 보기").on_hover_text("미리보기를 좌우로 뒤집어 반대쪽을 보는 모습을 확인해요");
+                });
+            });
         }
         egui::CollapsingHeader::new("동작")
             .default_open(true)
@@ -1544,9 +1586,80 @@ impl DotApp {
                 if ui.text_edit_singleline(&mut name).lost_focus() && name != l.name && !name.trim().is_empty() {
                     act = Some(Box::new(move |me: &mut Self| me.al_edit(|ls| ls[i].name = name)));
                 }
+                if !l.sh && ui.button("이 장 그림을 모든 장에 복사").clicked() {
+                    let (lid, lname) = (l.id.clone(), l.name.clone());
+                    act = Some(Box::new(move |me: &mut Self| {
+                        let fi = me.fi();
+                        me.edit_a(|me| {
+                            let a = &mut me.doc.anims[me.an.cur];
+                            let pd = a.frames[fi].ly.as_ref().and_then(|m| m.get(&lid)).cloned();
+                            for (k, f) in a.frames.iter_mut().enumerate() {
+                                if k == fi {
+                                    continue;
+                                }
+                                match &pd {
+                                    Some(p) => {
+                                        f.ly.get_or_insert_with(BTreeMap::new).insert(lid.clone(), p.clone());
+                                    }
+                                    None => {
+                                        if let Some(m) = &mut f.ly {
+                                            m.remove(&lid);
+                                            if m.is_empty() {
+                                                f.ly = None;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                        me.bump();
+                        me.status = format!("이 장의 '{lname}' 그림을 모든 장에 넣었어요");
+                    }));
+                }
             }
         }
+        // 모디파이어: 고른 동작 레이어(캐릭터 포함)에 걸어요
+        if let Some(i) = layers.iter().position(|x| x.id == self.an.ly) {
+            egui::CollapsingHeader::new("모디파이어 (비파괴)").id_salt("al-mods").default_open(!layers[i].mods.is_empty()).show(ui, |ui| {
+                let mut mods = layers[i].mods.clone();
+                ui.horizontal(|ui| {
+                    if ui.button("+ 색 수정").clicked() {
+                        mods.push(crate::layers::Modifier::color());
+                    }
+                    if ui.button("+ 외곽선").clicked() {
+                        mods.push(crate::layers::Modifier::outline(self.primary));
+                    }
+                });
+                super::layer_ui::mods_edit(ui, &mut mods, self.primary, false, "al");
+                if mods != layers[i].mods {
+                    let live = ui.ctx().input(|x| x.pointer.any_down());
+                    act = Some(Box::new(move |me: &mut Self| {
+                        // 막대를 끄는 동안은 기록을 한 번만 남겨요
+                        if !(live && me.an.pushed_mods) {
+                            me.push_a();
+                        }
+                        me.an.pushed_mods = live;
+                        let a = &mut me.doc.anims[me.an.cur];
+                        if a.layers.is_empty() {
+                            a.layers = vec![ALayer::char()];
+                        }
+                        a.layers[i].mods = mods;
+                        me.bump();
+                    }));
+                } else if !ui.ctx().input(|x| x.pointer.any_down()) {
+                    self.an.pushed_mods = false;
+                }
+            });
+        }
         self.vec_alayer_ui(ui);
+        ui.horizontal(|ui| {
+            if ui.button("색 조정…").on_hover_text("고른 레이어의 이 장(또는 모든 장) 색을 조정해요. 고른 곳이 있으면 그 안만").clicked() {
+                act = Some(Box::new(|me: &mut Self| me.open_adjust()));
+            }
+            if ui.button("도트 크기…").on_hover_text("고른 곳·이 장·모든 장의 도트 크기를 자유롭게 바꿔요").clicked() {
+                act = Some(Box::new(|me: &mut Self| me.open_dz(None)));
+            }
+        });
         ui.horizontal(|ui| {
             if ui.button("레이어 더하기(앞)").clicked() {
                 act = Some(Box::new(|me: &mut Self| me.al_add(true)));
@@ -1583,6 +1696,7 @@ impl DotApp {
             vis: true,
             op: 1.0,
             sh: false,
+            mods: vec![],
             extra: Default::default(),
         };
         self.al_edit(|ls| {

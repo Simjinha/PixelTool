@@ -1090,6 +1090,36 @@ impl Document {
         }
     }
 
+    /// 외곽선 두르기: 고른 칸 중 색이 있는 칸 둘레(4방향)의 빈 칸을 c 로. 칠한 칸 수를 돌려줘요.
+    pub fn outline_sel(&mut self, c: Px) -> usize {
+        self.commit_floating();
+        let Some(s) = self.sel.clone() else { return 0 };
+        let (w, h) = (self.w, self.h);
+        let a = self.layers[self.active].px.clone();
+        let src = |i: usize| s.mask[i] && a[i][3] > 0;
+        let mut hit = vec![];
+        for y in 0..h {
+            for x in 0..w {
+                let i = y * w + x;
+                if a[i][3] > 0 {
+                    continue;
+                }
+                if (x > 0 && src(i - 1)) || (x + 1 < w && src(i + 1)) || (y > 0 && src(i - w)) || (y + 1 < h && src(i + w)) {
+                    hit.push(i);
+                }
+            }
+        }
+        if hit.is_empty() {
+            return 0;
+        }
+        self.checkpoint("외곽선 두르기");
+        let px = self.active_px();
+        for i in &hit {
+            px[*i] = c;
+        }
+        hit.len()
+    }
+
     /// 좌우(horizontal=true) / 상하 뒤집기. 선택 영역이 있으면 그 안만, 없으면 레이어 전체.
     pub fn flip(&mut self, horizontal: bool) {
         self.lift_or_whole();
@@ -1503,6 +1533,20 @@ pub fn decode_src(bytes: &[u8]) -> Result<Src, String> {
 pub fn load_src(path: &std::path::Path) -> Result<Src, String> {
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     decode_src(&bytes).map_err(|e| format!("이미지를 열지 못했어요: {e}"))
+}
+
+/// 예시 이미지(웹 sampleImage 와 같은 그림 + 같은 잡티)
+pub fn sample_src() -> Src {
+    let mut src = decode_src(include_bytes!("sample.png")).expect("sample.png");
+    let mut s: u64 = 7;
+    for c in src.data.chunks_exact_mut(4) {
+        s = s * 16807 % 2147483647;
+        let n = (s % 9) as i32 - 4;
+        for v in c.iter_mut().take(3) {
+            *v = (*v as i32 + n).clamp(0, 255) as u8;
+        }
+    }
+    src
 }
 
 /// 이미지 파일을 칸 색으로 읽어요. 너무 크면 한도 안으로 가까운 점만 골라 줄여요.
