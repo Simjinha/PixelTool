@@ -252,3 +252,97 @@ mod tests {
         assert_eq!(&z[z.len() - 22..z.len() - 18], &[0x50, 0x4b, 5, 6]);
     }
 }
+
+/// 도트 그림 JSON(웹 spriteJSON): 팔레트 + 칸마다 팔레트 번호(-1 = 빈칸)
+pub fn sprite_json(name: &str, w: usize, h: usize, px: &[Px]) -> String {
+    let mut pal: Vec<String> = vec![];
+    let mut idx = std::collections::HashMap::new();
+    let mut rows = vec![];
+    for y in 0..h {
+        let mut r = vec![];
+        for x in 0..w {
+            let c = px[y * w + x];
+            if c[3] == 0 {
+                r.push(-1i64);
+                continue;
+            }
+            let hx = crate::color::hex(c);
+            let j = *idx.entry(hx.clone()).or_insert_with(|| {
+                pal.push(hx);
+                pal.len() - 1
+            });
+            r.push(j as i64);
+        }
+        rows.push(serde_json::to_string(&r).unwrap());
+    }
+    let size = if w == h { json!(w) } else { json!([w, h]) };
+    format!(
+        "{{\n  \"name\": {},\n  \"size\": {},\n  \"origin\": \"top-left\",\n  \"palette\": {},\n  \"pixels\": [\n{}\n  ]\n}}\n",
+        serde_json::to_string(name).unwrap(),
+        size,
+        serde_json::to_string(&pal).unwrap(),
+        rows.iter().map(|r| format!("    {r}")).collect::<Vec<_>>().join(",\n")
+    )
+}
+
+/// 골격 JSON(웹 rigJSON): 부위 지도·눈·입·그리는 순서·동작 표
+pub fn rig_json(r: &Prep, anims: &[Anim], fin: &[Px]) -> String {
+    let (w, h) = (r.w, r.h);
+    let n = w.max(h);
+    let g = &r.rig;
+    let (at, ab) = anim::arm_rows(g);
+    let mut fx = serde_json::Map::new();
+    for (k, _) in anim::FX_KEYS {
+        if let Some(f) = anim::fx(k) {
+            fx.insert(k.to_string(), json!({"c": f.c, "p": f.p, "at": f.at, "k": f.k}));
+        }
+    }
+    let head = json!({
+        "type": "chibi-2head",
+        "size": if w == h { json!(n) } else { json!([w, h]) },
+        "origin": "top-left",
+        "unit": n as f64 / 32.0,
+        "parts": anim::PARTS,
+        "drawOrder": anim::ORDER,
+        "guides": {"neck": g.neck, "hip": g.hip, "armL": g.arm_l, "armR": g.arm_r, "split": g.split,
+                   "armTop": at, "armBottom": ab, "ear": g.ear, "earX": g.ear_x},
+        "follow": {"earL": "head", "earR": "head"},
+        "underArms": r.under.len(),
+        "eyes": g.eyes.iter().map(|e| e.as_ref().map(|p| json!([p.x, p.y]))).collect::<Vec<_>>(),
+        "eyeBoxes": r.eyes.iter().map(|b| b.map(|b| json!(b))).collect::<Vec<_>>(),
+        "eyeRects": g.eye_r.iter().map(|e| e.as_ref().map(|q| json!([q.x0, q.y0, q.w, q.h]))).collect::<Vec<_>>(),
+        "eyeLink": g.eye_link,
+        "mouth": g.mouth.as_ref().map(|p| json!([p.x, p.y])),
+        "mouthRect": g.mouth_r.as_ref().map(|q| json!([q.x0, q.y0, q.w, q.h])),
+        "fx": fx,
+    });
+    let mut map = vec![];
+    for y in 0..h {
+        let mut s = String::new();
+        for x in 0..w {
+            let i = y * w + x;
+            if fin[i][3] > 0 && r.pm[i] > 0 {
+                s.push_str(&(r.pm[i] - 1).to_string());
+            } else {
+                s.push('.');
+            }
+        }
+        map.push(format!("    \"{s}\""));
+    }
+    let an = anims
+        .iter()
+        .map(|a| {
+            let fr = a.frames.iter().map(|f| format!("      {}", serde_json::to_string(f).unwrap())).collect::<Vec<_>>().join(",\n");
+            format!(
+                "    {}: {{\"name\": {}, \"loop\": {}, \"frames\": [\n{}\n    ]}}",
+                serde_json::to_string(&a.id).unwrap(),
+                serde_json::to_string(&a.name).unwrap(),
+                a.looped,
+                fr
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",\n");
+    let t = serde_json::to_string_pretty(&head).unwrap();
+    format!("{},\n  \"partMap\": [\n{}\n  ],\n  \"anims\": {{\n{}\n  }}\n}}\n", &t[..t.len() - 2], map.join(",\n"), an)
+}

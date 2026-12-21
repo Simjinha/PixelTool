@@ -393,6 +393,37 @@ impl DotApp {
         app
     }
 
+    /// 도트 JSON / 골격 JSON 을 파일로 저장하거나 클립보드로 복사해요
+    fn export_json(&mut self, rig: bool, copy: bool, ctx: &egui::Context) {
+        if self.doc.outline_dirty {
+            self.doc.refresh_outline();
+        }
+        let fin = self.doc.composite();
+        let base = self.path.as_ref().and_then(|p| p.file_stem()).and_then(|s| s.to_str()).unwrap_or("dot").to_string();
+        let text = if rig {
+            if self.doc.anims.is_empty() {
+                self.doc.anims = crate::anim::def_anims();
+            }
+            self.refresh_prep();
+            let Some(p) = self.an.prep.as_ref() else { return };
+            crate::animio::rig_json(p, &self.doc.anims, &fin)
+        } else {
+            crate::animio::sprite_json(&base, self.doc.w, self.doc.h, &fin)
+        };
+        if copy {
+            ctx.copy_text(text);
+            self.status = "JSON을 복사했어요".into();
+            return;
+        }
+        let name = if rig { format!("{base}_rig.json") } else { format!("{base}.json") };
+        if let Some(p) = rfd::FileDialog::new().set_file_name(&name).add_filter("JSON", &["json"]).save_file() {
+            self.status = match std::fs::write(&p, text) {
+                Ok(_) => format!("저장했어요: {}", p.display()),
+                Err(e) => format!("저장하지 못했어요: {e}"),
+            };
+        }
+    }
+
     // ---------- 파일 ----------
     fn replace_doc(&mut self, d: Document, path: Option<PathBuf>) {
         self.doc = d;
@@ -1476,6 +1507,10 @@ impl DotApp {
                 if ui.button("주색으로 채우기").clicked() {
                     self.doc.fill_sel(self.primary);
                 }
+                if ui.button("외곽선 두르기").on_hover_text("고른 곳의 그림 둘레 빈 칸을 주색으로 칠해요").clicked() {
+                    let n = self.doc.outline_sel(self.primary);
+                    self.status = if n > 0 { "주색으로 외곽선을 둘렀어요".into() } else { "두를 자리가 없어요".into() };
+                }
                 if ui.button("내려놓기  Enter").clicked() {
                     self.doc.commit_floating();
                 }
@@ -1830,7 +1865,7 @@ impl DotApp {
                     });
             }
             Dialog::Export { scale } => {
-                egui::Window::new("PNG로 내보내기")
+                egui::Window::new("내보내기")
                     .collapsible(false)
                     .resizable(false)
                     .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
@@ -1849,6 +1884,26 @@ impl DotApp {
                             }
                             if ui.button("취소").clicked() {
                                 close = true;
+                            }
+                        });
+                        ui.weak("게임에는 원래 크기(1×) PNG를 써요. 크게 키운 PNG는 보여 주기용이에요.");
+                        ui.separator();
+                        ui.label("도트 JSON (팔레트 + 칸마다 색 번호)");
+                        ui.horizontal(|ui| {
+                            if ui.button("JSON 저장…").clicked() {
+                                self.export_json(false, false, ctx);
+                            }
+                            if ui.button("JSON 복사").clicked() {
+                                self.export_json(false, true, ctx);
+                            }
+                        });
+                        ui.label("골격 JSON (부위 지도, 눈·입 위치, 그리는 순서, 동작 표)");
+                        ui.horizontal(|ui| {
+                            if ui.button("골격 JSON 저장…").clicked() {
+                                self.export_json(true, false, ctx);
+                            }
+                            if ui.button("복사").clicked() {
+                                self.export_json(true, true, ctx);
                             }
                         });
                     });
@@ -1935,6 +1990,25 @@ impl eframe::App for DotApp {
             self.open_path(p);
         }
 
+        if matches!(self.dialog, Dialog::None) && !ctx.egui_wants_keyboard_input() && self.drag.is_none() {
+            // 1·2·3 = 그리기·골격·애니메이션 (웹과 같아요)
+            let m = ctx.input(|i| {
+                i.events.iter().find_map(|e| match e {
+                    egui::Event::Key { key, pressed: true, modifiers, .. } if modifiers.is_none() => match key {
+                        Key::Num1 => Some(anim_ui::Mode::Draw),
+                        Key::Num2 => Some(anim_ui::Mode::Rig),
+                        Key::Num3 => Some(anim_ui::Mode::Anim),
+                        _ => None,
+                    },
+                    _ => None,
+                })
+            });
+            if let Some(m) = m {
+                if m != self.an.mode {
+                    self.set_mode(m);
+                }
+            }
+        }
         if matches!(self.dialog, Dialog::None) {
             if self.an.mode == anim_ui::Mode::Draw {
                 self.shortcuts(&ctx);

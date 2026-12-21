@@ -76,6 +76,8 @@ pub(super) struct AnimState {
     thumbs: Vec<TextureHandle>,
     thumbs_key: Option<(usize, u64)>,
     pushed_dur: bool,
+    fine: bool,
+    flip: bool,
 }
 
 impl Default for AnimState {
@@ -106,6 +108,8 @@ impl Default for AnimState {
             thumbs: vec![],
             thumbs_key: None,
             pushed_dur: false,
+            fine: false,
+            flip: false,
         }
     }
 }
@@ -135,6 +139,9 @@ impl DotApp {
                 }
                 ui.separator();
                 ui.checkbox(&mut self.an.bones, "골격 선");
+                if anim::sc(self.doc.w, self.doc.h) > 1 {
+                    ui.checkbox(&mut self.an.fine, "1픽셀씩 옮기기").on_hover_text("부위를 끌거나 화살표로 옮길 때 실제 1픽셀 단위로");
+                }
                 if ui.checkbox(&mut self.an.onion, "앞 장 비치기").changed() {
                     self.an.tex = None;
                 }
@@ -168,7 +175,7 @@ impl DotApp {
     }
 
     /// 그림·골격 설정이 바뀌면 다시 준비해요
-    fn refresh_prep(&mut self) {
+    pub(super) fn refresh_prep(&mut self) {
         if self.doc.outline_dirty {
             self.doc.refresh_outline();
         }
@@ -927,8 +934,9 @@ impl DotApp {
                 orig,
                 mut pushed,
             } => {
-                let du = ((fx - st.x as f64) / s).round();
-                let dv = ((fy - st.y as f64) / s).round();
+                let stp = self.an_step();
+                let du = ((fx - st.x as f64) / (s * stp)).round() * stp;
+                let dv = ((fy - st.y as f64) / (s * stp)).round() * stp;
                 let nv = [orig[0] + du, orig[1] + dv];
                 let v = self.cur_anim().frames[self.fi()].off(&k).unwrap_or([0.0, 0.0]);
                 if nv[0].clamp(-8.0, 8.0) != v[0] || nv[1].clamp(-8.0, 8.0) != v[1] {
@@ -1046,13 +1054,24 @@ impl DotApp {
         self.bump();
     }
 
+    /// 옮기는 단위: 32칸 기준 1칸, '1픽셀씩'이면 실제 1픽셀
+    fn an_step(&self) -> f64 {
+        let s = anim::sc(self.doc.w, self.doc.h).max(1) as f64;
+        if self.an.fine && s > 1.0 {
+            1.0 / s
+        } else {
+            1.0
+        }
+    }
+
     fn nudge(&mut self, dx: f64, dy: f64) {
         let k = self.an.sel_k.clone();
+        let stp = self.an_step();
         self.edit_a(|me| {
             let fr = me.cur_frame_mut();
             let v = fr.off(&k).unwrap_or([0.0, 0.0]);
             let nv = if dx != 0.0 || dy != 0.0 {
-                [v[0] + dx, v[1] + dy]
+                [v[0] + dx * stp, v[1] + dy * stp]
             } else {
                 [0.0, 0.0]
             };
@@ -1077,6 +1096,31 @@ impl DotApp {
     pub(super) fn anim_panel(&mut self, ui: &mut egui::Ui) {
         if self.doc.anims.is_empty() {
             self.doc.anims = anim::def_anims();
+        }
+        // 미리보기(실제 크기 2배, '왼쪽 보기'면 좌우를 뒤집어 보여요)
+        self.ensure_anim_tex(&ui.ctx().clone());
+        if let Some(t) = self.an.tex.as_ref().map(|(t, _)| t.clone()) {
+            let sz = t.resolution_vec2();
+            let k = (160.0 / sz.x.max(sz.y)).clamp(1.0, 4.0).floor();
+            let uv = if self.an.flip {
+                Rect::from_min_max(Pos2::new(1.0, 0.0), Pos2::new(0.0, 1.0))
+            } else {
+                Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0))
+            };
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(sz * k, Sense::hover());
+                ui.painter().rect_filled(r, 0.0, Color32::from_gray(235));
+                ui.painter().image(t.id(), r, uv, Color32::WHITE);
+                ui.vertical(|ui| {
+                    if ui.button(if self.an.playing { "❚❚ 멈춤" } else { "▶ 재생" }).clicked() {
+                        self.an.playing = !self.an.playing;
+                    }
+                    if ui.button("한 장 넘기기").clicked() {
+                        self.step_frame(1);
+                    }
+                    ui.checkbox(&mut self.an.flip, "왼쪽 보기").on_hover_text("미리보기를 좌우로 뒤집어 반대쪽을 보는 모습을 확인해요");
+                });
+            });
         }
         egui::CollapsingHeader::new("동작")
             .default_open(true)
@@ -1543,6 +1587,36 @@ impl DotApp {
                 let mut name = l.name.clone();
                 if ui.text_edit_singleline(&mut name).lost_focus() && name != l.name && !name.trim().is_empty() {
                     act = Some(Box::new(move |me: &mut Self| me.al_edit(|ls| ls[i].name = name)));
+                }
+                if !l.sh && ui.button("이 장 그림을 모든 장에 복사").clicked() {
+                    let (lid, lname) = (l.id.clone(), l.name.clone());
+                    act = Some(Box::new(move |me: &mut Self| {
+                        let fi = me.fi();
+                        me.edit_a(|me| {
+                            let a = &mut me.doc.anims[me.an.cur];
+                            let pd = a.frames[fi].ly.as_ref().and_then(|m| m.get(&lid)).cloned();
+                            for (k, f) in a.frames.iter_mut().enumerate() {
+                                if k == fi {
+                                    continue;
+                                }
+                                match &pd {
+                                    Some(p) => {
+                                        f.ly.get_or_insert_with(BTreeMap::new).insert(lid.clone(), p.clone());
+                                    }
+                                    None => {
+                                        if let Some(m) = &mut f.ly {
+                                            m.remove(&lid);
+                                            if m.is_empty() {
+                                                f.ly = None;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                        me.bump();
+                        me.status = format!("이 장의 '{lname}' 그림을 모든 장에 넣었어요");
+                    }));
                 }
             }
         }
