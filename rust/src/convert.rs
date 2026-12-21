@@ -101,6 +101,34 @@ impl Default for ConvSettings {
 pub const INK: [f64; 3] = [41.0, 51.0, 31.0];
 pub const PAPER: [f64; 3] = [194.0, 206.0, 163.0];
 
+/// 변환 설정 묶음(웹 PRESETS): off = 보정 끔, legacy = 기존 기본값, more = 색 수만 늘리기
+pub fn apply_preset(s: &mut ConvSettings, k: &str) {
+    s.pal = "auto".into();
+    match k {
+        "off" => {
+            s.k = 24;
+            s.sat = 0;
+            s.con = 0;
+            s.bri = 0;
+            s.dark_boost = 0;
+            s.dark_uni = false;
+            s.line_fix = false;
+        }
+        "legacy" => {
+            s.k = 12;
+            s.sat = 15;
+            s.con = 10;
+            s.bri = 0;
+        }
+        _ => {
+            s.k = 24;
+            s.sat = 15;
+            s.con = 10;
+            s.bri = 0;
+        }
+    }
+}
+
 pub fn preset_pal(name: &str) -> Option<&'static [&'static str]> {
     Some(match name {
         "gb" => &["#0f380f", "#306230", "#8bac0f", "#9bbc0f"],

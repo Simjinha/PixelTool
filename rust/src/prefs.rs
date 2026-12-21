@@ -57,6 +57,12 @@ pub struct Prefs {
     pub reduce_tol: i32,
     pub smudge_size: i32,
     /// 벡터: 새 선 두께(0 = 채우기만), 칸 가운데에 맞추기, 채우기, 도형(0 직선·1 사각형·2 원), 이어진 선도 같이
+    /// PNG 빠른 저장 폴더(작업 파일이 없을 때)
+    pub qs_dir: String,
+    /// 최근 작업 파일들
+    pub recent: Vec<String>,
+    /// 자동 저장 파일이 어느 작업 파일의 것인지(없으면 빈칸)
+    pub autosave_of: String,
     pub vec_w: u8,
     pub vec_snap: bool,
     pub vt_fill: bool,
@@ -93,6 +99,9 @@ impl Default for Prefs {
             ref_under: false,
             ref_on: true,
             reduce_size: 3,
+            qs_dir: String::new(),
+            recent: vec![],
+            autosave_of: String::new(),
             vec_w: 1,
             vec_snap: true,
             vt_fill: false,
@@ -124,6 +133,11 @@ fn path() -> Option<PathBuf> {
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from))
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
     Some(base.join("dot-gongbang").join("settings.json"))
+}
+
+/// 자동 저장 작업 파일
+pub fn autosave_path() -> Option<PathBuf> {
+    path().map(|p| p.with_file_name("autosave.dotpj"))
 }
 
 impl Prefs {

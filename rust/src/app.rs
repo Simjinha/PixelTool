@@ -12,6 +12,7 @@ mod anim_ui;
 mod color_ui;
 mod conv_ui;
 mod layer_ui;
+mod fx_ui;
 mod tools_ui;
 mod vec_ui;
 use conv_ui::Import;
@@ -305,6 +306,8 @@ pub struct DotApp {
     ref_tex: Option<(String, TextureHandle)>,
     an: anim_ui::AnimState,
     vt: vec_ui::VecState,
+    fx: fx_ui::FxState,
+    last_autosave: f64,
 }
 
 fn c32(p: Px) -> Color32 {
@@ -367,9 +370,22 @@ impl DotApp {
             ref_tex: None,
             an: Default::default(),
             vt: Default::default(),
+            fx: Default::default(),
+            last_autosave: 0.0,
         };
         if let Some(p) = open {
             app.open_path(&p);
+        } else if let Some(p) = crate::prefs::autosave_path().filter(|p| p.exists()) {
+            // 지난번 작업을 이어서(웹처럼)
+            if let Ok((d, pal)) = Document::load_project(&p) {
+                if !pal.is_empty() {
+                    app.palette = pal;
+                }
+                let of = app.prefs.autosave_of.clone();
+                app.replace_doc(d, (!of.is_empty()).then(|| PathBuf::from(of)));
+                app.doc.dirty = true;
+                app.status = "지난번 작업을 이어서 열었어요".into();
+            }
         }
         app
     }
@@ -395,6 +411,7 @@ impl DotApp {
                         self.palette = pal;
                     }
                     self.replace_doc(d, Some(p.to_path_buf()));
+                    self.add_recent(p);
                 }
                 Err(e) => self.status = e,
             }
@@ -453,6 +470,7 @@ impl DotApp {
         match self.doc.save_project(&path, &self.palette) {
             Ok(()) => {
                 self.status = format!("저장했어요: {}", path.display());
+                self.add_recent(&path);
                 self.path = Some(path);
                 self.doc.dirty = false;
                 true
@@ -793,7 +811,11 @@ impl DotApp {
                 self.drag = Some(Drag::Pan);
             } else if pressed(PointerButton::Primary) || pressed(PointerButton::Secondary) {
                 let sec = pressed(PointerButton::Secondary);
-                if self.adj.is_some() || self.dz.is_some() {
+                if self.fx.cmp.is_some() {
+                    self.fx.cmp_drag = true;
+                } else if let Some(m) = self.fx_blocks() {
+                    self.status = m.into();
+                } else if self.adj.is_some() || self.dz.is_some() {
                     self.status = "열린 창을 닫으면 다시 그릴 수 있어요".into();
                 } else if self.tool.is_vec() {
                     self.vec_press(to_f(at), sec, &mods);
@@ -804,6 +826,14 @@ impl DotApp {
             }
         }
 
+        if self.fx.cmp_drag {
+            if let (Some(c), Some(p)) = (&mut self.fx.cmp, pointer.latest_pos()) {
+                c.x = ((p.x - origin.x) / (w * z)).clamp(0.0, 1.0);
+            }
+            if !pointer.any_down() {
+                self.fx.cmp_drag = false;
+            }
+        }
         if let Some(p) = hover_pos.or(pointer.latest_pos()) {
             self.vec_move(to_f(p), pointer.any_down(), &mods);
         }
@@ -849,6 +879,7 @@ impl DotApp {
         if !self.prefs.ref_under {
             self.draw_ref(&painter, crect);
         }
+        self.cmp_draw(&ctx, &painter, crect);
 
         // 보이는 칸 범위
         let vx0 = (((avail.left() - origin.x) / self.zoom).floor().max(0.0)) as i32;
@@ -909,6 +940,7 @@ impl DotApp {
 
         self.draw_overlays(&painter, origin, [vx0, vy0, vx1, vy1], &mods);
         self.vec_overlay(&painter, origin);
+        self.fx_overlay(&painter, origin, [vx0, vy0, vx1, vy1]);
 
         // 선택 영역 테두리(보이는 곳만)
         if let Some(s) = &self.doc.sel {
@@ -1293,6 +1325,7 @@ impl DotApp {
                             h: self.doc.h,
                         }
                     }
+                    Key::E if mods.shift => self.quick_save(),
                     Key::E => self.dialog = Dialog::Export { scale: 1 },
                     Key::A => self.doc.select_all(),
                     Key::D => self.doc.deselect(),
@@ -1322,6 +1355,7 @@ impl DotApp {
             match key {
                 Key::X => std::mem::swap(&mut self.primary, &mut self.secondary),
                 Key::Delete | Key::Backspace => self.doc.clear_sel_area("지우기"),
+                Key::Escape if self.fx.cmp.is_some() => self.cmp_end(),
                 Key::Escape => self.doc.deselect(),
                 Key::Enter => self.doc.commit_floating(),
                 Key::OpenBracket => self.brush = (self.brush - 1).max(1),
@@ -1374,8 +1408,12 @@ impl DotApp {
                 if ui.button("열기…  Ctrl+O").clicked() {
                     self.file_open();
                 }
+                self.recent_menu(ui);
                 if ui.button("이미지를 새 레이어로 가져오기…").clicked() {
                     self.import_layer();
+                }
+                if ui.button("PNG 빠른 저장  Ctrl+Shift+E").on_hover_text("작업 폴더에 1배 투명 PNG로 바로 저장해요(이름_크기_색수_v번호.png)").clicked() {
+                    self.quick_save();
                 }
                 ui.separator();
                 if ui.button("저장  Ctrl+S").clicked() {
@@ -1439,6 +1477,8 @@ impl DotApp {
                 }
                 ui.separator();
                 self.sel_menu_items(ui);
+                ui.separator();
+                self.protect_menu(ui);
             });
             ui.menu_button("그림", |ui| {
                 if ui.button("좌우 뒤집기").clicked() {
@@ -1474,6 +1514,16 @@ impl DotApp {
             });
             ui.menu_button("보기", |ui| {
                 ui.checkbox(&mut self.grid, "격자  Shift+3");
+                if ui.button(if self.fx.cmp.is_some() { "좌우 비교 끝내기" } else { "좌우 비교 (원본·적용 직전·버전)" }).clicked() {
+                    if self.fx.cmp.is_some() {
+                        self.cmp_end();
+                    } else {
+                        self.cmp_start(None);
+                    }
+                }
+                if ui.button("고립 점 검사…").clicked() {
+                    self.open_iso();
+                }
                 ui.horizontal(|ui| {
                     ui.label("배경");
                     for b in [Bg::Checker, Bg::White, Bg::Night, Bg::Green] {
@@ -1830,6 +1880,8 @@ impl DotApp {
         }
         self.adjust_window(ctx);
         self.dz_window(ctx);
+        self.tidy_window(ctx);
+        self.iso_window(ctx);
         if !close && matches!(self.dialog, Dialog::None) {
             self.dialog = dialog;
         }
@@ -1888,6 +1940,7 @@ impl eframe::App for DotApp {
         }
         self.anim_tick(&ctx);
         self.vec_tick();
+        self.autosave_tick();
         if self.doc.outline_dirty && self.drag.is_none() {
             self.doc.refresh_outline();
         }
@@ -1909,7 +1962,11 @@ impl eframe::App for DotApp {
             self.menu(ui);
             self.mode_bar(ui);
             if self.an.mode == anim_ui::Mode::Draw {
-                self.options_bar(ui);
+                if self.fx.cmp.is_some() {
+                    self.cmp_bar(ui);
+                } else {
+                    self.options_bar(ui);
+                }
             }
         });
         egui::Panel::bottom("status").show(ui, |ui| {
@@ -1978,6 +2035,9 @@ impl eframe::App for DotApp {
                 egui::CollapsingHeader::new("레이어")
                     .default_open(true)
                     .show(ui, |ui| self.layer_panel(ui));
+                egui::CollapsingHeader::new("버전")
+                    .default_open(false)
+                    .show(ui, |ui| self.versions_panel(ui));
                 egui::CollapsingHeader::new("기록")
                     .default_open(false)
                     .show(ui, |ui| self.history_panel(ui));

@@ -11,6 +11,7 @@ mod edit;
 mod layers;
 mod ops;
 mod prefs;
+mod space;
 mod vector;
 
 fn main() -> eframe::Result {

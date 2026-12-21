@@ -40,14 +40,19 @@ fn flat(px: &[Px]) -> Vec<u8> {
 
 pub fn gif_bytes(r: &Prep, a: &Anim, k: usize) -> Result<Vec<u8>, String> {
     let (vw, vh, fs) = frames_of(r, a);
+    let fs: Vec<(Vec<Px>, u32)> = fs.into_iter().map(|(px, d)| (scale_px(vw, vh, &px, k), d)).collect();
+    gif_frames(vw * k, vh * k, &fs)
+}
+
+/// 장들(같은 크기) → 계속 도는 GIF
+pub fn gif_frames(w: usize, h: usize, fs: &[(Vec<Px>, u32)]) -> Result<Vec<u8>, String> {
     let mut buf = vec![];
     {
         let mut enc = GifEncoder::new_with_speed(&mut buf, 10);
         enc.set_repeat(Repeat::Infinite).map_err(|e| e.to_string())?;
         for (px, d) in fs {
-            let big = scale_px(vw, vh, &px, k);
-            let img = RgbaImage::from_raw((vw * k) as u32, (vh * k) as u32, flat(&big)).ok_or("그림 크기 오류")?;
-            enc.encode_frame(GFrame::from_parts(img, 0, 0, Delay::from_numer_denom_ms(d, 1)))
+            let img = RgbaImage::from_raw(w as u32, h as u32, flat(px)).ok_or("그림 크기 오류")?;
+            enc.encode_frame(GFrame::from_parts(img, 0, 0, Delay::from_numer_denom_ms(*d, 1)))
                 .map_err(|e| e.to_string())?;
         }
     }

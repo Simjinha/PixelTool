@@ -87,6 +87,7 @@ pub struct Snapshot {
     conv: ConvSettings,
     source: Option<Arc<Src>>,
     groups: Vec<Group>,
+    protect: std::collections::HashMap<usize, Px>,
 }
 
 /// 선택 영역: 칸마다 골랐는지(자유 모양).
@@ -168,6 +169,53 @@ pub struct Document {
     pub anims: Vec<crate::anim::Anim>,
     /// 부위 나누기(지금 캔버스 크기 기준)
     pub rig: Option<crate::anim::Rig>,
+    /// 버전 보관(작업과 같이 저장)
+    pub versions: Vec<Version>,
+    /// 작업 공간(보드·슬라이스·타일)
+    pub space: crate::space::Space,
+    /// PNG 빠른 저장 번호
+    pub qs_ver: u32,
+}
+
+/// 변환 설정 한 줄 요약(버전 목록)
+pub fn conv_summary(s: &ConvSettings) -> String {
+    if s.raw && !s.raw_fx {
+        return if s.exact { "그대로 열기".into() } else { "이미 도트".into() };
+    }
+    format!(
+        "{}{} · 채도 {} · 대비 {} · 밝기 {}",
+        if s.raw { "도트 · " } else { "" },
+        if s.pal == "auto" { format!("{}색", s.k) } else if s.pal == "none" { "줄이지 않음".into() } else { s.pal.clone() },
+        s.sat,
+        s.con,
+        s.bri
+    )
+}
+
+/// 버전: 이름·시각·크기·색 수·그때의 작업 상태(원본 이미지 빼고)·그림
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Version {
+    pub id: String,
+    pub name: String,
+    pub t: u64,
+    pub w: usize,
+    pub h: usize,
+    pub colors: usize,
+    /// 원본 이미지 표시(다른 원본으로 만든 버전은 복원하지 않아요)
+    pub src_key: String,
+    pub state: Box<ProjectFile>,
+    /// 합친 그림 RGBA(base64)
+    pub rgba: String,
+}
+impl Version {
+    pub fn px(&self) -> Vec<Px> {
+        base64::engine::general_purpose::STANDARD
+            .decode(&self.rgba)
+            .unwrap_or_default()
+            .chunks_exact(4)
+            .map(|c| [c[0], c[1], c[2], c[3]])
+            .collect()
+    }
 }
 
 impl Document {
@@ -196,6 +244,9 @@ impl Document {
             protect: Default::default(),
             anims: crate::anim::def_anims(),
             rig: None,
+            versions: vec![],
+            space: Default::default(),
+            qs_ver: 0,
         }
     }
 
@@ -209,6 +260,7 @@ impl Document {
             conv: self.conv.clone(),
             source: self.source.clone(),
             groups: self.groups.clone(),
+            protect: self.protect.clone(),
         }
     }
 
@@ -220,6 +272,7 @@ impl Document {
         self.conv = s.conv;
         self.source = s.source;
         self.groups = s.groups;
+        self.protect = s.protect;
         self.merge_label = None;
         self.sel = None;
         self.floating = None;
@@ -364,6 +417,61 @@ impl Document {
         }
     }
 
+    /// 원본 이미지 표시(버전 복원 가능 여부)
+    pub fn src_key(&self) -> String {
+        match &self.source {
+            Some(s) => format!("{}|{}x{}|{}", self.source_name, s.w, s.h, s.data.len()),
+            None => "none".into(),
+        }
+    }
+
+    /// 지금 상태를 버전으로
+    pub fn make_version(&self, name: &str) -> Version {
+        let mut pf = self.to_project(&[]);
+        pf.source = None;
+        pf.anims = vec![];
+        pf.versions = vec![];
+        pf.space = Default::default();
+        let px = self.composite();
+        let colors = px.iter().filter(|c| c[3] != 0).map(|c| [c[0], c[1], c[2]]).collect::<std::collections::HashSet<_>>().len();
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        Version {
+            id: crate::vector::new_id("v"),
+            name: name.into(),
+            t,
+            w: self.w,
+            h: self.h,
+            colors,
+            src_key: self.src_key(),
+            state: Box::new(pf),
+            rgba: base64::engine::general_purpose::STANDARD.encode(px.iter().flatten().copied().collect::<Vec<u8>>()),
+        }
+    }
+
+    /// 버전으로 돌아가기(되돌리기 한 번으로 취소)
+    pub fn restore_version(&mut self, v: &Version) -> Result<(), String> {
+        if v.src_key != self.src_key() {
+            return Err("다른 원본 이미지로 만든 버전이라 복원할 수 없어요. 비교로만 볼 수 있어요".into());
+        }
+        let d = Document::from_project(&v.state)?;
+        self.commit_floating();
+        self.checkpoint(&format!("버전 복원: {}", v.name));
+        if (d.w, d.h) != (self.w, self.h) {
+            self.rig = None;
+        }
+        self.w = d.w;
+        self.h = d.h;
+        self.layers = d.layers;
+        self.active = d.active;
+        self.conv = d.conv;
+        self.groups = d.groups;
+        self.protect = d.protect;
+        self.sel = None;
+        self.changed = true;
+        self.outline_dirty = true;
+        Ok(())
+    }
+
     /// 골격 그림: 동작 파츠 벡터 레이어를 뺀 합성
     pub fn composite_rig(&self) -> Vec<Px> {
         if !self.layers.iter().any(|l| l.is_vanim()) {
@@ -468,6 +576,12 @@ impl Document {
                 if cur[3] != 0 {
                     px[i] = *cur;
                 }
+            }
+        }
+        // 보호한 칸은 보호할 때 색 그대로
+        for (i, c) in &self.protect {
+            if *i < px.len() {
+                px[*i] = *c;
             }
         }
         l.px = Arc::new(px);
@@ -1090,6 +1204,8 @@ impl Document {
         self.w = nw;
         self.h = nh;
         self.sel = None;
+        // 보호 칸은 크기마다 따로라 풀어요(되돌리기로 돌아와요)
+        self.protect.clear();
         self.changed = true;
     }
 
@@ -1123,7 +1239,7 @@ impl Document {
 
 // ---------- 파일 ----------
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct LayerFile {
     name: String,
     visible: bool,
@@ -1151,7 +1267,7 @@ struct LayerFile {
     vec: Option<crate::vector::VecData>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ProjectFile {
     format: String,
     version: u32,
@@ -1176,6 +1292,21 @@ pub struct ProjectFile {
     anims: Vec<crate::anim::Anim>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     rig: Option<crate::anim::Rig>,
+    /// 보호 칸: (칸 번호, 색)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    protect: Vec<(u32, String)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    versions: Vec<Version>,
+    #[serde(default, skip_serializing_if = "crate::space::Space::is_empty")]
+    space: crate::space::Space,
+    #[serde(default)]
+    qs_ver: u32,
+}
+
+impl ProjectFile {
+    pub fn conv_summary(&self) -> String {
+        conv_summary(&self.conv)
+    }
 }
 
 pub const PROJECT_EXT: &str = "dotpj";
@@ -1231,6 +1362,14 @@ impl Document {
                 .collect(),
             anims: self.anims.clone(),
             rig: self.rig.clone(),
+            protect: {
+                let mut v: Vec<(u32, String)> = self.protect.iter().map(|(i, c)| (*i as u32, crate::color::hex(*c))).collect();
+                v.sort_unstable();
+                v
+            },
+            versions: self.versions.clone(),
+            space: self.space.clone(),
+            qs_ver: self.qs_ver,
         }
     }
 
@@ -1297,6 +1436,16 @@ impl Document {
             d.anims = p.anims.clone();
         }
         d.rig = p.rig.clone();
+        for (i, c) in &p.protect {
+            if let Some(c) = crate::color::unhex(c) {
+                if (*i as usize) < p.w * p.h {
+                    d.protect.insert(*i as usize, c);
+                }
+            }
+        }
+        d.versions = p.versions.clone();
+        d.space = p.space.clone();
+        d.qs_ver = p.qs_ver;
         Ok(d)
     }
 

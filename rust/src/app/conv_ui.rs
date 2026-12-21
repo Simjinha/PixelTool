@@ -295,6 +295,17 @@ impl DotApp {
             egui::CollapsingHeader::new("색 정리").default_open(true).show(ui, |ui| {
                 let raw = s.raw && !s.raw_fx;
                 ui.add_enabled_ui(!raw, |ui| {
+                    ui.horizontal(|ui| {
+                        for (k, n) in [("legacy", "기존 기본값"), ("more", "색 수만 늘리기"), ("off", "보정 끔")] {
+                            let mut t = s.clone();
+                            crate::convert::apply_preset(&mut t, k);
+                            let on = t.pal == s.pal && t.k == s.k && t.sat == s.sat && t.con == s.con && t.bri == s.bri
+                                && (k != "off" || (s.dark_boost == 0 && !s.dark_uni && !s.line_fix));
+                            if ui.selectable_label(on, n).clicked() {
+                                crate::convert::apply_preset(s, k);
+                            }
+                        }
+                    });
                     egui::ComboBox::from_id_salt("conv-pal")
                         .selected_text(pal_name(&s.pal))
                         .show_ui(ui, |ui| {

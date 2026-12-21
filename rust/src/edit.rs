@@ -792,6 +792,88 @@ pub fn dz_apply(
     (b, nm)
 }
 
+
+// ---------- 색상만 정리 · 고립 점 (웹 fx.js) ----------
+
+/// 색상만 정리 결과
+pub struct Tidy {
+    pub b: Vec<Px>,
+    pub ch: Vec<bool>,
+    pub n: usize,
+    pub from: usize,
+    pub to: usize,
+}
+
+/// 많이 쓴 색부터 대표색으로 삼고(같은 수면 색 값이 작은 쪽), 대표와 OKLab 거리 강도/100 안의 색을
+/// 가장 가까운 대표로 바꿔요. 완전 투명 칸·보호 칸은 빼고, 알파는 그대로.
+pub fn tidy_colors(a: &[Px], m: Option<&[bool]>, prot: &dyn Fn(usize) -> bool, strength: u32) -> Tidy {
+    let ok = |i: usize| a[i][3] != 0 && m.is_none_or(|m| m[i]) && !prot(i);
+    let mut cnt: HashMap<u32, usize> = HashMap::new();
+    for (i, c) in a.iter().enumerate() {
+        if ok(i) {
+            *cnt.entry(key(*c)).or_insert(0) += 1;
+        }
+    }
+    let mut cs: Vec<(u32, usize)> = cnt.into_iter().collect();
+    cs.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(&y.0)));
+    let cs: Vec<(u32, [f64; 3])> = cs.into_iter().map(|(k, _)| (k, lab64(f3(unkey(k))))).collect();
+    let th = (strength as f64 / 100.0).powi(2);
+    let mut reps: Vec<(u32, [f64; 3])> = vec![];
+    let mut to: HashMap<u32, u32> = HashMap::new();
+    if strength > 0 {
+        for c in &cs {
+            let mut best: Option<u32> = None;
+            let mut bd = f64::INFINITY;
+            for r in &reps {
+                let d = dist(c.1, r.1);
+                if d <= th && d < bd {
+                    bd = d;
+                    best = Some(r.0);
+                }
+            }
+            match best {
+                Some(b) => {
+                    to.insert(c.0, b);
+                }
+                None => reps.push(*c),
+            }
+        }
+    }
+    let mut b = a.to_vec();
+    let mut ch = vec![false; a.len()];
+    let mut n = 0;
+    for i in 0..a.len() {
+        if !ok(i) {
+            continue;
+        }
+        if let Some(t) = to.get(&key(a[i])) {
+            let u = unkey(*t);
+            b[i] = [u[0], u[1], u[2], a[i][3]];
+            ch[i] = true;
+            n += 1;
+        }
+    }
+    Tidy { b, ch, n, from: cs.len(), to: if strength > 0 { reps.len() } else { cs.len() } }
+}
+
+/// 둘레 8칸이 모두 비어 있는 점들
+pub fn iso_scan(px: &[Px], w: usize, h: usize) -> Vec<usize> {
+    let a = |x: i32, y: i32| x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < h && px[y as usize * w + x as usize][3] > 0;
+    let mut c = vec![];
+    for y in 0..h as i32 {
+        for x in 0..w as i32 {
+            if !a(x, y) {
+                continue;
+            }
+            let nb = (-1..=1).any(|dy| (-1..=1).any(|dx| (dx != 0 || dy != 0) && a(x + dx, y + dy)));
+            if !nb {
+                c.push(y as usize * w + x as usize);
+            }
+        }
+    }
+    c
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -848,5 +930,21 @@ mod tests {
         let (b, nm) = dz_apply(&a, 4, 4, (0, 0, 4, 4), None, 2, 2, None);
         assert_eq!(b.iter().filter(|p| p[3] != 0).count(), 4);
         assert_eq!(nm.iter().filter(|v| **v).count(), 4);
+    }
+
+    #[test]
+    fn tidy_and_iso() {
+        let mut a = vec![[0u8; 4]; 16];
+        for i in 0..6 {
+            a[i] = [100, 50, 50, 255];
+        }
+        a[6] = [102, 50, 50, 255];
+        a[15] = [0, 0, 255, 255];
+        let t = tidy_colors(&a, None, &|_| false, 6);
+        assert_eq!((t.from, t.to, t.n), (3, 2, 1));
+        assert_eq!(t.b[6], [100, 50, 50, 255]);
+        let t0 = tidy_colors(&a, None, &|_| false, 0);
+        assert_eq!(t0.n, 0);
+        assert_eq!(iso_scan(&a, 4, 4), vec![15]);
     }
 }
