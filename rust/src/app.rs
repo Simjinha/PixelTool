@@ -15,6 +15,7 @@ mod layer_ui;
 mod fx_ui;
 mod tools_ui;
 mod vec_ui;
+mod space_ui;
 use conv_ui::Import;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -306,6 +307,7 @@ pub struct DotApp {
     ref_tex: Option<(String, TextureHandle)>,
     an: anim_ui::AnimState,
     vt: vec_ui::VecState,
+    ss: space_ui::SpaceState,
     fx: fx_ui::FxState,
     last_autosave: f64,
 }
@@ -370,6 +372,7 @@ impl DotApp {
             ref_tex: None,
             an: Default::default(),
             vt: Default::default(),
+            ss: Default::default(),
             fx: Default::default(),
             last_autosave: 0.0,
         };
@@ -398,6 +401,7 @@ impl DotApp {
         self.fit_next = true;
         self.used_dirty = true;
         self.tex = None;
+        self.ss = Default::default();
         self.anim_reset();
     }
 
@@ -1934,12 +1938,15 @@ impl eframe::App for DotApp {
         if matches!(self.dialog, Dialog::None) {
             if self.an.mode == anim_ui::Mode::Draw {
                 self.shortcuts(&ctx);
+            } else if self.an.mode == anim_ui::Mode::Space {
+                self.space_keys(&ctx);
             } else {
                 self.anim_shortcuts(&ctx);
             }
         }
         self.anim_tick(&ctx);
         self.vec_tick();
+        self.space_tick(&ctx);
         self.autosave_tick();
         if self.doc.outline_dirty && self.drag.is_none() {
             self.doc.refresh_outline();
@@ -2006,6 +2013,13 @@ impl eframe::App for DotApp {
         }
         egui::Panel::right("dock").resizable(true).default_size(280.0).show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
+                if self.an.mode == anim_ui::Mode::Space {
+                    self.space_panel(ui);
+                    egui::CollapsingHeader::new("색")
+                        .default_open(false)
+                        .show(ui, |ui| self.color_panel(ui));
+                    return;
+                }
                 if self.an.mode != anim_ui::Mode::Draw {
                     if self.an.mode == anim_ui::Mode::Rig {
                         egui::CollapsingHeader::new("골격(부위 나누기)")
@@ -2046,6 +2060,8 @@ impl eframe::App for DotApp {
         egui::CentralPanel::no_frame().show(ui, |ui| {
             if self.an.mode == anim_ui::Mode::Draw {
                 self.canvas(ui)
+            } else if self.an.mode == anim_ui::Mode::Space {
+                self.space_canvas(ui)
             } else {
                 self.anim_canvas(ui)
             }

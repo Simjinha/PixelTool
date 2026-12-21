@@ -12,6 +12,7 @@ pub enum Mode {
     Draw,
     Rig,
     Anim,
+    Space,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -51,7 +52,7 @@ pub(super) enum ADrag {
 
 pub(super) struct AnimState {
     pub mode: Mode,
-    prep: Option<Prep>,
+    pub(super) prep: Option<Prep>,
     pub(super) cur: usize,
     pub(super) fi: usize,
     pub(super) playing: bool,
@@ -117,7 +118,7 @@ impl DotApp {
     // ---------- 화면 바꾸기 ----------
     pub(super) fn mode_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            for (m, t) in [(Mode::Draw, "그리기"), (Mode::Rig, "골격"), (Mode::Anim, "애니메이션")] {
+            for (m, t) in [(Mode::Draw, "그리기"), (Mode::Rig, "골격"), (Mode::Anim, "애니메이션"), (Mode::Space, "작업 공간")] {
                 if ui.selectable_label(self.an.mode == m, t).clicked() && self.an.mode != m {
                     self.set_mode(m);
                 }
@@ -139,6 +140,9 @@ impl DotApp {
                 }
                 ui.checkbox(&mut self.grid, "격자");
             }
+            if self.an.mode == Mode::Space {
+                self.space_bar(ui);
+            }
             if self.an.mode == Mode::Rig {
                 ui.separator();
                 ui.weak("그림을 누르면 그 부위를 골라요. 화살표로 경계선을 옮겨요.");
@@ -157,6 +161,9 @@ impl DotApp {
             self.fit_next = true;
         } else {
             self.fit_next = true;
+        }
+        if m == Mode::Space {
+            self.space_enter();
         }
     }
 
