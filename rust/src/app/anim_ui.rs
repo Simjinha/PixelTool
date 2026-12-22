@@ -84,6 +84,10 @@ pub(super) struct AnimState {
     thumbs: Vec<TextureHandle>,
     thumbs_key: Option<(usize, u64)>,
     pushed_dur: bool,
+    /// 장 목록에서 끌고 있는 장
+    tl_drag: Option<usize>,
+    /// 장 목록이 마지막으로 따라간 장(재생 중 보이게 굴려요)
+    tl_seen: Option<usize>,
     fine: bool,
     flip: bool,
     pushed_mods: bool,
@@ -96,7 +100,7 @@ impl Default for AnimState {
             prep: None,
             cur: 0,
             fi: 0,
-            playing: true,
+            playing: false,
             acc: 0.0,
             sel_k: "root".into(),
             rsel: None,
@@ -117,6 +121,8 @@ impl Default for AnimState {
             thumbs: vec![],
             thumbs_key: None,
             pushed_dur: false,
+            tl_drag: None,
+            tl_seen: None,
             fine: false,
             flip: false,
             pushed_mods: false,
@@ -138,8 +144,6 @@ impl DotApp {
                 }
             }
             if self.an.mode == Mode::Anim {
-                ui.separator();
-                self.ap_tool_bar(ui);
                 ui.separator();
                 ui.checkbox(&mut self.an.bones, "골격 선");
                 if anim::sc(self.doc.w, self.doc.h) > 1 {
@@ -882,6 +886,9 @@ impl DotApp {
                             } else {
                                 self.set_primary(p, false);
                             }
+                            // 한 번 찍으면 바로 연필로 (Alt+클릭은 쓰던 도구로 돌아가요)
+                            self.an.tool = ATool::Pen;
+                            self.status = format!("색을 골랐어요: {} · 연필로 바꿨어요", color::hex(p));
                         }
                     }
                 }
@@ -1123,9 +1130,6 @@ impl DotApp {
         egui::CollapsingHeader::new("동작")
             .default_open(true)
             .show(ui, |ui| self.anim_list_ui(ui));
-        egui::CollapsingHeader::new("장")
-            .default_open(true)
-            .show(ui, |ui| self.frame_ui(ui));
         egui::CollapsingHeader::new("부위 움직이기")
             .default_open(true)
             .show(ui, |ui| self.pose_ui(ui));
@@ -1142,24 +1146,7 @@ impl DotApp {
     }
 
     fn anim_list_ui(&mut self, ui: &mut egui::Ui) {
-        let names: Vec<String> = self.doc.anims.iter().map(|a| a.name.clone()).collect();
-        ui.horizontal(|ui| {
-            egui::ComboBox::from_id_salt("anim_sel")
-                .selected_text(&names[self.an.cur])
-                .show_ui(ui, |ui| {
-                    for (i, n) in names.iter().enumerate() {
-                        if ui.selectable_label(i == self.an.cur, n).clicked() {
-                            self.an.cur = i;
-                            self.an.fi = 0;
-                            self.bump();
-                        }
-                    }
-                });
-            let play = if self.an.playing { "❚❚ 멈춤" } else { "▶ 재생" };
-            if ui.button(play).clicked() {
-                self.an.playing = !self.an.playing;
-            }
-        });
+        ui.weak("동작 고르기·재생·장은 아래 장 목록에 있어요");
         let mut name = self.cur_anim().name.clone();
         ui.horizontal(|ui| {
             ui.label("이름");
@@ -1231,20 +1218,6 @@ impl DotApp {
                     me.an.fi = 0;
                 });
             }
-            if ui.button("빠르게").clicked() {
-                self.edit_a(|me| {
-                    for f in &mut me.doc.anims[me.an.cur].frames {
-                        f.d = (((f.d as f64 * 0.8 / 10.0).round() * 10.0) as u32).clamp(40, 2000);
-                    }
-                });
-            }
-            if ui.button("느리게").clicked() {
-                self.edit_a(|me| {
-                    for f in &mut me.doc.anims[me.an.cur].frames {
-                        f.d = (((f.d as f64 * 1.25 / 10.0).round() * 10.0) as u32).clamp(40, 2000);
-                    }
-                });
-            }
         });
     }
 
@@ -1275,80 +1248,114 @@ impl DotApp {
         self.an.thumbs_key = Some(key);
     }
 
-    fn frame_ui(&mut self, ui: &mut egui::Ui) {
-        self.ensure_thumbs(ui.ctx());
-        let fi = self.fi();
-        let durs: Vec<u32> = self.cur_anim().frames.iter().map(|f| f.d).collect();
-        egui::ScrollArea::horizontal().id_salt("tl").show(ui, |ui| {
-            ui.horizontal(|ui| {
-                for (i, t) in self.an.thumbs.clone().iter().enumerate() {
-                    ui.vertical(|ui| {
-                        let b = egui::Button::image(egui::Image::new(t).fit_to_exact_size(Vec2::splat(52.0))).selected(i == fi);
-                        if ui.add(b).clicked() {
-                            self.an.playing = false;
-                            self.an.fi = i;
-                            self.an.tex = None;
-                        }
-                        ui.small(format!("{} · {}ms", i + 1, durs.get(i).copied().unwrap_or(0)));
-                    });
-                }
-            });
-        });
-        ui.horizontal(|ui| {
-            if ui.button("◀").on_hover_text("앞 장 (,)").clicked() {
-                self.step_frame(-1);
-            }
-            ui.label(format!("{}/{}", fi + 1, durs.len()));
-            if ui.button("▶").on_hover_text("다음 장 (.)").clicked() {
-                self.step_frame(1);
-            }
-        });
-        let mut d = self.cur_anim().frames[fi].d;
-        let r = ui.add(egui::Slider::new(&mut d, 40..=2000).step_by(10.0).text("ms"));
+    /// 장 길이 칸(끌거나 눌러서 숫자 입력). 한 번 끄는 동안은 되돌리기 한 번이에요.
+    fn dur_edit(&mut self, ui: &mut egui::Ui, i: usize) -> egui::Response {
+        let mut d = self.cur_anim().frames[i].d;
+        let r = ui.add(egui::DragValue::new(&mut d).range(40..=2000).speed(5.0).suffix("ms"));
         if r.changed() {
             if !self.an.pushed_dur {
                 self.push_a();
                 self.an.pushed_dur = true;
             }
             self.an.playing = false;
-            self.cur_frame_mut().d = d;
-            self.an.thumbs_key = None;
+            let c = self.an.cur;
+            self.doc.anims[c].frames[i].d = d;
         }
         if r.drag_stopped() || r.lost_focus() {
             self.an.pushed_dur = false;
         }
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("장 복사").clicked() {
-                self.edit_a(|me| {
-                    let fi = me.fi();
-                    let f = me.cur_anim().frames[fi].clone();
-                    me.doc.anims[me.an.cur].frames.insert(fi + 1, f);
-                    me.an.fi = fi + 1;
-                });
-            }
-            if ui.add_enabled(durs.len() > 1, egui::Button::new("장 지우기")).clicked() {
-                self.edit_a(|me| {
-                    let fi = me.fi();
-                    me.doc.anims[me.an.cur].frames.remove(fi);
-                    me.an.fi = fi.saturating_sub(1);
-                });
-            }
-            if ui.add_enabled(fi > 0, egui::Button::new("← 옮기기")).clicked() {
-                self.edit_a(|me| {
-                    me.doc.anims[me.an.cur].frames.swap(fi - 1, fi);
-                    me.an.fi = fi - 1;
-                });
-            }
-            if ui.add_enabled(fi + 1 < durs.len(), egui::Button::new("옮기기 →")).clicked() {
-                self.edit_a(|me| {
-                    me.doc.anims[me.an.cur].frames.swap(fi + 1, fi);
-                    me.an.fi = fi + 1;
-                });
+        r
+    }
+
+    fn frame_copy(&mut self, i: usize) {
+        self.edit_a(|me| {
+            let c = me.an.cur;
+            let f = me.doc.anims[c].frames[i].clone();
+            me.doc.anims[c].frames.insert(i + 1, f);
+            me.an.fi = i + 1;
+        });
+    }
+
+    fn frame_del(&mut self, i: usize) {
+        if self.cur_anim().frames.len() < 2 {
+            return;
+        }
+        self.edit_a(|me| {
+            let c = me.an.cur;
+            me.doc.anims[c].frames.remove(i);
+            me.an.fi = i.saturating_sub(1);
+        });
+    }
+
+    /// 장 하나를 다른 자리로 옮겨요(to = 옮긴 뒤 그 장의 자리)
+    fn frame_move(&mut self, from: usize, to: usize) {
+        if from == to {
+            return;
+        }
+        self.edit_a(|me| {
+            let c = me.an.cur;
+            let f = me.doc.anims[c].frames.remove(from);
+            me.doc.anims[c].frames.insert(to, f);
+            me.an.fi = to;
+        });
+    }
+
+    fn speed_all(&mut self, k: f64) {
+        self.edit_a(|me| {
+            let c = me.an.cur;
+            for f in &mut me.doc.anims[c].frames {
+                f.d = (((f.d as f64 * k / 10.0).round() * 10.0) as u32).clamp(40, 2000);
             }
         });
-        ui.horizontal(|ui| {
+    }
+
+    /// 아래쪽 장 목록: 동작 고르기·재생·장 넘기기·길이·복사·지우기·중간 장 + 장 그림(끌어서 순서 바꾸기)
+    pub(super) fn timeline_ui(&mut self, ui: &mut egui::Ui) {
+        if self.doc.anims.is_empty() {
+            self.doc.anims = anim::def_anims();
+        }
+        self.ensure_thumbs(ui.ctx());
+        let fi = self.fi();
+        let n = self.cur_anim().frames.len();
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            let names: Vec<String> = self.doc.anims.iter().map(|a| a.name.clone()).collect();
+            egui::ComboBox::from_id_salt("anim_sel")
+                .width(110.0)
+                .selected_text(&names[self.an.cur.min(names.len() - 1)])
+                .show_ui(ui, |ui| {
+                    for (i, nm) in names.iter().enumerate() {
+                        if ui.selectable_label(i == self.an.cur, nm).clicked() {
+                            self.an.cur = i;
+                            self.an.fi = 0;
+                            self.bump();
+                        }
+                    }
+                });
+            let play = if self.an.playing { "❚❚ 멈춤" } else { "▶ 재생" };
+            if ui.add(egui::Button::new(play).min_size(Vec2::new(64.0, 0.0))).on_hover_text("재생·멈춤 (Space)").clicked() {
+                self.an.playing = !self.an.playing;
+                self.an.acc = 0.0;
+            }
+            if ui.button("◀").on_hover_text("앞 장 (,)").clicked() {
+                self.step_frame(-1);
+            }
+            ui.label(format!("{} / {}", fi + 1, n));
+            if ui.button("▶").on_hover_text("다음 장 (.)").clicked() {
+                self.step_frame(1);
+            }
+            ui.separator();
+            ui.label("길이");
+            self.dur_edit(ui, fi).on_hover_text("끌어서 바꾸거나 눌러서 숫자를 넣어요");
+            ui.separator();
+            if ui.button("＋ 복사").on_hover_text("이 장을 복사해 바로 뒤에 넣어요").clicked() {
+                self.frame_copy(fi);
+            }
+            if ui.add_enabled(n > 1, egui::Button::new("장 지우기")).clicked() {
+                self.frame_del(fi);
+            }
+            ui.separator();
             let a = self.cur_anim();
-            let n = a.frames.len();
             let tgt = if n < 2 {
                 None
             } else if fi + 1 < n {
@@ -1358,8 +1365,12 @@ impl DotApp {
             } else {
                 None
             };
-            ui.add(egui::DragValue::new(&mut self.an.tween_n).range(1..=8));
-            if ui.add_enabled(tgt.is_some(), egui::Button::new("중간 장 만들기")).clicked() {
+            ui.add(egui::DragValue::new(&mut self.an.tween_n).range(1..=8).suffix("장"));
+            if ui
+                .add_enabled(tgt.is_some(), egui::Button::new("중간 장"))
+                .on_hover_text("이 장과 다음 장 사이에 움직임을 이어 주는 장을 넣어요")
+                .clicked()
+            {
                 let j = tgt.unwrap();
                 let nn = self.an.tween_n;
                 self.edit_a(|me| {
@@ -1374,7 +1385,150 @@ impl DotApp {
                 });
                 self.status = format!("중간 장 {nn}장을 만들었어요");
             }
+            ui.separator();
+            if ui.button("빠르게").on_hover_text("모든 장을 조금씩 짧게").clicked() {
+                self.speed_all(0.8);
+            }
+            if ui.button("느리게").on_hover_text("모든 장을 조금씩 길게").clicked() {
+                self.speed_all(1.25);
+            }
         });
+        ui.add_space(2.0);
+        // 장 그림 줄
+        let thumbs = self.an.thumbs.clone();
+        let mut rects: Vec<Rect> = Vec::with_capacity(n);
+        let mut drop_to: Option<(usize, usize)> = None;
+        let mut act: Option<(usize, u8)> = None;
+        let follow = if self.an.tl_seen != Some(fi) {
+            self.an.tl_seen = Some(fi);
+            true
+        } else {
+            false
+        };
+        egui::ScrollArea::horizontal().id_salt("tl").scroll_source(egui::scroll_area::ScrollSource { scroll_bar: true, drag: egui::scroll_area::DragScroll::Never, mouse_wheel: true }).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                for i in 0..n {
+                    ui.vertical(|ui| {
+                        ui.set_width(76.0);
+                        let (r, resp) = ui.allocate_exact_size(Vec2::new(76.0, 70.0), Sense::click_and_drag());
+                        rects.push(r);
+                        let sel = i == fi;
+                        let dragging = self.an.tl_drag == Some(i);
+                        let v = ui.visuals();
+                        let bg = if sel { v.selection.bg_fill.gamma_multiply(0.35) } else { v.extreme_bg_color };
+                        let stroke = if sel {
+                            Stroke::new(2.0, v.selection.bg_fill)
+                        } else if resp.hovered() {
+                            Stroke::new(1.0, v.widgets.hovered.fg_stroke.color)
+                        } else {
+                            Stroke::new(1.0, v.widgets.noninteractive.bg_stroke.color)
+                        };
+                        let p = ui.painter();
+                        p.rect_filled(r, 6.0, bg);
+                        if let Some(t) = thumbs.get(i) {
+                            let tr = Rect::from_center_size(r.center(), Vec2::splat(60.0));
+                            p.rect_filled(tr, 3.0, Color32::from_rgb(0xc2, 0xce, 0xa3));
+                            p.image(t.id(), tr, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), if dragging { Color32::from_white_alpha(90) } else { Color32::WHITE });
+                        }
+                        p.rect_stroke(r, 6.0, stroke, StrokeKind::Inside);
+                        p.text(r.min + Vec2::new(5.0, 3.0), egui::Align2::LEFT_TOP, format!("{}", i + 1), egui::FontId::proportional(12.0), v.strong_text_color());
+                        if sel && follow {
+                            resp.scroll_to_me(Some(egui::Align::Center));
+                        }
+                        let resp = resp.on_hover_text("누르면 이 장으로 · 끌어서 순서 바꾸기 · 오른쪽 버튼 메뉴");
+                        if resp.clicked() {
+                            self.an.playing = false;
+                            self.an.fi = i;
+                            self.an.tex = None;
+                        }
+                        if resp.drag_started() {
+                            self.an.tl_drag = Some(i);
+                            self.an.playing = false;
+                        }
+                        if resp.drag_stopped() {
+                            if let (Some(from), Some(pos)) = (self.an.tl_drag.take(), ui.ctx().pointer_latest_pos()) {
+                                drop_to = Some((from, pos.x as usize));
+                                // 실제 자리는 아래에서 칸 위치로 계산해요
+                                let _ = from;
+                            }
+                        }
+                        resp.context_menu(|ui| {
+                            if ui.button("장 복사 (바로 뒤에)").clicked() {
+                                act = Some((i, 0));
+                                ui.close();
+                            }
+                            if ui.add_enabled(n > 1, egui::Button::new("장 지우기")).clicked() {
+                                act = Some((i, 1));
+                                ui.close();
+                            }
+                            if ui.add_enabled(i > 0, egui::Button::new("← 앞으로")).clicked() {
+                                act = Some((i, 2));
+                                ui.close();
+                            }
+                            if ui.add_enabled(i + 1 < n, egui::Button::new("뒤로 →")).clicked() {
+                                act = Some((i, 3));
+                                ui.close();
+                            }
+                            ui.separator();
+                            if ui.button("모든 장을 이 길이로").clicked() {
+                                act = Some((i, 4));
+                                ui.close();
+                            }
+                        });
+                        ui.horizontal(|ui| {
+                            ui.add_space(4.0);
+                            self.dur_edit(ui, i);
+                        });
+                    });
+                }
+                // 끝: 장 더하기
+                let b = egui::Button::new(egui::RichText::new("＋").size(20.0)).min_size(Vec2::new(44.0, 70.0));
+                if ui.add(b).on_hover_text("지금 장을 복사해 바로 뒤에 넣어요").clicked() {
+                    self.frame_copy(fi);
+                }
+            });
+        });
+        // 끄는 중: 놓을 자리 표시
+        if let (Some(from), Some(pos)) = (self.an.tl_drag, ui.ctx().pointer_latest_pos()) {
+            let to = Self::tl_slot(&rects, pos.x);
+            let x = if to < rects.len() { rects[to].left() - 3.0 } else { rects.last().map_or(0.0, |r| r.right() + 3.0) };
+            if let Some(r0) = rects.first() {
+                ui.painter().vline(x, r0.y_range(), Stroke::new(3.0, ui.visuals().selection.bg_fill));
+            }
+            let _ = from;
+            ui.ctx().request_repaint();
+        }
+        if let Some((from, _)) = drop_to {
+            if let Some(pos) = ui.ctx().pointer_latest_pos() {
+                let slot = Self::tl_slot(&rects, pos.x);
+                let to = if slot > from { slot - 1 } else { slot };
+                self.frame_move(from, to.min(n - 1));
+            }
+        }
+        if let Some((i, k)) = act {
+            match k {
+                0 => self.frame_copy(i),
+                1 => self.frame_del(i),
+                2 => self.frame_move(i, i - 1),
+                3 => self.frame_move(i, i + 1),
+                _ => {
+                    let d = self.cur_anim().frames[i].d;
+                    self.edit_a(|me| {
+                        let c = me.an.cur;
+                        for f in &mut me.doc.anims[c].frames {
+                            f.d = d;
+                        }
+                    });
+                }
+            }
+        }
+        ui.add_space(4.0);
+    }
+
+    /// 끌어 놓을 자리: 포인터가 어느 장의 가운데보다 왼쪽이면 그 장 앞
+    fn tl_slot(rects: &[Rect], x: f32) -> usize {
+        rects.iter().position(|r| x < r.center().x).unwrap_or(rects.len())
     }
 
     fn pose_ui(&mut self, ui: &mut egui::Ui) {

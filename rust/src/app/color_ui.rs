@@ -5,6 +5,159 @@ use crate::prefs::{HueShift, NamedPal};
 use std::sync::Arc;
 
 impl DotApp {
+    /// 지금 화면의 스포이드 도구를 골라요. 한 번 찍으면 연필로 바뀌어요.
+    pub(super) fn pick_tool(&mut self) {
+        self.back_tool = None;
+        if self.an.mode == anim_ui::Mode::Anim {
+            self.an.tool = anim_ui::ATool::Pick;
+        } else {
+            self.tool = Tool::Picker;
+        }
+    }
+
+    fn picking(&self) -> bool {
+        if self.an.mode == anim_ui::Mode::Anim {
+            self.an.tool == anim_ui::ATool::Pick
+        } else {
+            self.tool == Tool::Picker
+        }
+    }
+
+    /// 왼쪽 도구 상자 아래: 주색·보조색 칸(누르면 색 고르기 창), 맞바꾸기, 스포이드, 색 고르기 창
+    pub(super) fn color_box(&mut self, ui: &mut egui::Ui) {
+        let (r, _) = ui.allocate_exact_size(Vec2::new(48.0, 48.0), Sense::hover());
+        let b2 = Rect::from_min_size(r.min + Vec2::new(18.0, 18.0), Vec2::splat(30.0));
+        let b1 = Rect::from_min_size(r.min, Vec2::splat(30.0));
+        // 뒤에 등록한 쪽(주색)이 위에 있어요
+        let r2 = ui.interact(b2, ui.scope_id().with("sw2"), Sense::click()).on_hover_text("보조색 (오른쪽 버튼) · 눌러서 고르기");
+        let r1 = ui.interact(b1, ui.scope_id().with("sw1"), Sense::click()).on_hover_text("주색 (왼쪽 버튼) · 눌러서 고르기");
+        let p = ui.painter();
+        let ring = |on: bool| if on { Stroke::new(2.0, ui.visuals().selection.bg_fill) } else { Stroke::new(1.0, Color32::GRAY) };
+        p.rect_filled(b2, 2.0, c32(self.secondary));
+        p.rect_stroke(b2, 2.0, ring(self.color_win && self.color_win_sec), StrokeKind::Outside);
+        p.rect_filled(b1, 2.0, c32(self.primary));
+        p.rect_stroke(b1, 2.0, if self.color_win && !self.color_win_sec { ring(true) } else { Stroke::new(1.0, Color32::WHITE) }, StrokeKind::Outside);
+        if r1.clicked() {
+            self.color_win = !(self.color_win && !self.color_win_sec);
+            self.color_win_sec = false;
+        } else if r2.clicked() {
+            self.color_win = !(self.color_win && self.color_win_sec);
+            self.color_win_sec = true;
+        }
+        if ui.small_button("⇄").on_hover_text("주색·보조색 맞바꾸기 (X)").clicked() {
+            std::mem::swap(&mut self.primary, &mut self.secondary);
+        }
+        ui.add_space(4.0);
+        let w = Vec2::new(72.0, 26.0);
+        if ui
+            .add(egui::Button::new("스포이드").selected(self.picking()).min_size(w))
+            .on_hover_text("그림에서 색을 찍어요 (I). 한 번 찍으면 연필로 바뀌어요. 오른쪽 버튼은 보조색")
+            .clicked()
+        {
+            self.pick_tool();
+        }
+        if ui
+            .add(egui::Button::new("색 고르기").selected(self.color_win).min_size(w))
+            .on_hover_text("색상환·16진수·팔레트로 색을 고르는 창")
+            .clicked()
+        {
+            self.color_win = !self.color_win;
+        }
+    }
+
+    /// 색 고르기 창(왼쪽 도구 상자 옆에 떠요)
+    pub(super) fn color_window(&mut self, ctx: &egui::Context) {
+        if !self.color_win || matches!(self.an.mode, anim_ui::Mode::Rig | anim_ui::Mode::Space) {
+            return;
+        }
+        if self.used_dirty && self.drag.is_none() {
+            self.used = self.doc.used_colors(256);
+            self.used_dirty = false;
+        }
+        let mut open = true;
+        egui::Window::new("색 고르기")
+            .open(&mut open)
+            .resizable(false)
+            .collapsible(false)
+            .default_pos(ctx.content_rect().min + Vec2::new(92.0, 110.0))
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut self.color_win_sec, false, "주색");
+                    ui.selectable_value(&mut self.color_win_sec, true, "보조색");
+                    if ui.small_button("⇄").on_hover_text("맞바꾸기 (X)").clicked() {
+                        std::mem::swap(&mut self.primary, &mut self.secondary);
+                    }
+                    if ui
+                        .add(egui::Button::new("⊙ 스포이드").selected(self.picking()))
+                        .on_hover_text("그림에서 찍기. 한 번 찍으면 연필로 바뀌어요")
+                        .clicked()
+                    {
+                        self.pick_tool();
+                    }
+                });
+                let sec = self.color_win_sec;
+                ui.spacing_mut().slider_width = 230.0;
+                let mut c = c32(if sec { self.secondary } else { self.primary });
+                if egui::color_picker::color_picker_color32(ui, &mut c, egui::color_picker::Alpha::OnlyBlend) {
+                    self.set_target(px_of(c));
+                }
+                let mut hx = color::hex(if sec { self.secondary } else { self.primary });
+                ui.horizontal(|ui| {
+                    ui.label("16진수");
+                    if ui.add(egui::TextEdit::singleline(&mut hx).desired_width(80.0)).changed() {
+                        if let Some(c) = color::unhex(&hx) {
+                            self.set_target(c);
+                        }
+                    }
+                });
+                let rows: [(&str, Vec<Px>); 2] = [
+                    ("팔레트", self.palette.clone()),
+                    ("그림에 쓴 색", self.used.iter().take(64).map(|u| u.0).collect()),
+                ];
+                for (label, cols) in rows {
+                    if cols.is_empty() {
+                        continue;
+                    }
+                    ui.add_space(4.0);
+                    ui.weak(label);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.set_max_width(250.0);
+                        ui.spacing_mut().item_spacing = Vec2::splat(2.0);
+                        for c in cols {
+                            let (r, resp) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::click());
+                            ui.painter().rect_filled(r, 2.0, c32(c));
+                            let on = c == if sec { self.secondary } else { self.primary };
+                            ui.painter().rect_stroke(
+                                r,
+                                2.0,
+                                if on { Stroke::new(2.0, Color32::WHITE) } else { Stroke::new(1.0, Color32::from_gray(60)) },
+                                StrokeKind::Inside,
+                            );
+                            let resp = resp.on_hover_text(color::hex(c));
+                            if resp.clicked() {
+                                self.set_target(c);
+                            }
+                            if resp.secondary_clicked() {
+                                self.secondary = c;
+                            }
+                        }
+                    });
+                }
+            });
+        if !open {
+            self.color_win = false;
+        }
+    }
+
+    /// 색 고르기 창에서 고른 쪽(주색 또는 보조색)을 바꿔요
+    fn set_target(&mut self, c: Px) {
+        if self.color_win_sec {
+            self.secondary = c;
+        } else {
+            self.set_primary(c, false);
+        }
+    }
+
     /// 색 고르기. keep_base면 명암 단계 기본색은 그대로(단계 칸을 눌렀을 때).
     pub(super) fn set_primary(&mut self, c: Px, keep_base: bool) {
         self.primary = c;
@@ -56,13 +209,10 @@ impl DotApp {
             }
             if ui
                 .small_button("⊙")
-                .on_hover_text("스포이드 한 번(찍고 쓰던 도구로 돌아가요)")
+                .on_hover_text("스포이드 (한 번 찍으면 연필로 바뀌어요)")
                 .clicked()
             {
-                if self.tool != Tool::Picker {
-                    self.back_tool = Some(self.tool);
-                }
-                self.tool = Tool::Picker;
+                self.pick_tool();
             }
         });
         let mut hx = color::hex(self.primary);

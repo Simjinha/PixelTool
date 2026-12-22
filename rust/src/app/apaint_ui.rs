@@ -117,6 +117,25 @@ impl ATool {
             _ => return None,
         })
     }
+    /// 도구 상자 풍선 도움말에 보여 줄 단축키
+    pub const ALL_KEYS: [(ATool, char); 16] = [
+        (ATool::Pose, 'P'),
+        (ATool::Pen, 'B'),
+        (ATool::Erase, 'E'),
+        (ATool::Pick, 'I'),
+        (ATool::Fill, 'G'),
+        (ATool::Line, 'L'),
+        (ATool::Rect, 'U'),
+        (ATool::Shade, 'N'),
+        (ATool::Sel, 'M'),
+        (ATool::Lasso, 'Q'),
+        (ATool::Wand, 'W'),
+        (ATool::Grad, 'J'),
+        (ATool::Smudge, 'S'),
+        (ATool::Reduce, 'D'),
+        (ATool::Swap, 'R'),
+        (ATool::VPen, 'K'),
+    ];
     pub const ALL: [ATool; 16] = [
         ATool::Pose,
         ATool::Pen,
@@ -1293,18 +1312,37 @@ impl DotApp {
 
     // ---------- 도구 줄 ----------
 
-    pub(super) fn ap_tool_bar(&mut self, ui: &mut egui::Ui) {
-        for t in ATool::ALL {
-            if ui.selectable_label(self.an.tool == t, t.name()).clicked() {
-                if t != ATool::VPen {
-                    self.ap.vcur = None;
-                }
-                if !t.is_sel() {
-                    self.ap.flt = None;
-                }
-                self.an.tool = t;
-            }
+    fn ap_set_tool(&mut self, t: ATool) {
+        if t != ATool::VPen {
+            self.ap.vcur = None;
         }
+        if !t.is_sel() {
+            self.ap.flt = None;
+        }
+        self.an.tool = t;
+    }
+
+    /// 왼쪽 도구 상자(그리기 화면과 같은 모양) + 색 칸·스포이드·색 고르기
+    pub(super) fn ap_toolbox(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(4.0);
+        for row in ATool::ALL.chunks(2) {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for &t in row {
+                    let (icon, name) = t.name().split_once(' ').unwrap_or(("?", t.name()));
+                    let key = ATool::ALL_KEYS.iter().find(|(tt, _)| *tt == t).map_or(String::new(), |(_, k)| format!(" ({k})"));
+                    let b = egui::Button::new(egui::RichText::new(icon).size(16.0))
+                        .selected(self.an.tool == t)
+                        .min_size(Vec2::new(36.0, 30.0));
+                    if ui.add(b).on_hover_text(format!("{name}{key}")).clicked() {
+                        self.ap_set_tool(t);
+                    }
+                }
+            });
+        }
+        ui.add_space(8.0);
+        ui.separator();
+        self.color_box(ui);
     }
 
     /// 지금 도구 옵션(두 번째 줄)
