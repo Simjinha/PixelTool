@@ -115,47 +115,27 @@ impl ATool {
             ATool::VPen => Icon::VPen,
         }
     }
-    /// 단축키(웹과 같아요: b·e·p·i·n·k, 나머지는 그리기 화면 키)
-    pub fn of_key(k: Key) -> Option<Self> {
-        Some(match k {
-            Key::B => ATool::Pen,
-            Key::E => ATool::Erase,
-            Key::P => ATool::Pose,
-            Key::I => ATool::Pick,
-            Key::N => ATool::Shade,
-            Key::K => ATool::VPen,
-            Key::G => ATool::Fill,
-            Key::L => ATool::Line,
-            Key::U => ATool::Rect,
-            Key::M => ATool::Sel,
-            Key::Q => ATool::Lasso,
-            Key::W => ATool::Wand,
-            Key::J => ATool::Grad,
-            Key::S => ATool::Smudge,
-            Key::D => ATool::Reduce,
-            Key::R => ATool::Swap,
-            _ => return None,
+    /// 그리기 화면에서 같은 일을 하는 도구. 단축키를 같이 써요(자세 잡기는 애니메이션에만 있어요).
+    fn twin(self) -> Option<Tool> {
+        Some(match self {
+            ATool::Pose => return None,
+            ATool::Pen => Tool::Pencil,
+            ATool::Erase => Tool::Eraser,
+            ATool::Pick => Tool::Picker,
+            ATool::Fill => Tool::Fill,
+            ATool::Line => Tool::Line,
+            ATool::Rect => Tool::Rect,
+            ATool::Shade => Tool::Shade,
+            ATool::Sel => Tool::Select,
+            ATool::Lasso => Tool::Lasso,
+            ATool::Wand => Tool::Wand,
+            ATool::Grad => Tool::Grad,
+            ATool::Smudge => Tool::Smudge,
+            ATool::Reduce => Tool::Reduce,
+            ATool::Swap => Tool::Swap,
+            ATool::VPen => Tool::VPen,
         })
     }
-    /// 도구 상자 풍선 도움말에 보여 줄 단축키
-    pub const ALL_KEYS: [(ATool, char); 16] = [
-        (ATool::Pose, 'P'),
-        (ATool::Pen, 'B'),
-        (ATool::Erase, 'E'),
-        (ATool::Pick, 'I'),
-        (ATool::Fill, 'G'),
-        (ATool::Line, 'L'),
-        (ATool::Rect, 'U'),
-        (ATool::Shade, 'N'),
-        (ATool::Sel, 'M'),
-        (ATool::Lasso, 'Q'),
-        (ATool::Wand, 'W'),
-        (ATool::Grad, 'J'),
-        (ATool::Smudge, 'S'),
-        (ATool::Reduce, 'D'),
-        (ATool::Swap, 'R'),
-        (ATool::VPen, 'K'),
-    ];
     pub const ALL: [ATool; 16] = [
         ATool::Pose,
         ATool::Pen,
@@ -382,8 +362,11 @@ impl DotApp {
             return;
         }
         if l.is_vec() {
-            self.status = "벡터 레이어예요. 벡터 펜으로 고치거나 레이어를 '픽셀로 굽기'로 바꾸세요".into();
+            self.notice("벡터 레이어예요. 벡터 펜으로 고치거나 레이어를 '픽셀로 굽기'로 바꾸세요");
             return;
+        }
+        if !self.ap_in(x, y) && matches!(t, ATool::Pen | ATool::Erase | ATool::Fill | ATool::Shade) {
+            self.notice("가는 테두리 안쪽에만 그릴 수 있어요");
         }
         if let Some(f) = &self.ap.flt {
             if f.fi != fi || f.lid != l.id || f.sig != self.ap_sig(fi, &l) {
@@ -1351,7 +1334,7 @@ impl DotApp {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for &t in row {
-                    let key = ATool::ALL_KEYS.iter().find(|(tt, _)| *tt == t).map_or(String::new(), |(_, k)| format!(" ({k})"));
+                    let key = format!(" ({})", self.atool_key(t).name());
                     if icons::tool_button(ui, t.icon(), t.name(), self.an.tool == t).on_hover_text(format!("{}{key}", t.name())).clicked() {
                         self.ap_set_tool(t);
                     }
@@ -1477,6 +1460,18 @@ impl DotApp {
         });
     }
 
+    /// 애니메이션 도구의 단축키: 그리기 화면과 같은 키(바꾼 키도 따라가요). 자세 잡기는 V.
+    fn atool_key(&self, t: ATool) -> Key {
+        match t.twin() {
+            Some(d) => self.tool_key(d),
+            // 단축키 창에서 V 를 다른 도구에 줬으면 비어 있는 다른 키를 써요
+            None => [Key::V, Key::N, Key::F, Key::T, Key::Z]
+                .into_iter()
+                .find(|k| Tool::ALL.into_iter().all(|d| self.tool_key(d) != *k))
+                .unwrap_or(Key::V),
+        }
+    }
+
     /// 애니메이션 화면 단축키 중 그리기 도구 몫. 처리했으면 true
     pub(super) fn ap_key(&mut self, key: Key, m: &egui::Modifiers) -> bool {
         if self.an.tool == ATool::VPen && !m.command {
@@ -1521,7 +1516,7 @@ impl DotApp {
             return false;
         }
         if !m.alt && !m.shift {
-            if let Some(t) = ATool::of_key(key) {
+            if let Some(t) = ATool::ALL.into_iter().find(|t| self.atool_key(*t) == key) {
                 if t != ATool::VPen {
                     self.ap.vcur = None;
                 }

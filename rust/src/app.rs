@@ -317,6 +317,68 @@ pub struct DotApp {
     ss: space_ui::SpaceState,
     fx: fx_ui::FxState,
     last_autosave: f64,
+    /// 지금 그림의 자동 저장본이 디스크에 있는지
+    autosaved: bool,
+    /// 캔버스 위에 잠깐 띄우는 안내(왜 안 그려지는지 등)
+    notice: Option<(String, std::time::Instant)>,
+    /// 화면 배율(점 하나가 실제 몇 픽셀인지)과 아직 반영 못 한 작은 확대량
+    ppp: f32,
+    zoom_rest: f32,
+    /// 켠 뒤 창 크기를 화면에 맞췄는지
+    win_ready: bool,
+    /// 켜자마자 최대화되면 그 크기에 그림을 다시 맞춰요
+    win_grow: bool,
+    /// 마지막으로 붓을 뗀 칸(Shift+클릭 직선의 시작)
+    last_dot: Option<(i32, i32)>,
+    /// 방금 이미지를 불러왔으면 '이미지 변환'을 한 번 펼쳐요
+    open_conv: bool,
+}
+
+/// 창에서 누른 (Esc, Enter). 단추를 Tab 으로 골라 둔 상태의 Enter 는 그 단추 몫이에요.
+fn dialog_keys(ctx: &egui::Context) -> (bool, bool) {
+    let (esc, enter) = ctx.input(|i| (i.key_pressed(Key::Escape), i.key_pressed(Key::Enter)));
+    (esc, enter && (!ctx.egui_wants_keyboard_input() || ctx.text_edit_focused()))
+}
+
+/// 확장자가 ext 가 아니면 뒤에 붙여요('a v1.2' 처럼 점이 든 이름도 그대로)
+fn with_ext(p: PathBuf, ext: &str) -> PathBuf {
+    if p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)) {
+        return p;
+    }
+    let mut s = p.into_os_string();
+    s.push(".");
+    s.push(ext);
+    s.into()
+}
+
+const ZOOM_MIN: f32 = 0.05;
+const ZOOM_MAX: f32 = 64.0;
+
+/// 한 칸이 실제 화면에서 정수 픽셀이 되게 배율을 맞춰요(1픽셀보다 작으면 그대로).
+fn snap_zoom(z: f32, ppp: f32) -> f32 {
+    let p = (z * ppp).clamp(ZOOM_MIN, ZOOM_MAX * ppp);
+    if p >= 1.0 {
+        p.round() / ppp
+    } else {
+        p / ppp
+    }
+}
+
+/// 한 단계 확대·축소. 정수 픽셀에 걸려 제자리에 머물지 않아요.
+fn step_zoom(z: f32, ppp: f32, up: bool) -> f32 {
+    let p = z * ppp;
+    let n = if up {
+        if p >= 1.0 {
+            (p * 1.25).round().max(p.round() + 1.0)
+        } else {
+            (p * 1.25).min(1.0)
+        }
+    } else if p > 1.0 {
+        (p * 0.8).round().min(p.round() - 1.0).max(1.0)
+    } else {
+        p * 0.8
+    };
+    snap_zoom(n / ppp, ppp)
 }
 
 fn c32(p: Px) -> Color32 {
@@ -329,7 +391,9 @@ fn px_of(c: Color32) -> Px {
 
 impl DotApp {
     pub fn new(cc: &eframe::CreationContext<'_>, open: Option<PathBuf>) -> Self {
-        cc.egui_ctx.set_visuals(egui::Visuals::dark());
+        // Windows 가 밝은 테마여도 늘 어두운 화면으로(제목 줄도)
+        cc.egui_ctx.set_theme(egui::Theme::Dark);
+        cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(egui::SystemTheme::Dark));
         let mut app = Self {
             doc: Document::new(32, 32),
             path: None,
@@ -385,20 +449,19 @@ impl DotApp {
             ss: Default::default(),
             fx: Default::default(),
             last_autosave: 0.0,
+            autosaved: false,
+            notice: None,
+            ppp: cc.egui_ctx.pixels_per_point(),
+            zoom_rest: 1.0,
+            win_ready: false,
+            win_grow: false,
+            last_dot: None,
+            open_conv: false,
         };
         if let Some(p) = open {
             app.open_path(&p);
-        } else if let Some(p) = crate::prefs::autosave_path().filter(|p| p.exists()) {
-            // 지난번 작업을 이어서(웹처럼)
-            if let Ok((d, pal)) = Document::load_project(&p) {
-                if !pal.is_empty() {
-                    app.palette = pal;
-                }
-                let of = app.prefs.autosave_of.clone();
-                app.replace_doc(d, (!of.is_empty()).then(|| PathBuf::from(of)));
-                app.doc.dirty = true;
-                app.status = "지난번 작업을 이어서 열었어요".into();
-            }
+        } else {
+            app.resume_last();
         }
         app
     }
@@ -436,8 +499,11 @@ impl DotApp {
 
     // ---------- 파일 ----------
     fn replace_doc(&mut self, d: Document, path: Option<PathBuf>) {
+        self.autosave_clear();
         self.doc = d;
         self.path = path;
+        self.remember_file();
+        self.last_dot = None;
         self.drag = None;
         self.fit_next = true;
         self.used_dirty = true;
@@ -451,6 +517,9 @@ impl DotApp {
         if ext == PROJECT_EXT || ext == "json" {
             match Document::load_project(p) {
                 Ok((d, pal)) => {
+                    if !self.ok_to_leave() {
+                        return;
+                    }
                     self.status = format!("열었어요: {} ({}×{}, 레이어 {}개)", p.display(), d.w, d.h, d.layers.len());
                     if !pal.is_empty() {
                         self.palette = pal;
@@ -503,14 +572,20 @@ impl DotApp {
         self.doc.commit_floating();
         let path = match (&self.path, as_new) {
             (Some(p), false) => p.clone(),
-            _ => match rfd::FileDialog::new()
-                .add_filter("도트 공방 작업", &[PROJECT_EXT])
-                .set_file_name(format!("작업.{PROJECT_EXT}"))
-                .save_file()
-            {
-                Some(p) => p.with_extension(PROJECT_EXT),
-                None => return false,
-            },
+            (cur, _) => {
+                let mut f = rfd::FileDialog::new().add_filter("도트 공방 작업", &[PROJECT_EXT]);
+                let stem = cur.as_ref().and_then(|p| p.file_stem()).and_then(|s| s.to_str()).unwrap_or(match self.doc.source_name.as_str() {
+                    "" => "작업",
+                    n => n,
+                });
+                if let Some(d) = cur.as_ref().and_then(|p| p.parent()) {
+                    f = f.set_directory(d);
+                }
+                match f.set_file_name(format!("{stem}.{PROJECT_EXT}")).save_file() {
+                    Some(p) => with_ext(p, PROJECT_EXT),
+                    None => return false,
+                }
+            }
         };
         match self.doc.save_project(&path, &self.palette) {
             Ok(()) => {
@@ -518,10 +593,12 @@ impl DotApp {
                 self.add_recent(&path);
                 self.path = Some(path);
                 self.doc.dirty = false;
+                self.remember_file();
+                self.autosave_clear();
                 true
             }
             Err(e) => {
-                self.status = format!("저장하지 못했어요: {e}");
+                self.notice(format!("저장하지 못했어요: {e}"));
                 false
             }
         }
@@ -541,7 +618,7 @@ impl DotApp {
             format!("{stem}.png")
         };
         if let Some(p) = rfd::FileDialog::new().add_filter("PNG", &["png"]).set_file_name(name).save_file() {
-            let p = p.with_extension("png");
+            let p = with_ext(p, "png");
             self.doc.commit_floating();
             self.status = match self.doc.export_png(&p, scale) {
                 Ok(()) => format!("PNG로 내보냈어요: {} ({}×{})", p.display(), self.doc.w * scale, self.doc.h * scale),
@@ -790,17 +867,14 @@ impl DotApp {
         }
     }
 
-    fn fit(&mut self, avail: Vec2) {
-        let z = ((avail.x - 40.0) / self.doc.w as f32).min((avail.y - 40.0) / self.doc.h as f32);
-        self.zoom = z.clamp(0.05, 64.0);
-        if self.zoom >= 1.0 {
-            self.zoom = self.zoom.floor();
-        }
+    /// w×h 그림을 avail 에 다 보이게 맞춰요
+    fn fit(&mut self, avail: Vec2, w: usize, h: usize) {
+        let z = ((avail.x - 40.0) / w as f32).min((avail.y - 40.0) / h as f32) * self.ppp;
+        self.zoom = snap_zoom(if z >= 1.0 { z.floor() } else { z } / self.ppp, self.ppp);
         self.pan = Vec2::ZERO;
     }
 
-    fn zoom_at(&mut self, factor: f32, at: Pos2, center: Pos2) {
-        let nz = (self.zoom * factor).clamp(0.05, 64.0);
+    fn zoom_to(&mut self, nz: f32, at: Pos2, center: Pos2) {
         let f = nz / self.zoom;
         // 커서 아래 칸이 그대로 있게: (at - (center+pan)) 이 f 배가 돼요
         let rel = at - (center + self.pan);
@@ -808,12 +882,99 @@ impl DotApp {
         self.zoom = nz;
     }
 
+    /// 두 손가락 확대처럼 잘게 오는 배율. 정수 픽셀이 될 만큼 모이면 바꿔요.
+    fn zoom_at(&mut self, factor: f32, at: Pos2, center: Pos2) {
+        self.zoom_rest = (self.zoom_rest * factor).clamp(0.25, 4.0);
+        let nz = snap_zoom(self.zoom * self.zoom_rest, self.ppp);
+        if nz != self.zoom {
+            self.zoom_rest = (self.zoom * self.zoom_rest / nz).clamp(0.25, 4.0);
+            self.zoom_to(nz, at, center);
+        }
+    }
+
+    fn zoom_step(&mut self, up: bool, at: Pos2, center: Pos2) {
+        self.zoom_rest = 1.0;
+        self.zoom_to(step_zoom(self.zoom, self.ppp, up), at, center);
+    }
+
+    /// 화면 가운데를 두고 한 단계 확대·축소(단추·글쇠)
+    fn zoom_mid(&mut self, up: bool) {
+        self.zoom_step(up, Pos2::ZERO, Pos2::ZERO);
+    }
+
+    /// 실제 픽셀 경계에 맞춘 자리(칸 너비가 들쭉날쭉하지 않게)
+    fn px_snap(&self, p: Pos2) -> Pos2 {
+        Pos2::new((p.x * self.ppp).round() / self.ppp, (p.y * self.ppp).round() / self.ppp)
+    }
+
+    /// 상태 줄과 캔버스 위에 같이 보이는 안내
+    fn notice(&mut self, s: impl Into<String>) {
+        let s = s.into();
+        self.status = s.clone();
+        self.notice = Some((s, std::time::Instant::now()));
+    }
+
+    fn notice_ui(&mut self, ctx: &egui::Context) {
+        let Some((s, t)) = &self.notice else { return };
+        let left = 3.0 - t.elapsed().as_secs_f32();
+        if left <= 0.0 {
+            self.notice = None;
+            return;
+        }
+        egui::Area::new(egui::Id::unique("notice"))
+            .order(egui::Order::Tooltip)
+            .interactable(false)
+            .anchor(egui::Align2::CENTER_BOTTOM, Vec2::new(0.0, -56.0))
+            .show(ctx, |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| ui.add(egui::Label::new(egui::RichText::new(s).strong()).extend()));
+            });
+        ctx.request_repaint_after(std::time::Duration::from_secs_f32(left));
+    }
+
+    /// 켠 뒤 한 번: 창이 화면보다 크면 줄이고 최대화해요. 그다음부터는 크기를 기억해요.
+    fn window_size(&mut self, ctx: &egui::Context) {
+        let v = ctx.input(|i| i.viewport().clone());
+        let Some(inner) = v.inner_rect.map(|r| r.size()) else { return };
+        if !self.win_ready {
+            let Some(mon) = v.monitor_size.filter(|m| m.x > 1.0 && m.y > 1.0) else { return };
+            self.win_ready = true;
+            // 제목 줄과 작업 표시줄 자리를 빼요
+            let room = Vec2::new(mon.x - 16.0, mon.y - 90.0);
+            let want = Vec2::from(self.prefs.win_size);
+            let big = want.x > room.x || want.y > room.y;
+            if big {
+                let s = want.min(room * 0.92);
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(s));
+                self.prefs.win_size = s.into();
+            }
+            if big || self.prefs.win_max {
+                self.prefs.win_max = true;
+                self.win_grow = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+            }
+            return;
+        }
+        if v.minimized == Some(true) || v.fullscreen == Some(true) {
+            return;
+        }
+        if self.win_grow {
+            // 최대화가 끝날 때까지는 크기를 기억하지 않아요
+            self.win_grow = v.maximized != Some(true) && self.drag.is_none();
+            self.fit_next |= v.maximized == Some(true);
+            return;
+        }
+        self.prefs.win_max = v.maximized == Some(true);
+        if !self.prefs.win_max && inner.x >= 200.0 && inner.y >= 200.0 {
+            self.prefs.win_size = inner.into();
+        }
+    }
+
     fn canvas(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let avail = ui.available_rect_before_wrap();
         let resp = ui.allocate_rect(avail, Sense::click_and_drag());
         if self.fit_next {
-            self.fit(avail.size());
+            self.fit(avail.size(), self.doc.w, self.doc.h);
             self.fit_next = false;
         }
         self.ensure_texture(&ctx);
@@ -845,7 +1006,7 @@ impl DotApp {
                 if zdelta != 1.0 {
                     self.zoom_at(zdelta, p, center);
                 } else if scroll.y != 0.0 && !mods.shift {
-                    self.zoom_at(if scroll.y > 0.0 { 1.25 } else { 0.8 }, p, center);
+                    self.zoom_step(scroll.y > 0.0, p, center);
                 } else if scroll != Vec2::ZERO {
                     self.pan += Vec2::new(scroll.y + scroll.x, 0.0);
                 }
@@ -853,7 +1014,7 @@ impl DotApp {
         }
 
         let z = self.zoom;
-        let origin = center + self.pan - Vec2::new(w, h) * z / 2.0;
+        let origin = self.px_snap(center + self.pan - Vec2::new(w, h) * z / 2.0);
         let to_f = move |p: Pos2| -> [f64; 2] { [((p.x - origin.x) / z) as f64, ((p.y - origin.y) / z) as f64] };
         let to_cell = move |p: Pos2| -> (i32, i32) { (((p.x - origin.x) / z).floor() as i32, ((p.y - origin.y) / z).floor() as i32) };
         self.hover = hover_pos.filter(|_| resp.hovered() || self.drag.is_some()).map(to_cell);
@@ -874,9 +1035,9 @@ impl DotApp {
                 if self.fx.cmp.is_some() {
                     self.fx.cmp_drag = true;
                 } else if let Some(m) = self.fx_blocks() {
-                    self.status = m.into();
+                    self.notice(m);
                 } else if self.adj.is_some() || self.dz.is_some() {
-                    self.status = "열린 창을 닫으면 다시 그릴 수 있어요".into();
+                    self.notice("열린 창을 닫으면 다시 그릴 수 있어요");
                 } else if self.tool.is_vec() {
                     self.vec_press(to_f(at), sec, &mods);
                 } else {
@@ -907,7 +1068,7 @@ impl DotApp {
         // ----- 그리기 -----
         let z = self.zoom;
         let size = Vec2::new(w, h) * z;
-        let origin = center + self.pan - size / 2.0;
+        let origin = self.px_snap(center + self.pan - size / 2.0);
         let crect = Rect::from_min_size(origin, size);
         let cell_rect = move |x: i32, y: i32| Rect::from_min_size(origin + Vec2::new(x as f32, y as f32) * z, Vec2::splat(z));
         let painter = ui.painter_at(avail);
@@ -1051,7 +1212,14 @@ impl DotApp {
                         Color32::from_rgba_unmultiplied(p[0], p[1], p[2], 150)
                     }
                 };
-                let cells = if self.tool.is_brush() || self.tool == Tool::Line {
+                let cells = if let Some(a) = self.last_dot.filter(|_| mods.shift && self.tool.is_brush()) {
+                    let mut seen = HashSet::new();
+                    ops::line(a.0, a.1, hx, hy)
+                        .into_iter()
+                        .flat_map(|(x, y)| self.brush_cells(x, y))
+                        .filter(|c| c.0 >= vx0 && c.1 >= vy0 && c.0 < vx1 && c.1 < vy1 && seen.insert(*c))
+                        .collect()
+                } else if self.tool.is_brush() || self.tool == Tool::Line {
                     self.brush_cells(hx, hy)
                 } else {
                     self.mirrored(hx, hy)
@@ -1107,7 +1275,15 @@ impl DotApp {
             return;
         }
         if self.tool.edits_px() && self.doc.layer().is_vec() {
-            self.status = "벡터 레이어예요. 벡터 도구(P·Y·A·O)로 고치거나, 레이어의 '픽셀로 굽기'로 보통 레이어로 바꾸세요".into();
+            self.notice("벡터 레이어예요. 벡터 도구(P·Y·A·O)로 고치거나, 레이어의 '픽셀로 굽기'로 보통 레이어로 바꾸세요");
+            return;
+        }
+        if self.tool.edits_px() && !self.doc.active_visible() {
+            self.notice(format!("'{}' 레이어가 숨겨져 있어요. 눈 단추로 켜면 그릴 수 있어요", self.doc.layer().name));
+            return;
+        }
+        if self.tool == Tool::Eraser && self.doc.layer().alpha_lock {
+            self.notice("'빈칸 잠금'을 켠 레이어라 지울 수 없어요. 레이어에서 잠금을 끄세요");
             return;
         }
         let col = if sec { self.secondary } else { self.primary };
@@ -1115,11 +1291,19 @@ impl DotApp {
             Tool::Hand => self.drag = Some(Drag::Pan),
             Tool::Pencil | Tool::Eraser | Tool::Shade => {
                 self.doc.commit_floating();
-                self.doc.checkpoint(self.tool.name());
+                self.doc.begin_stroke(self.tool.name());
                 let color = if self.tool == Tool::Pencil { Some(col) } else { None };
                 let dir = if sec { 1 } else { -1 };
                 let mut seen = HashSet::new();
-                self.dab(x, y, color, dir, &mut seen);
+                // Shift + 클릭 = 마지막으로 뗀 칸에서 여기까지 직선
+                match self.last_dot.filter(|_| mods.shift) {
+                    Some(a) => {
+                        for (x, y) in ops::line(a.0, a.1, x, y) {
+                            self.dab(x, y, color, dir, &mut seen);
+                        }
+                    }
+                    None => self.dab(x, y, color, dir, &mut seen),
+                }
                 self.drag = Some(Drag::Paint {
                     last: cell,
                     color,
@@ -1221,6 +1405,10 @@ impl DotApp {
                         self.dab(x, y, color, dir, &mut seen);
                     }
                 }
+                if !down {
+                    self.doc.end_stroke();
+                    self.last_dot = Some(cell);
+                }
                 down.then_some(Drag::Paint {
                     last: cell,
                     color,
@@ -1233,12 +1421,13 @@ impl DotApp {
                     return Some(Drag::Shape { start, end: cell, color });
                 }
                 self.doc.commit_floating();
-                self.doc.checkpoint(self.tool.name());
+                self.doc.begin_stroke(self.tool.name());
                 for (x, y) in self.shape_cells(start, cell, mods.shift) {
                     if self.tool == Tool::Line || self.pattern.hit(x, y) {
                         self.doc.put(x, y, color);
                     }
                 }
+                self.doc.end_stroke();
                 None
             }
             Drag::SelRect {
@@ -1323,6 +1512,34 @@ impl DotApp {
     }
 
     // ---------- 단축키 ----------
+    /// 어느 화면에서나 같은 파일 단축키(Ctrl 을 누른 채). 처리했으면 true
+    fn file_key(&mut self, key: Key, mods: &egui::Modifiers) -> bool {
+        match key {
+            Key::S => {
+                self.save(mods.shift);
+            }
+            Key::O => self.file_open(),
+            Key::N => {
+                self.dialog = Dialog::New {
+                    w: self.doc.w,
+                    h: self.doc.h,
+                }
+            }
+            Key::E if mods.shift => self.quick_save(),
+            Key::E => self.dialog = Dialog::Export { scale: 1 },
+            _ => return false,
+        }
+        true
+    }
+
+    fn clear_sel(&mut self, label: &str) {
+        if self.doc.floating.is_none() && self.doc.sel.is_some() && self.doc.layer().alpha_lock {
+            self.notice("'빈칸 잠금'을 켠 레이어라 지울 수 없어요. 레이어에서 잠금을 끄세요");
+            return;
+        }
+        self.doc.clear_sel_area(label);
+    }
+
     fn shortcuts(&mut self, ctx: &egui::Context) {
         if ctx.egui_wants_keyboard_input() {
             return;
@@ -1360,7 +1577,7 @@ impl DotApp {
             if let Some(f) = self.doc.copy_sel() {
                 self.clip = Some(f);
                 if cut {
-                    self.doc.clear_sel_area("잘라내기");
+                    self.clear_sel("잘라내기");
                 }
                 self.status = if cut { "잘라냈어요" } else { "복사했어요" }.into();
             }
@@ -1380,18 +1597,6 @@ impl DotApp {
                     Key::Y => {
                         self.doc.redo();
                     }
-                    Key::S => {
-                        self.save(mods.shift);
-                    }
-                    Key::O => self.file_open(),
-                    Key::N => {
-                        self.dialog = Dialog::New {
-                            w: self.doc.w,
-                            h: self.doc.h,
-                        }
-                    }
-                    Key::E if mods.shift => self.quick_save(),
-                    Key::E => self.dialog = Dialog::Export { scale: 1 },
                     Key::A => self.doc.select_all(),
                     Key::D => self.doc.deselect(),
                     Key::I if mods.shift => self.doc.invert_sel(),
@@ -1404,11 +1609,13 @@ impl DotApp {
                     Key::X => {
                         if let Some(f) = self.doc.copy_sel() {
                             self.clip = Some(f);
-                            self.doc.clear_sel_area("잘라내기");
+                            self.clear_sel("잘라내기");
                         }
                     }
                     Key::V => self.paste(),
-                    _ => {}
+                    _ => {
+                        self.file_key(key, &mods);
+                    }
                 }
                 continue;
             }
@@ -1419,14 +1626,14 @@ impl DotApp {
             }
             match key {
                 Key::X => std::mem::swap(&mut self.primary, &mut self.secondary),
-                Key::Delete | Key::Backspace => self.doc.clear_sel_area("지우기"),
+                Key::Delete | Key::Backspace => self.clear_sel("지우기"),
                 Key::Escape if self.fx.cmp.is_some() => self.cmp_end(),
                 Key::Escape => self.doc.deselect(),
                 Key::Enter => self.doc.commit_floating(),
                 Key::OpenBracket => self.brush = (self.brush - 1).max(1),
                 Key::CloseBracket => self.brush = (self.brush + 1).min(32),
-                Key::Plus | Key::Equals => self.zoom = (self.zoom * 1.25).min(64.0),
-                Key::Minus => self.zoom = (self.zoom * 0.8).max(0.05),
+                Key::Plus | Key::Equals => self.zoom_mid(true),
+                Key::Minus => self.zoom_mid(false),
                 Key::Num0 => self.fit_next = true,
                 Key::Num3 if mods.shift => self.grid = !self.grid,
                 Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp | Key::ArrowDown
@@ -1496,28 +1703,38 @@ impl DotApp {
                 }
             });
             ui.menu_button("편집", |ui| {
-                if ui
-                    .add_enabled(!self.doc.undo.is_empty(), egui::Button::new("되돌리기  Ctrl+Z"))
-                    .clicked()
-                {
-                    self.doc.undo();
+                if ui.add_enabled(self.mode_can_undo(false), egui::Button::new("되돌리기  Ctrl+Z")).clicked() {
+                    self.mode_undo(false);
                 }
-                if ui
-                    .add_enabled(!self.doc.redo.is_empty(), egui::Button::new("다시 실행  Ctrl+Y"))
-                    .clicked()
-                {
-                    self.doc.redo();
+                if ui.add_enabled(self.mode_can_undo(true), egui::Button::new("다시 실행  Ctrl+Y")).clicked() {
+                    self.mode_undo(true);
                 }
                 ui.separator();
-                if ui.button("복사  Ctrl+C").clicked() {
-                    self.clip = self.doc.copy_sel();
+                // 복사·붙여넣기도 지금 화면의 선택에 써요
+                let draw = self.an.mode == anim_ui::Mode::Draw;
+                let anim = self.an.mode == anim_ui::Mode::Anim;
+                let has = (draw && (self.doc.sel.is_some() || self.doc.floating.is_some())) || (anim && self.ap.sel.is_some());
+                if ui.add_enabled(has, egui::Button::new("복사  Ctrl+C")).clicked() {
+                    if anim {
+                        self.ap_copy(false);
+                    } else {
+                        self.clip = self.doc.copy_sel();
+                    }
                 }
-                if ui.button("잘라내기  Ctrl+X").clicked() {
-                    self.clip = self.doc.copy_sel();
-                    self.doc.clear_sel_area("잘라내기");
+                if ui.add_enabled(has, egui::Button::new("잘라내기  Ctrl+X")).clicked() {
+                    if anim {
+                        self.ap_copy(true);
+                    } else {
+                        self.clip = self.doc.copy_sel();
+                        self.clear_sel("잘라내기");
+                    }
                 }
-                if ui.add_enabled(self.clip.is_some(), egui::Button::new("붙여넣기  Ctrl+V")).clicked() {
-                    self.paste();
+                if ui.add_enabled(self.clip.is_some() && (draw || anim), egui::Button::new("붙여넣기  Ctrl+V")).clicked() {
+                    if anim {
+                        self.ap_paste(false);
+                    } else {
+                        self.paste();
+                    }
                 }
             });
             ui.menu_button("선택", |ui| {
@@ -1532,7 +1749,7 @@ impl DotApp {
                 }
                 ui.separator();
                 if ui.button("지우기  Delete").clicked() {
-                    self.doc.clear_sel_area("지우기");
+                    self.clear_sel("지우기");
                 }
                 if ui.button("주색으로 채우기").clicked() {
                     self.doc.fill_sel(self.primary);
@@ -1603,7 +1820,7 @@ impl DotApp {
                     self.fit_next = true;
                 }
                 if ui.button("100%").clicked() {
-                    self.zoom = 1.0;
+                    self.zoom = 1.0 / self.ppp;
                     self.pan = Vec2::ZERO;
                 }
                 ui.separator();
@@ -1698,7 +1915,7 @@ impl DotApp {
                         self.doc.flip(false);
                     }
                     if ui.button("지우기").clicked() {
-                        self.doc.clear_sel_area("지우기");
+                        self.clear_sel("지우기");
                     }
                     if ui.button("주색으로 채우기").clicked() {
                         self.doc.fill_sel(self.primary);
@@ -1785,6 +2002,7 @@ impl DotApp {
     fn dialogs(&mut self, ctx: &egui::Context) {
         let mut close = false;
         let mut dialog = std::mem::replace(&mut self.dialog, Dialog::None);
+        let (mut esc, enter) = dialog_keys(ctx);
         match &mut dialog {
             Dialog::None => {}
             Dialog::New { w, h } => {
@@ -1803,8 +2021,8 @@ impl DotApp {
                         });
                         size_fields(ui, w, h);
                         ui.horizontal(|ui| {
-                            if ui.button("만들기").clicked() {
-                                if self.doc.dirty && !self.confirm_discard() {
+                            if ui.button("만들기").clicked() || enter {
+                                if !self.ok_to_leave() {
                                     return;
                                 }
                                 self.replace_doc(Document::new(*w, *h), None);
@@ -1844,7 +2062,7 @@ impl DotApp {
                             }
                         });
                         ui.horizontal(|ui| {
-                            if ui.button("바꾸기").clicked() {
+                            if ui.button("바꾸기").clicked() || enter {
                                 self.doc.resize_canvas(*w, *h, *ax, *ay);
                                 self.fit_next = true;
                                 close = true;
@@ -1881,7 +2099,7 @@ impl DotApp {
                             }
                         }
                         ui.horizontal(|ui| {
-                            if ui.button("바꾸기").clicked() {
+                            if ui.button("바꾸기").clicked() || enter {
                                 self.doc.scale_image(*w, *h);
                                 self.fit_next = true;
                                 close = true;
@@ -1906,7 +2124,7 @@ impl DotApp {
                         });
                         ui.label(format!("{}×{} 픽셀", self.doc.w * *scale, self.doc.h * *scale));
                         ui.horizontal(|ui| {
-                            if ui.button("저장할 곳 고르기…").clicked() {
+                            if ui.button("저장할 곳 고르기…").clicked() || enter {
                                 self.export_png(*scale);
                                 close = true;
                             }
@@ -1946,13 +2164,14 @@ impl DotApp {
                     ui.heading("저장하지 않은 그림이 있어요");
                     ui.label("끝내기 전에 저장할까요?");
                     ui.horizontal(|ui| {
-                        if ui.button("저장하고 끝내기").clicked() && self.save(false) {
+                        if (ui.button("저장하고 끝내기").clicked() || enter) && self.save(false) {
                             self.allow_close = true;
                             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                             close = true;
                         }
                         if ui.button("저장 안 하고 끝내기").clicked() {
                             self.allow_close = true;
+                            self.autosave_clear();
                             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                             close = true;
                         }
@@ -1963,8 +2182,13 @@ impl DotApp {
                 });
             }
             Dialog::View { o_vert, p } => close = self.view_dialog(ctx, o_vert, p),
-            Dialog::Keys { wait } => close = self.keys_dialog(ctx, wait),
+            Dialog::Keys { wait } => {
+                // 키를 기다리는 중의 Esc 는 기다리기만 그만둬요
+                esc &= wait.is_none();
+                close = self.keys_dialog(ctx, wait)
+            }
         }
+        close |= esc;
         self.adjust_window(ctx);
         self.dz_window(ctx);
         self.tidy_window(ctx);
@@ -1974,15 +2198,21 @@ impl DotApp {
         }
     }
 
-    fn confirm_discard(&self) -> bool {
-        matches!(
-            rfd::MessageDialog::new()
-                .set_title("도트 공방")
-                .set_description("저장하지 않은 그림이 있어요. 버리고 계속할까요?")
-                .set_buttons(rfd::MessageButtons::YesNo)
-                .show(),
-            rfd::MessageDialogResult::Yes
-        )
+    /// 지금 그림을 닫아도 되는지. 저장 안 한 것이 있으면 저장할지 물어요.
+    fn ok_to_leave(&mut self) -> bool {
+        if !self.doc.dirty {
+            return true;
+        }
+        let r = rfd::MessageDialog::new()
+            .set_title("도트 공방")
+            .set_description("저장하지 않은 그림이 있어요. 저장하고 계속할까요?\n'아니요'를 누르면 지금 그림을 버려요.")
+            .set_buttons(rfd::MessageButtons::YesNoCancel)
+            .show();
+        match r {
+            rfd::MessageDialogResult::Yes => self.save(false),
+            rfd::MessageDialogResult::No => true,
+            _ => false,
+        }
     }
 }
 
@@ -1999,6 +2229,13 @@ fn size_fields(ui: &mut egui::Ui, w: &mut usize, h: &mut usize) {
 impl eframe::App for DotApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        let ppp = ctx.pixels_per_point();
+        if ppp != self.ppp {
+            // 배율이 다른 화면으로 옮기면 실제 픽셀 크기를 지켜요
+            self.zoom = snap_zoom(self.zoom * self.ppp / ppp, ppp);
+            self.ppp = ppp;
+        }
+        self.window_size(&ctx);
 
         // 창 닫기: 저장 안 한 변경이 있으면 물어봐요
         if ctx.input(|i| i.viewport().close_requested()) && self.doc.dirty && !self.allow_close {
@@ -2085,29 +2322,33 @@ impl eframe::App for DotApp {
             ui.horizontal(|ui| {
                 ui.label(format!("{}×{}", self.doc.w, self.doc.h));
                 ui.separator();
-                match self.hover {
-                    Some((x, y)) if x >= 0 && y >= 0 && (x as usize) < self.doc.w && (y as usize) < self.doc.h => {
-                        ui.label(format!("칸 {x}, {y}"))
+                // 작업 공간은 배율과 자리를 위쪽 막대에서 따로 봐요
+                if self.an.mode != anim_ui::Mode::Space {
+                    let at = if self.an.mode == anim_ui::Mode::Anim { self.ap.hover } else { self.hover };
+                    match at {
+                        Some((x, y)) if x >= 0 && y >= 0 && (x as usize) < self.doc.w && (y as usize) < self.doc.h => {
+                            ui.label(format!("칸 {x}, {y}"))
+                        }
+                        _ => ui.label("칸 –"),
+                    };
+                    if let Some(s) = &self.doc.sel {
+                        ui.separator();
+                        ui.label(format!("선택 {}×{}", s.x1 - s.x0 + 1, s.y1 - s.y0 + 1));
                     }
-                    _ => ui.label("칸 –"),
-                };
-                if let Some(s) = &self.doc.sel {
                     ui.separator();
-                    ui.label(format!("선택 {}×{}", s.x1 - s.x0 + 1, s.y1 - s.y0 + 1));
+                    if ui.small_button("−").clicked() {
+                        self.zoom_mid(false);
+                    }
+                    ui.label(format!("{:.0}%", self.zoom * self.ppp * 100.0));
+                    if ui.small_button("+").clicked() {
+                        self.zoom_mid(true);
+                    }
+                    if ui.small_button("맞춤").clicked() {
+                        self.fit_next = true;
+                    }
+                    ui.checkbox(&mut self.grid, "격자");
+                    ui.separator();
                 }
-                ui.separator();
-                if ui.small_button("−").clicked() {
-                    self.zoom = (self.zoom * 0.8).max(0.05);
-                }
-                ui.label(format!("{:.0}%", self.zoom * 100.0));
-                if ui.small_button("+").clicked() {
-                    self.zoom = (self.zoom * 1.25).min(64.0);
-                }
-                if ui.small_button("맞춤").clicked() {
-                    self.fit_next = true;
-                }
-                ui.checkbox(&mut self.grid, "격자");
-                ui.separator();
                 ui.label(&self.status);
             });
         });
@@ -2148,6 +2389,7 @@ impl eframe::App for DotApp {
                 let has_src = self.doc.source.is_some();
                 egui::CollapsingHeader::new("이미지 변환")
                     .default_open(has_src)
+                    .open(std::mem::take(&mut self.open_conv).then_some(true))
                     .show(ui, |ui| self.convert_panel(ui));
                 egui::CollapsingHeader::new("색")
                     .default_open(true)
@@ -2182,5 +2424,38 @@ impl eframe::App for DotApp {
 
         self.color_window(&ctx);
         self.dialogs(&ctx);
+        self.notice_ui(&ctx);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // 창 크기를 기억해요
+        self.prefs.save();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zoom_is_whole_screen_pixels() {
+        for ppp in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            let mut z = 0.3 / ppp;
+            for up in [true, false] {
+                for _ in 0..40 {
+                    let n = step_zoom(z, ppp, up);
+                    let p = n * ppp;
+                    assert!(p < 1.0 || (p - p.round()).abs() < 1e-3, "{ppp} {p}");
+                    // 끝에 닿기 전에는 늘 움직여요
+                    assert!(n != z || p <= ZOOM_MIN * 1.01 || p >= ZOOM_MAX * ppp - 1.0, "{ppp} {p}");
+                    z = n;
+                }
+            }
+        }
+    }
+    #[test]
+    fn names_with_dots_keep_their_tail() {
+        assert_eq!(with_ext("a v1.2".into(), "dotpj"), PathBuf::from("a v1.2.dotpj"));
+        assert_eq!(with_ext("a.DOTPJ".into(), "dotpj"), PathBuf::from("a.DOTPJ"));
     }
 }

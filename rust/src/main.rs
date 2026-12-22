@@ -77,10 +77,26 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("도트 공방")
-            .with_inner_size([1280.0, 800.0])
+            .with_icon(icon())
+            .with_inner_size(prefs::Prefs::load().win_size)
             .with_min_inner_size([720.0, 480.0])
             .with_drag_and_drop(true),
         ..Default::default()
     };
     eframe::run_native("도트 공방", options, Box::new(move |cc| Ok(Box::new(app::DotApp::new(cc, open)))))
+}
+
+/// 창·작업 표시줄 아이콘(웹 판과 같은 그림)
+fn icon() -> egui::IconData {
+    eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")).expect("assets/icon.png")
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn icon_is_a_picture() {
+        let i = super::icon();
+        assert_eq!((i.width, i.height), (192, 192));
+        assert!(i.rgba.chunks(4).any(|p| p[3] > 0));
+    }
 }

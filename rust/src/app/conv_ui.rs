@@ -160,18 +160,19 @@ impl DotApp {
                     }
                 });
             });
-        if apply {
-            self.finish_import(imp);
-            close = true;
+        let (esc, enter) = dialog_keys(ctx);
+        close |= esc;
+        if apply || enter {
+            close = self.finish_import(imp);
         }
         close
     }
 
-    fn finish_import(&mut self, imp: &Import) {
+    fn finish_import(&mut self, imp: &Import) -> bool {
         match imp.dest {
             ImpDest::NewWork => {
-                if self.doc.dirty && !self.confirm_discard() {
-                    return;
+                if !self.ok_to_leave() {
+                    return false;
                 }
                 let mut d = Document::new(imp.w, imp.h);
                 d.layers.clear();
@@ -185,6 +186,9 @@ impl DotApp {
                 d.refresh_outline();
                 self.status = format!("불러왔어요: {} → {}×{}. {}", imp.name, imp.w, imp.h, conv_summary(&d.conv_info));
                 self.replace_doc(d, None);
+                // 아직 어디에도 저장하지 않은 그림이에요
+                self.doc.dirty = true;
+                self.open_conv = true;
             }
             ImpDest::ReplaceBase => {
                 self.doc.commit_floating();
@@ -208,6 +212,7 @@ impl DotApp {
                 self.status = format!("새 레이어로 넣었어요: {}", imp.name);
             }
         }
+        true
     }
 
     /// 오른쪽 패널 '이미지 변환'

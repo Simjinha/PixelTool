@@ -45,8 +45,8 @@ pub(super) struct SpaceState {
     scale: u32,
     t: f64,
     playing: bool,
-    undo: Vec<Snap>,
-    redo: Vec<Snap>,
+    pub(super) undo: Vec<Snap>,
+    pub(super) redo: Vec<Snap>,
     gen: u64,
     tex: HashMap<String, (TextureHandle, (u64, i64))>,
     thumbs: HashMap<String, (TextureHandle, (u64, i64))>,
@@ -440,10 +440,9 @@ impl DotApp {
                 match key {
                     Key::Z => self.space_undo(m.shift),
                     Key::Y => self.space_undo(true),
-                    Key::S => {
-                        self.save(m.shift);
+                    _ => {
+                        self.file_key(key, &m);
                     }
-                    _ => {}
                 }
                 continue;
             }

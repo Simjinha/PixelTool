@@ -88,10 +88,11 @@ pub struct Snapshot {
     source: Option<Arc<Src>>,
     groups: Vec<Group>,
     protect: std::collections::HashMap<usize, Px>,
+    sel: Option<Arc<Selection>>,
 }
 
 /// 선택 영역: 칸마다 골랐는지(자유 모양).
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct Selection {
     pub mask: Vec<bool>,
     pub x0: usize,
@@ -146,6 +147,10 @@ pub struct Document {
     pub redo: Vec<Snapshot>,
     pub sel: Option<Selection>,
     pub floating: Option<Floating>,
+    /// 떠 있는 조각에서 고른 칸(조각 크기만큼). 없으면 색 있는 칸을 고른 것으로 봐요.
+    float_mask: Option<Vec<bool>>,
+    /// 붓질 중이면 시작 전의 (다시 실행 기록, 바뀐 표시)
+    stroke: Option<(Vec<Snapshot>, bool)>,
     pub dirty: bool,
     /// 화면 텍스처를 통째로 다시 만들어야 하는지
     pub changed: bool,
@@ -230,6 +235,8 @@ impl Document {
             redo: vec![],
             sel: None,
             floating: None,
+            float_mask: None,
+            stroke: None,
             dirty: false,
             changed: true,
             region: None,
@@ -261,6 +268,13 @@ impl Document {
             source: self.source.clone(),
             groups: self.groups.clone(),
             protect: self.protect.clone(),
+            sel: self.sel.as_ref().map(|s| {
+                // 선택이 그대로면 바로 앞 기록과 같이 써요(큰 캔버스에서 메모리를 아껴요)
+                match self.undo.last().and_then(|u| u.sel.as_ref()) {
+                    Some(p) if **p == *s => p.clone(),
+                    _ => Arc::new(s.clone()),
+                }
+            }),
         }
     }
 
@@ -274,8 +288,10 @@ impl Document {
         self.groups = s.groups;
         self.protect = s.protect;
         self.merge_label = None;
-        self.sel = None;
+        self.sel = s.sel.map(|s| (*s).clone());
         self.floating = None;
+        self.float_mask = None;
+        self.stroke = None;
         self.changed = true;
         self.dirty = true;
         self.outline_dirty = true;
@@ -283,6 +299,7 @@ impl Document {
 
     /// 고치기 전에 불러요. 지금 상태를 되돌리기 기록에 남겨요.
     pub fn checkpoint(&mut self, label: &str) {
+        self.stroke = None;
         self.merge_label = None;
         self.outline_dirty = true;
         self.undo.push(self.snap(label));
@@ -292,6 +309,27 @@ impl Document {
         self.redo.clear();
         self.dirty = true;
         self.changed = true;
+    }
+
+    /// 붓질·도형을 시작할 때 checkpoint 대신 불러요. end_stroke 에서 바뀐 칸이 없으면 없던 일로 해요.
+    pub fn begin_stroke(&mut self, label: &str) {
+        let keep = (std::mem::take(&mut self.redo), self.dirty);
+        self.checkpoint(label);
+        self.stroke = Some(keep);
+    }
+
+    pub fn end_stroke(&mut self) {
+        let Some((redo, dirty)) = self.stroke.take() else { return };
+        let a = self.active;
+        let same = self
+            .undo
+            .last()
+            .is_some_and(|s| s.active == a && s.layers.get(a).is_some_and(|l| Arc::ptr_eq(&l.px, &self.layers[a].px) || l.px == self.layers[a].px));
+        if same {
+            self.undo.pop();
+            self.redo = redo;
+            self.dirty = dirty;
+        }
     }
 
     /// 막대를 끄는 동안처럼 이어지는 같은 동작은 되돌리기 한 번으로 묶어요.
@@ -495,6 +533,12 @@ impl Document {
         self.sel.as_ref().is_none_or(|s| s.mask[i])
     }
 
+    /// 고른 레이어가 화면에 보이는지(묶음을 숨긴 것도 봐요)
+    pub fn active_visible(&self) -> bool {
+        let l = self.layer();
+        l.visible && l.group.is_none_or(|g| self.groups.iter().find(|x| x.id == g).is_none_or(|x| x.visible))
+    }
+
     pub fn layer(&self) -> &Layer {
         &self.layers[self.active]
     }
@@ -518,7 +562,8 @@ impl Document {
         });
         let px = Arc::make_mut(&mut self.layers[self.active].px);
         if lock {
-            if px[i][3] == 0 {
+            // 빈칸 잠금: 모양은 그대로 두고 색만 바꿔요. 지우기도 막아요.
+            if px[i][3] == 0 || c[3] == 0 {
                 return;
             }
             px[i] = [c[0], c[1], c[2], px[i][3]];
@@ -967,6 +1012,8 @@ impl Document {
                 }
             }
         }
+        let mask = (0..fw * fh).map(|k| s.mask[(s.y0 + k / fw) * w + s.x0 + k % fw]).collect();
+        self.float_mask = Some(mask);
         self.floating = Some(Floating {
             w: fw,
             h: fh,
@@ -990,6 +1037,7 @@ impl Document {
 
     /// 떠 있는 조각을 바꿔 넣어요(돌리기·크기 등). 선택 영역도 따라가요.
     pub fn set_floating(&mut self, f: Floating) {
+        self.float_mask = None;
         self.sel_from_floating(&f);
         self.floating = Some(f);
         self.changed = true;
@@ -997,9 +1045,12 @@ impl Document {
 
     fn sel_from_floating(&mut self, f: &Floating) {
         let mut mask = vec![false; self.w * self.h];
+        // 고른 모양을 알면 빈 칸까지 그대로 따라가요
+        let shape = self.float_mask.as_ref().filter(|m| m.len() == f.px.len());
         for y in 0..f.h {
             for x in 0..f.w {
-                if f.px[y * f.w + x][3] != 0 {
+                let k = y * f.w + x;
+                if shape.map_or(f.px[k][3] != 0, |m| m[k]) {
                     if let Some(i) = self.idx(f.x + x as i32, f.y + y as i32) {
                         mask[i] = true;
                     }
@@ -1012,6 +1063,7 @@ impl Document {
     /// 떠 있는 조각을 고른 레이어에 내려놓아요.
     pub fn commit_floating(&mut self) {
         let Some(f) = self.floating.take() else { return };
+        self.float_mask = None;
         let w = self.w;
         let (cw, ch) = (self.w as i32, self.h as i32);
         let px = self.active_px();
@@ -1025,6 +1077,15 @@ impl Document {
             }
         }
         self.changed = true;
+    }
+
+    /// 떠 있는 조각을 내려놓은 모습으로 f 를 부르고 다시 띄워요.
+    pub fn with_floating_down<R>(&mut self, f: impl FnOnce(&Self) -> R) -> R {
+        let keep = (self.layers.clone(), self.floating.clone(), self.float_mask.clone(), self.changed);
+        self.commit_floating();
+        let r = f(self);
+        (self.layers, self.floating, self.float_mask, self.changed) = keep;
+        r
     }
 
     pub fn copy_sel(&self) -> Option<Floating> {
@@ -1054,6 +1115,7 @@ impl Document {
     pub fn paste(&mut self, f: Floating) {
         self.commit_floating();
         self.checkpoint("붙여넣기");
+        self.float_mask = None;
         self.floating = Some(f.clone());
         self.sel_from_floating(&f);
         self.changed = true;
@@ -1061,11 +1123,12 @@ impl Document {
 
     pub fn clear_sel_area(&mut self, label: &str) {
         if self.floating.take().is_some() {
+            self.float_mask = None;
             self.changed = true;
             self.sel = None;
             return;
         }
-        if self.sel.is_none() {
+        if self.sel.is_none() || self.layer().alpha_lock {
             return;
         }
         self.checkpoint(label);
@@ -1082,10 +1145,13 @@ impl Document {
         self.commit_floating();
         let Some(s) = self.sel.clone() else { return };
         self.checkpoint("선택 영역 채우기");
+        let lock = self.layer().alpha_lock;
         let px = self.active_px();
         for (i, m) in s.mask.iter().enumerate() {
-            if *m {
+            if *m && !lock {
                 px[i] = c;
+            } else if *m && px[i][3] != 0 && c[3] != 0 {
+                px[i] = [c[0], c[1], c[2], px[i][3]];
             }
         }
     }
@@ -1331,6 +1397,9 @@ pub struct ProjectFile {
     space: crate::space::Space,
     #[serde(default)]
     qs_ver: u32,
+    /// 자동 저장본에만: 어느 작업 파일의 것인지(저장한 적 없으면 빈칸)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    autosave_of: Option<String>,
 }
 
 impl ProjectFile {
@@ -1400,6 +1469,7 @@ impl Document {
             versions: self.versions.clone(),
             space: self.space.clone(),
             qs_ver: self.qs_ver,
+            autosave_of: None,
         }
     }
 
@@ -1481,7 +1551,23 @@ impl Document {
 
     pub fn save_project(&self, path: &std::path::Path, palette: &[Px]) -> Result<(), String> {
         let s = serde_json::to_string(&self.to_project(palette)).map_err(|e| e.to_string())?;
-        std::fs::write(path, s).map_err(|e| e.to_string())
+        crate::prefs::write_safe(path, s.as_bytes()).map_err(|e| e.to_string())
+    }
+
+    pub fn save_autosave(&self, path: &std::path::Path, palette: &[Px], of: &str) -> Result<(), String> {
+        let mut p = self.to_project(palette);
+        p.autosave_of = Some(of.into());
+        let s = serde_json::to_string(&p).map_err(|e| e.to_string())?;
+        crate::prefs::write_safe(path, s.as_bytes()).map_err(|e| e.to_string())
+    }
+
+    /// 자동 저장본이 어느 작업 파일의 것인지(옛 판이 남긴 것에는 없어요)
+    pub fn autosave_of(path: &std::path::Path) -> Option<String> {
+        #[derive(Deserialize)]
+        struct Of {
+            autosave_of: Option<String>,
+        }
+        serde_json::from_str::<Of>(&std::fs::read_to_string(path).ok()?).ok()?.autosave_of
     }
 
     pub fn load_project(path: &std::path::Path) -> Result<(Self, Vec<Px>), String> {
@@ -1620,6 +1706,73 @@ pub fn detect_upscale(w: usize, h: usize, px: &[Px]) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    const RED: Px = [255, 0, 0, 255];
+
+    #[test]
+    fn autosave_remembers_its_file() {
+        let p = std::env::temp_dir().join(format!("dot-gongbang-of-{}.dotpj", std::process::id()));
+        let d = Document::new(2, 2);
+        d.save_autosave(&p, &[], "C:\\그림.dotpj").unwrap();
+        assert_eq!(Document::autosave_of(&p).as_deref(), Some("C:\\그림.dotpj"));
+        assert!(Document::load_project(&p).is_ok());
+        d.save_project(&p, &[]).unwrap();
+        assert_eq!(Document::autosave_of(&p), None);
+        std::fs::remove_file(p).unwrap();
+    }
+    #[test]
+    fn empty_stroke_leaves_no_history() {
+        let mut d = Document::new(4, 4);
+        d.checkpoint("칠");
+        d.put(1, 1, RED);
+        d.undo();
+        d.dirty = false;
+        d.begin_stroke("연필");
+        d.put(-3, 9, RED);
+        d.end_stroke();
+        assert!(d.undo.is_empty() && !d.dirty);
+        assert_eq!(d.redo.len(), 1);
+        d.begin_stroke("연필");
+        d.put(0, 0, RED);
+        d.end_stroke();
+        assert_eq!(d.undo.len(), 1);
+        assert!(d.dirty && d.redo.is_empty());
+    }
+    #[test]
+    fn alpha_lock_keeps_shape() {
+        let mut d = Document::new(2, 1);
+        d.put(0, 0, RED);
+        d.layers[0].alpha_lock = true;
+        d.put(0, 0, CLEAR);
+        assert_eq!(d.get(0, 0), RED);
+        d.select_all();
+        d.clear_sel_area("지우기");
+        assert_eq!(d.get(0, 0), RED);
+        assert!(d.undo.is_empty());
+        d.fill_sel([0, 0, 255, 255]);
+        assert_eq!(d.get(0, 0), [0, 0, 255, 255]);
+        assert_eq!(d.get(1, 0), CLEAR);
+    }
+    #[test]
+    fn moved_selection_keeps_hollow_and_undo_restores_it() {
+        let mut d = Document::new(8, 8);
+        for i in 0..3 {
+            for (x, y) in [(i, 0), (i, 2), (0, i), (2, i)] {
+                d.put(x, y, RED);
+            }
+        }
+        d.sel = Selection::rect(8, 8, 0, 0, 2, 2);
+        assert!(d.lift());
+        d.move_floating(3, 1);
+        assert!(d.sel.as_ref().unwrap().mask[2 * 8 + 4]);
+        d.commit_floating();
+        assert!(d.sel.as_ref().unwrap().mask[2 * 8 + 4]);
+        assert!(d.undo());
+        let s = d.sel.as_ref().unwrap();
+        assert_eq!((s.x0, s.y0, s.x1, s.y1), (0, 0, 2, 2));
+        assert_eq!(d.get(0, 0), RED);
+        assert!(d.redo());
+        assert_eq!(d.sel.as_ref().unwrap().x0, 3);
+    }
     #[test]
     fn undo_redo_roundtrip() {
         let mut d = Document::new(4, 4);
