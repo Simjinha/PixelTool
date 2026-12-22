@@ -13,6 +13,7 @@ mod apaint_ui;
 mod color_ui;
 mod conv_ui;
 mod layer_ui;
+mod link_ui;
 mod fx_ui;
 mod icons;
 mod tools_ui;
@@ -316,6 +317,7 @@ pub struct DotApp {
     vt: vec_ui::VecState,
     ss: space_ui::SpaceState,
     fx: fx_ui::FxState,
+    link: link_ui::LinkState,
     last_autosave: f64,
     /// 지금 그림의 자동 저장본이 디스크에 있는지
     autosaved: bool,
@@ -448,6 +450,7 @@ impl DotApp {
             vt: Default::default(),
             ss: Default::default(),
             fx: Default::default(),
+            link: Default::default(),
             last_autosave: 0.0,
             autosaved: false,
             notice: None,
@@ -463,6 +466,7 @@ impl DotApp {
         } else {
             app.resume_last();
         }
+        app.link_resume(&cc.egui_ctx);
         app
     }
 
@@ -1834,6 +1838,7 @@ impl DotApp {
                     self.dialog = Dialog::Keys { wait: None };
                 }
             });
+            self.link_button(ui);
         });
     }
 
@@ -2227,6 +2232,11 @@ fn size_fields(ui: &mut egui::Ui, w: &mut usize, h: &mut usize) {
 }
 
 impl eframe::App for DotApp {
+    /// 창이 최소화돼 있어도 불려요
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.link_tick(ctx);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let ppp = ctx.pixels_per_point();
@@ -2423,6 +2433,7 @@ impl eframe::App for DotApp {
         });
 
         self.color_window(&ctx);
+        self.link_window(&ctx);
         self.dialogs(&ctx);
         self.notice_ui(&ctx);
     }

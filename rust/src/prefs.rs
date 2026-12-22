@@ -96,6 +96,8 @@ pub struct Prefs {
     pub win_max: bool,
     /// 마지막에 쓰던 작업 파일(켤 때 이어서 열어요. 새 그림이면 빈칸)
     pub last_file: String,
+    /// Claude 연동을 켜 두었는지
+    pub link_on: bool,
 }
 
 impl Default for Prefs {
@@ -140,6 +142,7 @@ impl Default for Prefs {
             win_size: [1280.0, 800.0],
             win_max: false,
             last_file: String::new(),
+            link_on: false,
         }
     }
 }
@@ -152,9 +155,14 @@ fn path() -> Option<PathBuf> {
     Some(base.join("dot-gongbang").join("settings.json"))
 }
 
+/// 설정 폴더의 다른 파일
+pub fn config_file(name: &str) -> Option<PathBuf> {
+    path().map(|p| p.with_file_name(name))
+}
+
 /// 자동 저장 작업 파일
 pub fn autosave_path() -> Option<PathBuf> {
-    path().map(|p| p.with_file_name("autosave.dotpj"))
+    config_file("autosave.dotpj")
 }
 
 /// 옆에 다 쓴 다음 바꿔치기해요. 쓰다가 꺼져도 원래 파일은 그대로예요.
