@@ -359,10 +359,9 @@ impl DotApp {
                     Key::Z if mods.shift => self.mode_undo(true),
                     Key::Z => self.mode_undo(false),
                     Key::Y => self.mode_undo(true),
-                    Key::S => {
-                        self.save(mods.shift);
+                    _ => {
+                        self.file_key(key, &mods);
                     }
-                    _ => {}
                 }
                 continue;
             }
@@ -388,13 +387,31 @@ impl DotApp {
         }
     }
 
-    fn mode_undo(&mut self, redo: bool) {
-        if self.an.mode == Mode::Anim {
-            self.undo_a(redo);
-        } else {
+    /// 지금 화면의 되돌리기·다시 실행(단축키와 편집 메뉴가 같이 써요)
+    pub(super) fn mode_undo(&mut self, redo: bool) {
+        match self.an.mode {
+            Mode::Draw if redo => {
+                self.doc.redo();
+            }
+            Mode::Draw => {
+                self.doc.undo();
+            }
             // 골격 화면: 경계선 되돌리기는 동작 기록과 같이 써요
-            self.undo_a(redo);
+            Mode::Rig | Mode::Anim => self.undo_a(redo),
+            Mode::Space => self.space_undo(redo),
         }
+    }
+
+    pub(super) fn mode_can_undo(&self, redo: bool) -> bool {
+        let empty = match (self.an.mode, redo) {
+            (Mode::Draw, false) => self.doc.undo.is_empty(),
+            (Mode::Draw, true) => self.doc.redo.is_empty(),
+            (Mode::Rig | Mode::Anim, false) => self.an.undo.is_empty(),
+            (Mode::Rig | Mode::Anim, true) => self.an.redo.is_empty(),
+            (Mode::Space, false) => self.ss.undo.is_empty(),
+            (Mode::Space, true) => self.ss.redo.is_empty(),
+        };
+        !empty
     }
 
     fn step_frame(&mut self, d: i32) {
@@ -665,12 +682,7 @@ impl DotApp {
             (self.doc.w, self.doc.h)
         };
         if self.fit_next {
-            let z = ((avail.width() - 40.0) / vw as f32).min((avail.height() - 40.0) / vh as f32);
-            self.zoom = z.clamp(0.05, 64.0);
-            if self.zoom >= 1.0 {
-                self.zoom = self.zoom.floor();
-            }
-            self.pan = Vec2::ZERO;
+            self.fit(avail.size(), vw, vh);
             self.fit_next = false;
         }
         let center = avail.center();
@@ -691,13 +703,19 @@ impl DotApp {
             if zdelta != 1.0 {
                 self.zoom_at(zdelta, p, center);
             } else if scroll.y != 0.0 {
-                self.zoom_at(if scroll.y > 0.0 { 1.25 } else { 0.8 }, p, center);
+                self.zoom_step(scroll.y > 0.0, p, center);
             }
         }
         let z = self.zoom;
         let size = Vec2::new(vw as f32, vh as f32) * z;
-        let origin = center + self.pan - size / 2.0;
+        let origin = self.px_snap(center + self.pan - size / 2.0);
         let to_f = move |p: Pos2| ((p.x - origin.x) / z, (p.y - origin.y) / z);
+        if self.an.mode == Mode::Rig {
+            self.hover = hover_pos.map(|p| {
+                let (x, y) = to_f(p);
+                (x.floor() as i32, y.floor() as i32)
+            });
+        }
         // 입력
         let press = press_at.or(pointer.press_origin());
         let amods = ctx.input(|i| i.modifiers);
@@ -740,6 +758,9 @@ impl DotApp {
                     let (_, _, x, y) = self.ap_pt(fx as f64, fy as f64);
                     self.ap.hover = hover_pos.map(|_| (x, y));
                 }
+                if hover_pos.is_none() {
+                    self.ap.hover = None;
+                }
             } else if self.ap.drag.is_some() && !pointer.any_down() {
                 self.ap_up();
             }
@@ -752,7 +773,7 @@ impl DotApp {
         }
         // 그리기
         let z = self.zoom;
-        let origin = center + self.pan - Vec2::new(vw as f32, vh as f32) * z / 2.0;
+        let origin = self.px_snap(center + self.pan - Vec2::new(vw as f32, vh as f32) * z / 2.0);
         let crect = Rect::from_min_size(origin, Vec2::new(vw as f32, vh as f32) * z);
         let painter = ui.painter_at(avail);
         painter.rect_filled(avail, 0.0, Color32::from_gray(38));

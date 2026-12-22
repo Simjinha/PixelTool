@@ -675,9 +675,7 @@ impl DotApp {
                 self.prefs.save();
             }
             if let Some(p) = open {
-                if self.confirm_discard() {
-                    self.open_path(&p);
-                }
+                self.open_path(&p);
             }
         });
     }
@@ -685,14 +683,68 @@ impl DotApp {
     /// 1분마다(바뀐 게 있으면) 자동 저장 파일에 남겨요. 다음에 그냥 열면 이어서 해요.
     pub(super) fn autosave_tick(&mut self) {
         let t = now();
-        if !self.doc.dirty || t - self.last_autosave < 60.0 {
+        if !self.doc.dirty || self.allow_close || t - self.last_autosave < 60.0 {
             return;
         }
         self.last_autosave = t;
         if let Some(p) = crate::prefs::autosave_path() {
             let _ = std::fs::create_dir_all(p.parent().unwrap());
-            let _ = self.doc.save_project(&p, &self.palette);
-            self.prefs.autosave_of = self.path.as_ref().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+            // 떠 있는 조각도 빠지지 않게 잠깐 내려놓은 모습으로 남겨요
+            let of = self.path.as_ref().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+            let r = self.doc.with_floating_down(|d| d.save_autosave(&p, &self.palette, &of));
+            if let Err(e) = r {
+                self.status = format!("자동 저장을 못 했어요: {e}");
+                return;
+            }
+            self.autosaved = true;
+        }
+    }
+
+    /// 저장했거나 버린 그림의 자동 저장본을 치워요. 다른 창이 남긴 것은 건드리지 않아요.
+    pub(super) fn autosave_clear(&mut self) {
+        if !std::mem::take(&mut self.autosaved) {
+            return;
+        }
+        if let Some(p) = crate::prefs::autosave_path() {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+
+    /// 켤 때: 저장 못 한 작업이 있으면 그것을, 없으면 마지막 작업 파일을 열어요.
+    pub(super) fn resume_last(&mut self) {
+        if let Some(p) = crate::prefs::autosave_path().filter(|p| p.exists()) {
+            // 창을 두 개 켜도 섞이지 않게 자동 저장본 안에 적힌 이름을 먼저 봐요
+            let of = Document::autosave_of(&p).unwrap_or_else(|| self.prefs.autosave_of.clone());
+            if crate::prefs::autosave_is_newer(&p, &of) {
+                if let Ok((d, pal)) = Document::load_project(&p) {
+                    if !pal.is_empty() {
+                        self.palette = pal;
+                    }
+                    self.replace_doc(d, (!of.is_empty()).then(|| PathBuf::from(of)));
+                    self.doc.dirty = true;
+                    self.autosaved = true;
+                    self.status = "저장하지 않은 지난번 작업을 이어서 열었어요".into();
+                    return;
+                }
+            } else {
+                // 작업 파일이 더 새것이면 옛 자동 저장본은 쓸모없어요
+                let _ = std::fs::remove_file(&p);
+                if self.prefs.last_file.is_empty() {
+                    self.prefs.last_file = of;
+                }
+            }
+        }
+        let last = PathBuf::from(&self.prefs.last_file);
+        if last.is_file() {
+            self.open_path(&last);
+        }
+    }
+
+    /// 다음에 켤 때 이어서 열 작업 파일을 적어 둬요
+    pub(super) fn remember_file(&mut self) {
+        let s = self.path.as_ref().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+        if s != self.prefs.last_file {
+            self.prefs.last_file = s;
             self.prefs.save();
         }
     }
