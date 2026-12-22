@@ -7,8 +7,11 @@ mod app;
 mod color;
 mod convert;
 mod doc;
+mod draw;
 mod edit;
 mod layers;
+mod link;
+mod mcp;
 mod ops;
 mod prefs;
 mod space;
@@ -33,6 +36,12 @@ fn main() -> eframe::Result {
         }
         image::save_buffer(&args[5], &raw, w as u32, h as u32, image::ExtendedColorType::Rgba8).unwrap();
         println!("{info:?}");
+        return Ok(());
+    }
+    // Claude 데스크톱이 실행하는 연결 다리: dot-gongbang --mcp link.json
+    if args.get(1).map(|s| s.as_str()) == Some("--mcp") {
+        let link = args.get(2).map(std::path::PathBuf::from).or_else(|| prefs::config_file("link.json"));
+        mcp::run(&link.expect("link.json"));
         return Ok(());
     }
     // 웹과 비교용: dot-gongbang --anim 그림.png '장 JSON' 결과.rgba
