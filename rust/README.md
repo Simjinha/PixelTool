@@ -79,4 +79,5 @@ Windows에서는 [Rust 설치](https://rustup.rs) 후 위 명령을 그대로 �
 - `src/space.rs` — 작업 공간(보드·슬라이스·타일)
 - `src/prefs.rs` — 설정 저장
 - `src/app/*.rs` — 화면 부분별(변환·레이어·색·도구·애니메이션·애니메이션 그리기(`apaint_ui.rs`)·벡터·다듬기·작업 공간)
+- `src/app/icons.rs` — 도구·버튼 아이콘(글꼴 문자가 아니라 24칸 격자에 직접 그려요)
 - `tests/parity/` — 웹 JS와 결과 비교 스크립트(node)

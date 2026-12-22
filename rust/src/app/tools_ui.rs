@@ -129,7 +129,10 @@ impl DotApp {
                 ui.weak("바꿀 도구의 키를 누른 뒤 알파벳 키를 눌러요. 이미 쓰는 키면 서로 바꿔요.");
                 egui::Grid::new("keys").striped(true).show(ui, |ui| {
                     for t in Tool::ALL {
-                        ui.label(format!("{} {}", t.icon(), t.name()));
+                        ui.horizontal(|ui| {
+                            icons::show(ui, t.icon());
+                            ui.label(t.name());
+                        });
                         let txt = if *wait == Some(t) {
                             "키를 누르세요…".to_string()
                         } else {
@@ -687,7 +690,7 @@ impl DotApp {
                     }
                     self.status = format!("저장한 선택 {}을 불러왔어요", i + 1);
                 }
-                if ui.small_button("✕").clicked() {
+                if ui.small_button(ic(Icon::Close)).clicked() {
                     del = Some(i);
                 }
             });

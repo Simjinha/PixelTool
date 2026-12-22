@@ -387,28 +387,28 @@ impl DotApp {
 
     pub(super) fn space_bar(&mut self, ui: &mut egui::Ui) {
         ui.separator();
-        for (t, n, k) in [
-            (STool::Move, "✥ 옮기기", "V"),
-            (STool::Hand, "✋ 손", "H"),
-            (STool::Slice, "▭ 슬라이스", "K"),
-            (STool::Tile, "▦ 타일 만들기", "T"),
-            (STool::Draw, "✏ 그리기", "B"),
-            (STool::Erase, "⌫ 지우개", "E"),
-            (STool::Pick, "⊙ 스포이드", "I"),
+        for (t, i, n, k) in [
+            (STool::Move, Icon::Move, "옮기기", "V"),
+            (STool::Hand, Icon::Hand, "손", "H"),
+            (STool::Slice, Icon::Slice, "슬라이스", "K"),
+            (STool::Tile, Icon::Tile, "타일 만들기", "T"),
+            (STool::Draw, Icon::Pencil, "그리기", "B"),
+            (STool::Erase, Icon::Eraser, "지우개", "E"),
+            (STool::Pick, Icon::Picker, "스포이드", "I"),
         ] {
-            ui.selectable_value(&mut self.ss.tool, t, n).on_hover_text(k);
+            ui.selectable_value(&mut self.ss.tool, t, (ic(i), n)).on_hover_text(k);
         }
         ui.separator();
-        if ui.button(if self.ss.playing { "❚❚ 멈춤" } else { "▶ 재생" }).clicked() {
+        if ui.button(if self.ss.playing { (ic(Icon::Pause), "멈춤") } else { (ic(Icon::Play), "재생") }).clicked() {
             self.ss.playing = !self.ss.playing;
         }
         if ui.button("전체 보기").clicked() {
             self.ss_fit_all();
         }
-        if ui.add_enabled(!self.ss.undo.is_empty(), egui::Button::new("↶")).on_hover_text("되돌리기 Ctrl+Z").clicked() {
+        if ui.add_enabled(!self.ss.undo.is_empty(), egui::Button::new(ic(Icon::Undo))).on_hover_text("되돌리기 Ctrl+Z").clicked() {
             self.space_undo(false);
         }
-        if ui.add_enabled(!self.ss.redo.is_empty(), egui::Button::new("↷")).on_hover_text("다시 하기 Ctrl+Y").clicked() {
+        if ui.add_enabled(!self.ss.redo.is_empty(), egui::Button::new(ic(Icon::Redo))).on_hover_text("다시 하기 Ctrl+Y").clicked() {
             self.space_undo(true);
         }
         ui.label(format!("{:.0}%", self.doc.space.cam.z * 100.0));

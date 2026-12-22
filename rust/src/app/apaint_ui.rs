@@ -77,22 +77,42 @@ impl ATool {
     }
     pub fn name(self) -> &'static str {
         match self {
-            ATool::Pose => "✋ 자세",
-            ATool::Pen => "✏ 연필",
-            ATool::Erase => "⌫ 지우개",
-            ATool::Pick => "⊙ 스포이드",
-            ATool::Fill => "▧ 채우기",
-            ATool::Line => "╱ 직선",
-            ATool::Rect => "▭ 사각형",
-            ATool::Shade => "◐ 명암 붓",
-            ATool::Sel => "⬚ 사각 선택",
-            ATool::Lasso => "➰ 올가미",
-            ATool::Wand => "✨ 마술봉",
-            ATool::Grad => "◧ 그라데이션",
-            ATool::Smudge => "≈ 문지르기",
-            ATool::Reduce => "⊖ 색 줄이기",
-            ATool::Swap => "⇄ 색 바꾸기",
-            ATool::VPen => "✒ 벡터 펜",
+            ATool::Pose => "자세",
+            ATool::Pen => "연필",
+            ATool::Erase => "지우개",
+            ATool::Pick => "스포이드",
+            ATool::Fill => "채우기",
+            ATool::Line => "직선",
+            ATool::Rect => "사각형",
+            ATool::Shade => "명암 붓",
+            ATool::Sel => "사각 선택",
+            ATool::Lasso => "올가미",
+            ATool::Wand => "마술봉",
+            ATool::Grad => "그라데이션",
+            ATool::Smudge => "문지르기",
+            ATool::Reduce => "색 줄이기",
+            ATool::Swap => "색 바꾸기",
+            ATool::VPen => "벡터 펜",
+        }
+    }
+    fn icon(self) -> Icon {
+        match self {
+            ATool::Pose => Icon::Pose,
+            ATool::Pen => Icon::Pencil,
+            ATool::Erase => Icon::Eraser,
+            ATool::Pick => Icon::Picker,
+            ATool::Fill => Icon::Fill,
+            ATool::Line => Icon::Line,
+            ATool::Rect => Icon::Rect,
+            ATool::Shade => Icon::Shade,
+            ATool::Sel => Icon::Select,
+            ATool::Lasso => Icon::Lasso,
+            ATool::Wand => Icon::Wand,
+            ATool::Grad => Icon::Grad,
+            ATool::Smudge => Icon::Smudge,
+            ATool::Reduce => Icon::Reduce,
+            ATool::Swap => Icon::Recolor,
+            ATool::VPen => Icon::VPen,
         }
     }
     /// 단축키(웹과 같아요: b·e·p·i·n·k, 나머지는 그리기 화면 키)
@@ -1331,12 +1351,8 @@ impl DotApp {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for &t in row {
-                    let (icon, name) = t.name().split_once(' ').unwrap_or(("?", t.name()));
                     let key = ATool::ALL_KEYS.iter().find(|(tt, _)| *tt == t).map_or(String::new(), |(_, k)| format!(" ({k})"));
-                    let b = egui::Button::new(egui::RichText::new(icon).size(16.0))
-                        .selected(self.an.tool == t)
-                        .min_size(Vec2::new(36.0, 30.0));
-                    if ui.add(b).on_hover_text(format!("{name}{key}")).clicked() {
+                    if icons::tool_button(ui, t.icon(), t.name(), self.an.tool == t).on_hover_text(format!("{}{key}", t.name())).clicked() {
                         self.ap_set_tool(t);
                     }
                 }

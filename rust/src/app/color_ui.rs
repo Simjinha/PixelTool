@@ -44,7 +44,7 @@ impl DotApp {
             self.color_win = !(self.color_win && self.color_win_sec);
             self.color_win_sec = true;
         }
-        if ui.small_button("⇄").on_hover_text("주색·보조색 맞바꾸기 (X)").clicked() {
+        if ui.small_button(ic(Icon::Swap)).on_hover_text("주색·보조색 맞바꾸기 (X)").clicked() {
             std::mem::swap(&mut self.primary, &mut self.secondary);
         }
         ui.add_space(4.0);
@@ -84,11 +84,11 @@ impl DotApp {
                 ui.horizontal(|ui| {
                     ui.selectable_value(&mut self.color_win_sec, false, "주색");
                     ui.selectable_value(&mut self.color_win_sec, true, "보조색");
-                    if ui.small_button("⇄").on_hover_text("맞바꾸기 (X)").clicked() {
+                    if ui.small_button(ic(Icon::Swap)).on_hover_text("맞바꾸기 (X)").clicked() {
                         std::mem::swap(&mut self.primary, &mut self.secondary);
                     }
                     if ui
-                        .add(egui::Button::new("⊙ 스포이드").selected(self.picking()))
+                        .add(egui::Button::new((ic(Icon::Picker), "스포이드")).selected(self.picking()))
                         .on_hover_text("그림에서 찍기. 한 번 찍으면 연필로 바뀌어요")
                         .clicked()
                     {
@@ -203,12 +203,12 @@ impl DotApp {
             if egui::color_picker::color_edit_button_srgba(ui, &mut c2, egui::color_picker::Alpha::OnlyBlend).changed() {
                 self.secondary = px_of(c2);
             }
-            if ui.small_button("⇄").on_hover_text("맞바꾸기 (X)").clicked() {
+            if ui.small_button(ic(Icon::Swap)).on_hover_text("맞바꾸기 (X)").clicked() {
                 std::mem::swap(&mut self.primary, &mut self.secondary);
                 self.ramp_base = self.primary;
             }
             if ui
-                .small_button("⊙")
+                .small_button(ic(Icon::Picker))
                 .on_hover_text("스포이드 (한 번 찍으면 연필로 바뀌어요)")
                 .clicked()
             {

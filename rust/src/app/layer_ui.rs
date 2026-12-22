@@ -6,22 +6,22 @@ use crate::layers::{self, Blend, ModKind, Modifier};
 impl DotApp {
     pub(super) fn layer_panel(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            if ui.button("＋").on_hover_text("새 레이어").clicked() {
+            if ui.button(ic(Icon::Plus)).on_hover_text("새 레이어").clicked() {
                 self.doc.add_layer();
             }
-            if ui.button("⧉").on_hover_text("복제").clicked() {
+            if ui.button(ic(Icon::Copy)).on_hover_text("복제").clicked() {
                 self.doc.dup_layer();
             }
-            if ui.button("▲").on_hover_text("위로").clicked() {
+            if ui.button(ic(Icon::Up)).on_hover_text("위로").clicked() {
                 self.doc.move_layer(true);
             }
-            if ui.button("▼").on_hover_text("아래로").clicked() {
+            if ui.button(ic(Icon::Down)).on_hover_text("아래로").clicked() {
                 self.doc.move_layer(false);
             }
-            if ui.button("⤓").on_hover_text("아래로 합치기").clicked() {
+            if ui.button(ic(Icon::MergeDown)).on_hover_text("아래로 합치기").clicked() {
                 self.doc.merge_down();
             }
-            if ui.button("🗑").on_hover_text("지우기").clicked() {
+            if ui.button(ic(Icon::Trash)).on_hover_text("지우기").clicked() {
                 self.doc.del_layer();
             }
         });
@@ -38,17 +38,17 @@ impl DotApp {
                     if let Some(gr) = self.doc.groups.iter_mut().find(|x| x.id == g) {
                         ui.horizontal(|ui| {
                             if ui
-                                .selectable_label(gr.visible, if gr.visible { "👁" } else { "  " })
+                                .selectable_label(gr.visible, ic(if gr.visible { Icon::Eye } else { Icon::EyeOff }))
                                 .on_hover_text("묶음 보임/숨김")
                                 .clicked()
                             {
                                 gr.visible = !gr.visible;
                                 vis_changed = true;
                             }
-                            ui.label("📁");
+                            icons::show(ui, Icon::Folder);
                             ui.add(egui::TextEdit::singleline(&mut gr.name).desired_width(110.0));
                             if layers::mods_on(&gr.mods) {
-                                ui.weak("✨");
+                                icons::show(ui, Icon::Fx).on_hover_text("모디파이어가 켜져 있어요");
                             }
                             if ui.small_button("묶음 풀기").clicked() {
                                 ungroup = Some(g);
@@ -67,7 +67,7 @@ impl DotApp {
                     ui.weak("↳");
                 }
                 if ui
-                    .selectable_label(l.visible, if l.visible { "👁" } else { "  " })
+                    .selectable_label(l.visible, ic(if l.visible { Icon::Eye } else { Icon::EyeOff }))
                     .on_hover_text("보임/숨김")
                     .clicked()
                 {
@@ -101,17 +101,15 @@ impl DotApp {
                     tags.push(l.blend.short().to_string());
                 }
                 if l.alpha_lock {
-                    tags.push("🔒".into());
+                    icons::show(ui, Icon::Lock).on_hover_text("빈칸 잠금");
                 }
                 let mc = l.mask_count();
                 if mc > 0 {
                     tags.push(format!("가림 {mc}"));
                 }
                 if layers::mods_on(&l.mods) {
-                    tags.push(format!(
-                        "✨{}",
-                        l.mods.iter().filter(|m| m.on).map(|m| m.name()).collect::<Vec<_>>().join("+")
-                    ));
+                    icons::show(ui, Icon::Fx).on_hover_text("모디파이어가 켜져 있어요");
+                    tags.push(l.mods.iter().filter(|m| m.on).map(|m| m.name()).collect::<Vec<_>>().join("+"));
                 }
                 if !tags.is_empty() {
                     ui.weak(tags.join(" · "));
@@ -278,10 +276,10 @@ pub(super) fn mods_edit(ui: &mut egui::Ui, mods: &mut Vec<Modifier>, primary: Px
                 ui.horizontal(|ui| {
                     ui.checkbox(&mut m.on, "");
                     ui.strong(m.name());
-                    if ui.small_button("▲").on_hover_text("먼저 적용").clicked() {
+                    if ui.small_button(ic(Icon::Up)).on_hover_text("먼저 적용").clicked() {
                         action = Some((k, -1));
                     }
-                    if ui.small_button("▼").on_hover_text("나중에 적용").clicked() {
+                    if ui.small_button(ic(Icon::Down)).on_hover_text("나중에 적용").clicked() {
                         action = Some((k, 1));
                     }
                     if ui.small_button("빼기").clicked() {

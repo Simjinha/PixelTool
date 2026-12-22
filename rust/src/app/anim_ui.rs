@@ -1117,7 +1117,7 @@ impl DotApp {
                 ui.painter().rect_filled(r, 0.0, Color32::from_gray(235));
                 ui.painter().image(t.id(), r, uv, Color32::WHITE);
                 ui.vertical(|ui| {
-                    if ui.button(if self.an.playing { "❚❚ 멈춤" } else { "▶ 재생" }).clicked() {
+                    if ui.button(if self.an.playing { (ic(Icon::Pause), "멈춤") } else { (ic(Icon::Play), "재생") }).clicked() {
                         self.an.playing = !self.an.playing;
                     }
                     if ui.button("한 장 넘기기").clicked() {
@@ -1332,23 +1332,23 @@ impl DotApp {
                         }
                     }
                 });
-            let play = if self.an.playing { "❚❚ 멈춤" } else { "▶ 재생" };
+            let play = if self.an.playing { (ic(Icon::Pause), "멈춤") } else { (ic(Icon::Play), "재생") };
             if ui.add(egui::Button::new(play).min_size(Vec2::new(64.0, 0.0))).on_hover_text("재생·멈춤 (Space)").clicked() {
                 self.an.playing = !self.an.playing;
                 self.an.acc = 0.0;
             }
-            if ui.button("◀").on_hover_text("앞 장 (,)").clicked() {
+            if ui.button(ic(Icon::Prev)).on_hover_text("앞 장 (,)").clicked() {
                 self.step_frame(-1);
             }
             ui.label(format!("{} / {}", fi + 1, n));
-            if ui.button("▶").on_hover_text("다음 장 (.)").clicked() {
+            if ui.button(ic(Icon::Next)).on_hover_text("다음 장 (.)").clicked() {
                 self.step_frame(1);
             }
             ui.separator();
             ui.label("길이");
             self.dur_edit(ui, fi).on_hover_text("끌어서 바꾸거나 눌러서 숫자를 넣어요");
             ui.separator();
-            if ui.button("＋ 복사").on_hover_text("이 장을 복사해 바로 뒤에 넣어요").clicked() {
+            if ui.button((ic(Icon::Copy), "복사")).on_hover_text("이 장을 복사해 바로 뒤에 넣어요").clicked() {
                 self.frame_copy(fi);
             }
             if ui.add_enabled(n > 1, egui::Button::new("장 지우기")).clicked() {
@@ -1483,7 +1483,7 @@ impl DotApp {
                     });
                 }
                 // 끝: 장 더하기
-                let b = egui::Button::new(egui::RichText::new("＋").size(20.0)).min_size(Vec2::new(44.0, 70.0));
+                let b = egui::Button::new(ic(Icon::Plus)).min_size(Vec2::new(44.0, 70.0));
                 if ui.add(b).on_hover_text("지금 장을 복사해 바로 뒤에 넣어요").clicked() {
                     self.frame_copy(fi);
                 }
@@ -1700,13 +1700,13 @@ impl DotApp {
                     ui.weak("공통");
                 }
                 if l.id != "char" {
-                    if ui.small_button("▲").clicked() && i + 1 < layers.len() {
+                    if ui.small_button(ic(Icon::Up)).on_hover_text("위로").clicked() && i + 1 < layers.len() {
                         act = Some(Box::new(move |me: &mut Self| me.al_edit(|ls| ls.swap(i, i + 1))));
                     }
-                    if ui.small_button("▼").clicked() && i > 0 {
+                    if ui.small_button(ic(Icon::Down)).on_hover_text("아래로").clicked() && i > 0 {
                         act = Some(Box::new(move |me: &mut Self| me.al_edit(|ls| ls.swap(i, i - 1))));
                     }
-                    if ui.small_button("✕").clicked() {
+                    if ui.small_button(ic(Icon::Close)).on_hover_text("레이어 지우기").clicked() {
                         act = Some(Box::new(move |me: &mut Self| {
                             let id = me.cur_anim().layers()[i].id.clone();
                             me.al_edit(|ls| {

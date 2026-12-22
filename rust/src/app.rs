@@ -14,10 +14,12 @@ mod color_ui;
 mod conv_ui;
 mod layer_ui;
 mod fx_ui;
+mod icons;
 mod tools_ui;
 mod vec_ui;
 mod space_ui;
 use conv_ui::Import;
+use icons::{ic, Icon};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tool {
@@ -90,28 +92,28 @@ impl Tool {
             Tool::VShape => "벡터 도형",
         }
     }
-    pub fn icon(self) -> &'static str {
+    fn icon(self) -> Icon {
         match self {
-            Tool::Hand => "✋",
-            Tool::Pencil => "✏",
-            Tool::Eraser => "⌫",
-            Tool::Fill => "▧",
-            Tool::Line => "╱",
-            Tool::Rect => "▭",
-            Tool::Ellipse => "◯",
-            Tool::Picker => "⊙",
-            Tool::Select => "⬚",
-            Tool::Lasso => "➰",
-            Tool::Wand => "✨",
-            Tool::Shade => "◐",
-            Tool::Swap => "⇄",
-            Tool::Reduce => "⊖",
-            Tool::Smudge => "≈",
-            Tool::Grad => "◧",
-            Tool::VPen => "✒",
-            Tool::VBrush => "〰",
-            Tool::VSel => "➚",
-            Tool::VShape => "⬠",
+            Tool::Hand => Icon::Hand,
+            Tool::Pencil => Icon::Pencil,
+            Tool::Eraser => Icon::Eraser,
+            Tool::Fill => Icon::Fill,
+            Tool::Line => Icon::Line,
+            Tool::Rect => Icon::Rect,
+            Tool::Ellipse => Icon::Ellipse,
+            Tool::Picker => Icon::Picker,
+            Tool::Select => Icon::Select,
+            Tool::Lasso => Icon::Lasso,
+            Tool::Wand => Icon::Wand,
+            Tool::Shade => Icon::Shade,
+            Tool::Swap => Icon::Recolor,
+            Tool::Reduce => Icon::Reduce,
+            Tool::Smudge => Icon::Smudge,
+            Tool::Grad => Icon::Grad,
+            Tool::VPen => Icon::VPen,
+            Tool::VBrush => Icon::VBrush,
+            Tool::VSel => Icon::VSel,
+            Tool::VShape => Icon::VShape,
         }
     }
     pub fn key(self) -> Key {
@@ -1620,7 +1622,8 @@ impl DotApp {
 
     fn options_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            ui.strong(format!("{} {}", self.tool.icon(), self.tool.name()));
+            icons::show(ui, self.tool.icon());
+            ui.strong(self.tool.name());
             ui.separator();
             if self.tool.is_brush() || self.tool == Tool::Line {
                 ui.label("붓 크기");
@@ -1716,10 +1719,7 @@ impl DotApp {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for &t in row {
                     let key = format!("{:?}", self.tool_key(t));
-                    let b = egui::Button::new(egui::RichText::new(t.icon()).size(16.0))
-                        .selected(self.tool == t)
-                        .min_size(Vec2::new(36.0, 30.0));
-                    if ui.add(b).on_hover_text(format!("{} ({key})", t.name())).clicked() {
+                    if icons::tool_button(ui, t.icon(), t.name(), self.tool == t).on_hover_text(format!("{} ({key})", t.name())).clicked() {
                         self.tool = t;
                         self.back_tool = None;
                     }
@@ -2112,12 +2112,12 @@ impl eframe::App for DotApp {
             });
         });
         if self.an.mode == anim_ui::Mode::Draw {
-            egui::Panel::left("tools").resizable(false).exact_size(84.0).show(ui, |ui| {
+            egui::Panel::left("tools").resizable(false).exact_size(94.0).show(ui, |ui| {
                 ui.vertical_centered(|ui| self.toolbox(ui));
             });
         }
         if self.an.mode == anim_ui::Mode::Anim {
-            egui::Panel::left("atools").resizable(false).exact_size(84.0).show(ui, |ui| {
+            egui::Panel::left("atools").resizable(false).exact_size(94.0).show(ui, |ui| {
                 ui.vertical_centered(|ui| self.ap_toolbox(ui));
             });
         }
