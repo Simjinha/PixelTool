@@ -77,6 +77,8 @@ pub struct Prefs {
     /// 마술봉 '선은 선 전체'와 그 비슷한 정도(OKLab ×100)
     pub wand_line: bool,
     pub wand_ltol: i32,
+    /// 직선: 2:1 아이소메트릭으로 붙이기
+    pub line_iso: bool,
     pub swap_keep: bool,
     pub swap_all: bool,
     pub tone_str: i32,
@@ -120,6 +122,7 @@ impl Default for Prefs {
             swap_tol: 30,
             wand_line: true,
             wand_ltol: 30,
+            line_iso: false,
             swap_keep: true,
             swap_all: false,
             tone_str: 2,
