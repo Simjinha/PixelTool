@@ -576,7 +576,9 @@ impl DotApp {
                 s.a = s.a0.clone();
                 let m = s.m.clone();
                 let (a, b) = (s.start, p);
-                let pts: Vec<(i32, i32)> = if s.t == ATool::Line {
+                let pts: Vec<(i32, i32)> = if s.t == ATool::Line && self.prefs.line_iso {
+                    ops::iso_line(a.0, a.1, b.0, b.1)
+                } else if s.t == ATool::Line {
                     ops::line(a.0, a.1, b.0, b.1)
                 } else {
                     ops::rect(a.0, a.1, b.0, b.1, s.fill_rect)
@@ -1373,6 +1375,7 @@ impl DotApp {
                         ATool::Shade => {
                             ui.weak("왼쪽 버튼 어둡게 · 오른쪽 버튼 밝게");
                         }
+                        ATool::Line => self.iso_opt(ui),
                         ATool::Rect => {
                             ui.weak("Shift = 속 채우기");
                         }

@@ -87,6 +87,22 @@ pub fn line(x0: i32, y0: i32, x1: i32, y1: i32) -> Vec<(i32, i32)> {
     v
 }
 
+/// 2:1 아이소메트릭 직선: 끈 방향에서 가장 가까운 가로·세로·2:1 대각선에 붙고, 대각선은 늘 가로 2칸에 세로 1칸씩 가요.
+pub fn iso_line(x0: i32, y0: i32, x1: i32, y1: i32) -> Vec<(i32, i32)> {
+    let (dx, dy) = (x1 - x0, y1 - y0);
+    let (ax, ay) = (dx.abs() as f32, dy.abs() as f32);
+    // 이웃한 두 방향의 가운데 각도에서 갈라요: tan(26.57°/2) ≈ 0.236, tan((26.57°+90°)/2) ≈ 1.618
+    if ay <= ax * 0.236 {
+        return line(x0, y0, x1, y0);
+    }
+    if ay >= ax * 1.618 {
+        return line(x0, y0, x0, y1);
+    }
+    // 끝점을 (2,1) 방향에 내린 자리까지, 2칸짜리 계단 단위로
+    let steps = ((2.0 * ax + ay) / 5.0) as i32 + 1;
+    (0..steps * 2).map(|i| (x0 + i * dx.signum(), y0 + i / 2 * dy.signum())).collect()
+}
+
 pub fn rect(x0: i32, y0: i32, x1: i32, y1: i32, filled: bool) -> Vec<(i32, i32)> {
     let (ax, bx, ay, by) = (x0.min(x1), x0.max(x1), y0.min(y1), y0.max(y1));
     let mut v = Vec::new();
@@ -175,6 +191,31 @@ mod tests {
         assert_eq!(l.first(), Some(&(0, 0)));
         assert_eq!(l.last(), Some(&(5, 2)));
         assert_eq!(l.len(), 6);
+    }
+    #[test]
+    fn iso_line_even_steps() {
+        // 어디로 끌어도 가로·세로이거나, 모든 계단이 정확히 2칸
+        for x in -40..=40 {
+            for y in -40..=40 {
+                let l = iso_line(0, 0, x, y);
+                assert_eq!(l[0], (0, 0));
+                if l.iter().all(|p| p.1 == 0) && y.abs() * 4 <= x.abs() || l.iter().all(|p| p.0 == 0) {
+                    continue;
+                }
+                assert_eq!(l.len() % 2, 0);
+                for (i, p) in l.iter().enumerate() {
+                    let i = i as i32;
+                    assert_eq!(*p, (i * x.signum(), i / 2 * y.signum()));
+                }
+                let e = l[l.len() - 1];
+                // 가장 멀리 붙는 때가 31.7° 벗어난 때라, 끝점은 sin(31.7°) ≈ 0.53배 안에 있어요(계단 단위 2칸 더)
+                let off = ((e.0 - x) as f32).hypot((e.1 - y) as f32);
+                assert!(off <= 0.53 * (x as f32).hypot(y as f32) + 2.0);
+            }
+        }
+        // 딱 맞는 끝점이면 그 자리에서 끝나요
+        assert_eq!(iso_line(3, 5, 3 + 39, 5 - 19).last(), Some(&(42, -14)));
+        assert_eq!(iso_line(0, 0, 0, 0), vec![(0, 0)]);
     }
     #[test]
     fn fill_region() {

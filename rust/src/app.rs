@@ -601,10 +601,22 @@ impl DotApp {
         }
     }
 
+    /// 직선 옵션: 2:1 아이소메트릭 (그리기·애니메이션 화면이 같이 써요)
+    fn iso_opt(&mut self, ui: &mut egui::Ui) {
+        if ui
+            .checkbox(&mut self.prefs.line_iso, "2:1 아이소메트릭")
+            .on_hover_text("가로·세로나 2칸에 1칸씩 가는 대각선에 붙어요. 상자·벽·바닥 모서리를 고른 계단으로 그려요")
+            .changed()
+        {
+            self.prefs.save();
+        }
+    }
+
     fn shape_cells(&self, s: (i32, i32), e: (i32, i32), shift: bool) -> Vec<(i32, i32)> {
         let filled = self.shape_fill ^ shift;
         let mut e = e;
         let base = match self.tool {
+            Tool::Line if self.prefs.line_iso && !shift => ops::iso_line(s.0, s.1, e.0, e.1),
             Tool::Line => {
                 if shift {
                     // Shift: 가로·세로·45° 로 붙이기
@@ -1636,6 +1648,7 @@ impl DotApp {
                     ui.checkbox(&mut self.shape_fill, "속 채우기 (Shift = 반대로)");
                 }
                 Tool::Line => {
+                    self.iso_opt(ui);
                     ui.weak("Shift = 가로·세로·45°");
                 }
                 Tool::Fill => {
